@@ -14,7 +14,8 @@ import { CHATGPT_RUN_FAILURE } from '~/src/lib/chatgpt-run-failure.ts';
 /**
  * The agent whose run always fails, unless its message says when to stop failing (COR-3702): "Fail 2
  * times" fails that often before its first words, and "Fail partway" once after part of a reply. It
- * answers after that, so a Retry in Chat has something to answer.
+ * answers after that, so a Retry in Chat has something to answer. With "slowly" each model call takes
+ * as long as a real one, so the page has joined the run before it ends.
  */
 export const FAILING_AGENT_NAME = 'e2e-failing';
 export const PLAN_LIMIT_PARTIAL_REPLY = 'The first section of your notes is ready.';
@@ -50,6 +51,7 @@ export function createFailingAgents() {
         const asked = messages
           .map(({ content }) => (typeof content === 'string' ? content : ''))
           .join('\n');
+        if (asked.includes('slowly')) await new Promise((resolve) => setTimeout(resolve, 1_500));
         const partway = asked.includes('Fail partway');
         const said = /Fail (\d+) times?/.exec(asked)?.[1];
         const times = partway ? 1 : Number(said ?? Infinity);

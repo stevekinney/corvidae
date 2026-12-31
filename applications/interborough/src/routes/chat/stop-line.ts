@@ -117,6 +117,21 @@ export function stopSentence(
   return `${COPY.whileRunning(interrupted.name, cause)} ${outcome}`;
 }
 
+/** `sentence` with what a Retry was before it, and what the next one does where it keeps nothing. */
+function ofRetry(
+  sentence: string,
+  {
+    again = false,
+    sendsAgain = false,
+  }: { readonly again?: boolean; readonly sendsAgain?: boolean },
+): string {
+  const line = again ? COPY.failedAgain(sentence) : sentence;
+  // A cause that says to send the message again has said it.
+  return sendsAgain && !line.includes('Send the message again')
+    ? `${line} ${COPY.retrySendsAgain}`
+    : line;
+}
+
 function notesOf(row: ConversationHistory['messages'][string]): MessageNoteInfo[] {
   return resolveMessageNotes(row) ?? [];
 }
@@ -131,9 +146,14 @@ export function withStopLine(
   conversation: ConversationHistory,
   options: {
     readonly tools: ReadonlyMap<string, ToolInfo>;
+    /** Whether the run the last turn's line is about was itself started by a Retry (COR-3702). */
+    readonly again?: boolean;
+    /** Whether Retry sends the last turn's message again, which its line then says (COR-3702). */
+    readonly sendsAgain?: boolean;
   },
 ): ConversationHistory {
   let current = conversation;
+  const lastId = failedStopNoteId(conversation);
   for (const [index, id] of conversation.ids.entries()) {
     const row = conversation.messages[id];
     if (row === undefined) continue;
@@ -147,7 +167,13 @@ export function withStopLine(
       note.kind === 'stopped' &&
       note.failed === true &&
       chatgptRunFailure(note.reason) === undefined
-        ? { ...note, reason: stopSentence(note.reason, interrupted, wroteReply) }
+        ? {
+            ...note,
+            reason: ofRetry(
+              stopSentence(note.reason, interrupted, wroteReply),
+              note.id === lastId ? options : {},
+            ),
+          }
         : note,
     );
     current = {

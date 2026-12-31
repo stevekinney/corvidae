@@ -56,6 +56,7 @@
     EmptyState,
     Link,
     PageHeader,
+    RotateCcw,
     Select,
     SourceDiffViewer,
     Stack,
@@ -841,6 +842,10 @@
       noNewRun === undefined,
   );
   const canRetryTurn = $derived(session.canRetryTurn && noNewRun === undefined);
+  // A Retry that is asking, or that is being checked, keeps its button, and the focus on it, while
+  // the chat is read (COR-3702). The button is busy meanwhile, and a press then is the same Retry.
+  const retryHeld = $derived(session.retryPending || (session.attaching && session.failureOfRetry));
+  const offersRetry = $derived(noNewRun === undefined && (session.canRetryTurn || retryHeld));
   let archiving = $state(false);
   /**
    * Archives the chat or unarchives it (`chat-archive.ts`). Unarchived from the bar, the composer
@@ -1392,11 +1397,20 @@
   const codexRestartMessage = $derived(
     `Interborough closed while ${agentShown} was working. What it finished is kept.`,
   );
+  // Where the Bureau can't go on with the failed turn, Retry sends the message again, and the line
+  // says so (COR-3702): for a Codex agent, and after a step or cost limit.
+  const retrySendsAgain = $derived(
+    !readOnly && noNewRun === undefined && (codexAgent || session.failedOnLimit),
+  );
   const lined = $derived(
     withoutAssetParts(
       withTypedAnswers(
         withEndedLine(
-          withStopLine(session.conversation, { tools: toolInfo }),
+          withStopLine(session.conversation, {
+            tools: toolInfo,
+            again: session.failedAgain,
+            sendsAgain: retrySendsAgain,
+          }),
           endedByRestart,
           codexAgent ? codexRestartMessage : undefined,
         ),
@@ -1595,8 +1609,18 @@
         ...state,
         recovery,
         cause,
-        keeps: failure === 'not-eligible' ? '' : 'Retry keeps what was written so far.',
+        keeps:
+          failure === 'not-eligible'
+            ? ''
+            : retrySendsAgain
+              ? CHAT_COPY.stopLine.retrySendsAgain
+              : CHAT_COPY.stopLine.retryKeeps,
       };
+    }
+    // The cause already says that Retry sends the message again, so nothing is said to be kept.
+    if (retrySendsAgain) {
+      const explained = failedTurnExplanation && { explanationLink: failedTurnExplanation };
+      return { ...state, ...explained, keeps: '' };
     }
     return failedTurnExplanation === undefined
       ? state
@@ -2203,8 +2227,14 @@
   // A function, read inside the derived values that decide the outcome, which come before the
   // approvals and questions it reads.
   function turnHeld(): boolean {
+    // A Retry holds it too: the run it joins has begun a reply and written nothing yet, which is not
+    // an agent that finished without an answer (COR-3702).
     return (
-      runGoing || approvals.length > 0 || shownRequests.length > 0 || session.failure !== undefined
+      runGoing ||
+      session.retryPending ||
+      approvals.length > 0 ||
+      shownRequests.length > 0 ||
+      session.failure !== undefined
     );
   }
   // The Bureau's time, which a running call's duration counts to. It moves only while a call runs,
@@ -3538,7 +3568,7 @@
                 },
               }
             : {}}
-          {...!readOnly && canRetryTurn ? { onRetryTurn: retryTurn } : {}}
+          {...!readOnly && offersRetry ? { onRetryTurn: retryTurn } : {}}
           {...!readOnly && !codexAgent && discardableRun !== undefined
             ? { onDiscardTurn: discardTurn }
             : {}}
@@ -3678,10 +3708,12 @@
                     size="sm"
                     variant="secondary"
                     loading={session.retryPending}
-                    disabled={!canRetryTurn}
+                    disabled={!offersRetry}
                     onclick={() => void retryTurn()}
                     label={CHAT_COPY.stopLine.retry}
-                  />
+                  >
+                    {#snippet leadingIcon()}<RotateCcw aria-hidden="true" />{/snippet}
+                  </Button>
                 {/if}
               </Stack>
             {/if}
@@ -3724,7 +3756,7 @@
                       variant="secondary"
                       size="sm"
                       loading={session.retryPending}
-                      disabled={!session.canRetryTurn}
+                      disabled={!offersRetry}
                       onclick={() => void retryTurn()}
                     >
                       {CHAT_COPY.stopLine.retry}

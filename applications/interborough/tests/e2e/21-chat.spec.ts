@@ -26,6 +26,7 @@ import {
   RETRY_REPLY,
 } from './failure-explanation-agents.ts';
 import { expect, holdBureauFeed, loggedFailedResponse, test } from './fixtures.ts';
+import { refuseMethod } from './goal-check-support.ts';
 import { readBoxes } from './read-boxes.ts';
 
 const BARRIER = 'barrier';
@@ -136,7 +137,8 @@ test.describe('Retry on a turn whose run failed (COR-3702)', () => {
     request,
   }) => {
     const threadId = newThreadId('retry-before-words');
-    const message = 'Fail 2 times, then refund order 4471.';
+    // Slowly, so the page watches the retry go before it fails.
+    const message = 'Fail 2 times slowly, then refund order 4471.';
     await runToEnd(request, FAILING_AGENT_NAME, threadId, message);
     await page.goto(`/chats/${threadId}`);
     const failedRun = messages(page).getByRole('link', { name: 'Why it failed' });
@@ -144,13 +146,43 @@ test.describe('Retry on a turn whose run failed (COR-3702)', () => {
 
     await retryButton(page).click();
     // The retry failed too: the line is its own, and offers Retry again.
+    await expect(messages(page).getByText(/^Failed again:/u)).toHaveCount(1);
     await expect(failedRun).not.toHaveAttribute('href', first ?? '');
     await expect(messages(page).getByText(message, { exact: true })).toHaveCount(1);
+    await expect(page.getByTestId('chat-alerts').locator('.cinder-alert')).toHaveCount(0);
     await retryButton(page).click();
 
     await expectAnsweredOnce(page, message);
     await page.reload();
     await expectAnsweredOnce(page, message);
+  });
+
+  test('keeps its button and the focus when no run was started, and says so', async ({
+    page,
+    request,
+    pageErrors,
+  }) => {
+    for (const message of ['Fail 1 time, then refund.', 'Fail partway, then refund.']) {
+      const threadId = newThreadId('retry-not-started');
+      await runToEnd(request, FAILING_AGENT_NAME, threadId, message);
+      await page.goto(`/chats/${threadId}`);
+      await refuseMethod(page, 'bureau.contexts.resumeturn', 503, {
+        weftCode: 'Unavailable',
+        message: 'The server is shutting down.',
+      });
+      pageErrors.expect({
+        pattern: loggedFailedResponse(503, /\/jsonrpc/),
+        reason: 'the test refuses the one Retry',
+      });
+      await retryButton(page).focus();
+      await page.keyboard.press('Enter');
+
+      await expect(page.getByText(CHAT_COPY.stopLine.retryNotStartedTitle)).toBeVisible();
+      await expect(retryButton(page)).toBeFocused();
+      await page.unroute('**/jsonrpc');
+      await page.keyboard.press('Enter');
+      await expectAnsweredOnce(page, message);
+    }
   });
 
   test('keeps the part of the reply that was written, and answers after it', async ({

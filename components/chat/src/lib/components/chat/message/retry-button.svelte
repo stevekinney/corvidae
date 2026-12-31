@@ -9,6 +9,8 @@
     class?: string | undefined;
     /** The command this button runs is under way: the button reads busy and ignores presses. */
     loading?: boolean | undefined;
+    /** The command changes something, so the button carries `data-changes`, which a host may hold while its server is away. */
+    changes?: boolean | undefined;
     onclick: () => void;
   };
 </script>
@@ -22,6 +24,7 @@
     ariaLabel,
     class: className,
     loading = false,
+    changes = false,
     onclick,
   }: RetryButtonProps = $props();
 </script>
@@ -55,6 +58,7 @@
     variant="secondary"
     {label}
     {loading}
+    data-changes={changes ? '' : undefined}
     {...ariaLabel === undefined ? {} : { 'aria-label': ariaLabel }}
     {onclick}
   >

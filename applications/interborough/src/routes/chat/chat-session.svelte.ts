@@ -238,6 +238,12 @@ const SENT_AGAIN_AFTER: ReadonlySet<string> = new Set([
   'nothing-to-resume',
 ]);
 
+/**
+ * How a failed run ended when Retry does not send its message again: the model call failed, which
+ * the Bureau goes on from, or the run's process stopped, and the Bureau may go on with it itself.
+ */
+const GOES_ON_FROM: ReadonlySet<string> = new Set(['error', 'owner-lost']);
+
 export class ChatSessionState {
   conversation = $state.raw<ConversationHistory>(createConversationHistory({ id: '' }));
   /** Parsed approval rail identities retained across hidden attach/resume reconciliation. */
@@ -297,10 +303,45 @@ export class ChatSessionState {
   }
 
   /** Says why a Retry sent nothing, apart from the failed turn's own line, which stays (COR-3702). */
-  #tellRetryFailure(reason: string): void {
+  #tellRetryFailure(
+    reason: string,
+    heading: string | undefined = CHAT_COPY.stopLine.retryNotStartedTitle,
+  ): void {
     this.failure = reason;
     this.#failureOfRetry = true;
-    this.#failureHeading = CHAT_COPY.stopLine.retryNotStartedTitle;
+    this.#failureHeading = heading;
+  }
+
+  /** The failed run a Retry asked to go on from, while it is not known whether a run did. */
+  #retryUnchecked: string | undefined;
+  /** A run failed while the page watched it, so the thread has not been read since. */
+  #failedRunUnread = false;
+  /** The run the last stream ended with. */
+  #endedRun: string | undefined;
+  /** The failed run the thread was last read again for, which is once per run: a thread that gives the same failed run back is not read for ever. */
+  #failedRunRead: { readonly runId: string | undefined } | undefined;
+  /** The runs this page knows a Retry started. */
+  #retriedRuns = $state.raw<ReadonlySet<string>>(new Set());
+  /** The last run of the thread as it was last read, when it failed. */
+  #lastFailure = $state.raw<
+    { readonly runId: string; readonly finishReason: string | null } | undefined
+  >(undefined);
+
+  /** Whether the run the last turn says failed was itself started by a Retry on this page. */
+  get failedAgain(): boolean {
+    const runId = this.#failedRun();
+    return runId !== undefined && this.#retriedRuns.has(runId);
+  }
+
+  /**
+   * Whether the last turn's run failed on a cause the Bureau does not go on from, such as a step or
+   * cost limit, so that Retry sends the message again. A run whose cause is not known, or whose
+   * process stopped, is not said to be one.
+   */
+  get failedOnLimit(): boolean {
+    const last = this.#lastFailure;
+    if (last === undefined || last.runId !== this.#failedRun()) return false;
+    return last.finishReason !== null && !GOES_ON_FROM.has(last.finishReason);
   }
 
   /** The failure's heading, where it is not that the agent did not answer. */
@@ -455,6 +496,7 @@ export class ChatSessionState {
    */
   readonly turnCommands: TurnCommands;
   readonly #onNotFound: (() => void) | undefined;
+  readonly #onAgentNotFound: (() => void) | undefined;
   readonly #closed: ChatSessionOptions['closed'];
   #retryTimer: ReturnType<typeof setTimeout> | undefined;
   #retryGeneration = 0;
@@ -512,6 +554,7 @@ export class ChatSessionState {
     this.historySettled = !this.#opened;
     this.#closed = options.closed;
     this.#onNotFound = options.onNotFound;
+    this.#onAgentNotFound = options.onAgentNotFound;
     this.conversation = createConversationHistory({ id: options.sessionId });
     const clock = (this.clock = options.clock ?? new BureauClock());
     this.#wiring = createChatRunWiring({
@@ -529,6 +572,10 @@ export class ChatSessionState {
       },
       onRunRecordUnread: () => {
         this.#recordUnread = true;
+      },
+      onLastRun: (run) => {
+        this.#lastFailure =
+          run?.status === 'failed' ? { runId: run.id, finishReason: run.finishReason } : undefined;
       },
       beingRemoved: (messageId) => this.#removing.has(messageId),
       isCarried: (messageId) => this.controller.isCarried(messageId),
@@ -551,8 +598,9 @@ export class ChatSessionState {
         this.#setRetryFailures(0);
         this.disconnected = false;
       },
-      onTerminal: (refused) => {
+      onTerminal: (refused, runId) => {
         this.#attachedRun = false;
+        this.#endedRun = runId;
         // A send turned away says nothing of a run whose stream broke.
         if (refused) return;
         this.runDropped = false;
@@ -673,6 +721,7 @@ export class ChatSessionState {
             // After the controller has said what the turn's end made of each follow-up.
             queueMicrotask(() => this.#readForUnsentFollowUps());
             queueMicrotask(() => this.#readForWhatIsOwed());
+            queueMicrotask(() => void this.#readAfterFailedRun());
             if (this.#historyRepairPending) this.#requestHistoryRepair();
           }
         },
@@ -738,6 +787,8 @@ export class ChatSessionState {
             this.failure = failure;
             this.#failureRow = row;
             this.#busyRefusal = refusal?.busy === true;
+            this.#failedRunUnread =
+              refusal === undefined && fromStream && error instanceof ChatRunFailureError;
           }
           this.failureWasTransport = error instanceof TypeError;
           if (reading) {
@@ -969,6 +1020,27 @@ export class ChatSessionState {
    */
   #readForWhatIsOwed(): void {
     if (this.#removedUnread || this.#streamUnread) void this.refresh().catch(() => undefined);
+  }
+
+  /**
+   * Reads the thread after a run failed while the page watched it (COR-3702). Only the run's record
+   * says how the turn ended, and that line is what Retry is offered beside. The failure stays told
+   * until the line says it, and is the line's from then on.
+   */
+  async #readAfterFailedRun(): Promise<void> {
+    if (!this.#failedRunUnread) return;
+    this.#failedRunUnread = false;
+    if (this.#failedRunRead !== undefined && this.#failedRunRead.runId === this.#endedRun) return;
+    this.#failedRunRead = { runId: this.#endedRun };
+    const told = this.failure;
+    const read = await this.refresh().catch(() => false);
+    if (this.#abort.signal.aborted) return;
+    if (!read && this.#opened && !this.streaming && !this.attaching) {
+      await this.attach({ rereading: true });
+    }
+    if (told !== undefined && this.failure === told && this.#failedRun() !== undefined) {
+      this.#failureOnLine = true;
+    }
   }
 
   /** A message the thread turned out to hold: its answer, or the run writing one, may be missing. */
@@ -1393,6 +1465,9 @@ export class ChatSessionState {
       await this.#retryPreparation;
       return;
     }
+    // What an earlier Retry said is not said while this one asks.
+    this.#retryUnchecked = undefined;
+    if (this.failureOfRetry) this.failure = undefined;
     const preparation = this.#prepareRetry(options);
     this.#retryPreparation = preparation;
     this.retryPending = true;
@@ -1429,18 +1504,26 @@ export class ChatSessionState {
   async #answerFailedRun(runId: string): Promise<boolean> {
     let refusedOutright = false;
     let accepted = false;
+    let reason: string | undefined;
     try {
-      await resumeContextTurn(
+      const { runId: started } = await resumeContextTurn(
         { contextId: this.sessionId, commandId: `retry:${runId}`, runId },
         { signal: this.#abort.signal },
       );
+      this.#retriedRuns = new Set([...this.#retriedRuns, started]);
       accepted = true;
     } catch (error) {
       if (this.#abort.signal.aborted) return false;
-      const reason = forkRefusalReason(error);
+      reason = forkRefusalReason(error);
       if (reason !== undefined && SENT_AGAIN_AFTER.has(reason)) return true;
       if (wireCodeOf(error) === 'UnsupportedCapability') return true;
-      const lostRun = error instanceof HttpClientError && error.data?.['resource'] === 'run';
+      const missing = error instanceof HttpClientError ? error.data?.['resource'] : undefined;
+      const lostRun = missing === 'run';
+      if (isNotFound(error) && missing === 'agent') {
+        this.#onAgentNotFound?.();
+        this.#tellRetryFailure(CHAT_COPY.composer.agentWentAway, undefined);
+        return false;
+      }
       if (isNotFound(error) && !lostRun) {
         this.#onNotFound?.();
         this.#tellRetryFailure(CHAT_COPY.stopLine.retryNotStarted);
@@ -1450,22 +1533,56 @@ export class ChatSessionState {
     }
     this.failure = undefined;
     if (accepted) this.#answeredRuns.add(runId);
-    const read = await this.refresh().catch(() => false);
+    const refreshed = await this.refresh().catch(() => false);
     if (this.#abort.signal.aborted) return false;
-    if (accepted) {
-      // The run exists, so a read that failed is tried again like any other that finds a run going.
-      if (!read && !this.streaming && !this.attaching) await this.attach({ rereading: true });
+    let read = refreshed;
+    if (!refreshed && !this.streaming && !this.attaching) {
+      // A run may exist, so a read that failed is tried again like any other that finds a run going.
+      const generation = this.#retryGeneration + 1;
+      await this.attach({ rereading: true });
+      if (this.#abort.signal.aborted) return false;
+      read = !this.#attachFailed && this.#retryGeneration === generation;
+    }
+    if (accepted) return false;
+    // The run itself may be what is going again, and then its line still says how the turn ends.
+    const itsOwn = reason === 'turn-running' || reason === 'turn-recovering';
+    if (this.streaming || (read && this.#attachedRun)) {
+      if (!itsOwn) this.#noteWentOn(runId);
       return false;
     }
-    if (this.streaming || (read && (this.#attachedRun || this.#failedRun() !== runId))) {
-      this.#answeredRuns.add(runId);
-      this.#setKeepingStopLines(this.conversation);
+    if (read && this.#failedRun() !== runId) {
+      this.#noteWentOn(runId);
       return false;
     }
     // The run's record says why the thread still ends in this failure, so it has to have been read.
-    if (read && refusedOutright && !this.#recordUnread) return true;
-    this.#tellRetryFailure(CHAT_COPY.stopLine.retryNotStarted);
+    if (refreshed && refusedOutright && !this.#recordUnread) return true;
+    if (reason === 'turn-recovering') this.#tellRetryFailure(CHAT_COPY.stopLine.retryWaits);
+    else if (read && !this.#recordUnread)
+      this.#tellRetryFailure(CHAT_COPY.stopLine.retryNotStarted);
+    else {
+      this.#tellRetryFailure(CHAT_COPY.stopLine.retryUnknown, CHAT_COPY.stopLine.retryUnknownTitle);
+      this.#retryUnchecked = runId;
+    }
     return false;
+  }
+
+  /** Notes that a run went on from the failed run `runId`, whose line no longer says how the turn ended. */
+  #noteWentOn(runId: string): void {
+    this.#answeredRuns.add(runId);
+    this.#setKeepingStopLines(this.conversation);
+    const newer = this.#failedRun();
+    if (newer !== undefined && newer !== runId) {
+      this.#retriedRuns = new Set([...this.#retriedRuns, newer]);
+    }
+  }
+
+  /** Once the thread is read, what became of a Retry that could not be checked is on it. */
+  #settleUncheckedRetry(): void {
+    const runId = this.#retryUnchecked;
+    if (runId === undefined || this.#recordUnread) return;
+    this.#retryUnchecked = undefined;
+    if (this.failureOfRetry) this.failure = undefined;
+    if (this.#attachedRun || this.#failedRun() !== runId) this.#noteWentOn(runId);
   }
 
   /** What to send again: the last message's text, once the grants of interrupted calls are forgotten; `undefined` when nothing is sent. */
@@ -1580,7 +1697,7 @@ export class ChatSessionState {
           return;
         }
         if (isNotFound(error)) this.#onNotFound?.();
-        this.failure = CHAT_COPY.stopLine.retryFailed;
+        this.failure = CHAT_COPY.stopLine.askAgainFailed;
         return;
       }
     }
@@ -1771,6 +1888,7 @@ export class ChatSessionState {
         this.readFailed = false;
         this.#attachedRun = false;
         this.runDropped = false;
+        this.#settleUncheckedRetry();
         this.#tellDropIfUnanswered();
         return false;
       }
@@ -1781,6 +1899,7 @@ export class ChatSessionState {
       this.#opened = true;
       this.disconnected = false;
       this.#attachedRun = true;
+      this.#settleUncheckedRetry();
       this.#activeTurn = this.#sendHiddenTurn().catch(() => undefined);
       return true;
     } catch (error) {

@@ -217,7 +217,8 @@ export type ChatRunWiringOptions = {
    */
   readonly onWaitingApprovals?: (toolCallIds: ReadonlySet<string>) => void;
   readonly onFrame?: () => void;
-  readonly onTerminal?: (refused: boolean) => void;
+  /** Told that a stream ended: whether it was a refusal, and which run ended, when the stream named it. */
+  readonly onTerminal?: (refused: boolean, runId: string | undefined) => void;
   /**
    * Told what a run's `RUN_FINISHED` reported it used, with the run's Bureau identifier (the one
    * `bureau.tasks.inspect` takes). Not told for a run whose event carries no count.
@@ -243,6 +244,8 @@ export type ChatRunWiringOptions = {
   readonly onRunStarted?: () => void;
   /** A read of the thread could not read its last run's record, so how that run ended is unknown. */
   readonly onRunRecordUnread?: () => void;
+  /** Told the thread's last run, when a read of the thread read its record; `undefined` when it has none. */
+  readonly onLastRun?: (run: TaskView | undefined) => void;
   /** Whether a request still carries this message, so nothing says yet that it was sent. */
   readonly isCarried?: (messageId: string) => boolean;
   /** A stream an attach opened is let go of unread, so the run it follows is not being read. */
@@ -1434,7 +1437,7 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
           (event['type'] === 'RUN_FINISHED' || event['type'] === 'RUN_ERROR')
         ) {
           // A request turned away at the door ends no run.
-          options.onTerminal?.(refusalOf(event, false) !== undefined);
+          options.onTerminal?.(refusalOf(event, false) !== undefined, nativeRunId ?? assetRun?.id);
           // An interrupted run is parked, not over: its next input resumes the same native run and
           // Stop must still address that run while the transcript waits on an approval.
           if (unendedRunId === nativeRunId && (interruptsOf(event)?.length ?? 0) === 0) {
@@ -2096,6 +2099,7 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
         options.onRunRecordUnread?.();
         return undefined;
       });
+      options.onLastRun?.(lastRun);
       const stoppedAt =
         lastRun === undefined || (lastRun.status !== 'failed' && lastRun.status !== 'canceled')
           ? undefined

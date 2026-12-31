@@ -1195,6 +1195,7 @@
     class="chat-turn-action"
     label={turn.kind === 'empty' ? turnWords.tryAgain : turnWords.retry}
     loading={pendingCommand === 'retry'}
+    changes
     onclick={() => pressTurn('retry', onRetryTurn)}
   />
 {/snippet}
