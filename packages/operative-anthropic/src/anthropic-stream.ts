@@ -26,6 +26,7 @@ import {
 } from '@lostgradient/operative/provider-kit';
 import { ANTHROPIC_CONTROL_EVENT_TYPES, anthropicOpeningState } from './anthropic-blocks.ts';
 import { resolveAnthropicEffort, resolveAnthropicModel } from './anthropic-catalog.ts';
+import { resolveAnthropicResponseFormat } from './anthropic-response-format.ts';
 import { createAnthropicSdkClient, isAnthropicStreamingClient } from './anthropic-sdk.ts';
 import {
   anthropicDescriptorsFor,
@@ -51,6 +52,12 @@ import type { AnthropicProviderOptions, AnthropicStreamingClient } from './anthr
  *
  * When no `client` is provided, lazily loads `@anthropic-ai/sdk` in Bun or Node.js
  * and constructs one using `apiKey` or the `ANTHROPIC_API_KEY` env var.
+ * Plain text requests with an injected client can omit the SDK. Native
+ * `responseFormat: { type: 'json_schema', schema }` requires the SDK schema helper
+ * even with an injected client, and requires an object root. Bare `type: 'json'`
+ * is rejected. The helper transforms a copy; Operative's loop validates the
+ * original output schema after generation. This factory returns response text
+ * without performing that local validation itself.
  */
 export function createAnthropicProviderStream(
   options: Omit<AnthropicProviderOptions, 'client'> & {
@@ -107,6 +114,7 @@ export function createAnthropicProviderStream(
       resolvedModel,
       options.thinking,
     );
+    const format = await resolveAnthropicResponseFormat(context.responseFormat);
     const client = await getClient();
     const { streaming } = context;
     const conversationForRequest = cacheAwareAssembly
@@ -124,6 +132,7 @@ export function createAnthropicProviderStream(
       system,
       stream: true,
       effort: stepEffort,
+      format,
       thinking: options.thinking,
       metadata: options.requestMetadata,
       tools,

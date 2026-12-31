@@ -486,9 +486,13 @@ export async function startWorkflow(
       buildIdempotentStartOperations,
     );
 
-    await installDeferredRunServices(internals, workflowId, transientState);
+    const mayBegin = await installDeferredRunServices(internals, workflowId, transientState);
 
     const handle = createWorkflowHandle(internals, workflowId, callbacks);
+    if (!mayBegin) {
+      startSucceeded = true;
+      return handle;
+    }
     await beginExecutionAwaitingLiveness(
       internals,
       {
