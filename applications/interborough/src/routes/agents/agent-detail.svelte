@@ -629,6 +629,7 @@
     {setup}
     {documents}
     saved={savedStillWaits}
+    saves={activeTab === 'settings' || activeTab === 'access'}
     onSettings={activeTab === 'settings'}
   />
 {/snippet}

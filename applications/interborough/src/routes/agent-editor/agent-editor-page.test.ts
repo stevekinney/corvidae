@@ -1127,7 +1127,7 @@ describe('a file the Bureau cannot use', () => {
     },
   });
 
-  test('opens in an error state without exposing the backend problem details, and no form', async () => {
+  test('opens in an error state that says which model, in the host’s words, and no form', async () => {
     bureau({ agent: invalid });
     const { findByTestId, container, queryByRole, getByRole, getByTestId } =
       mountEditor('researcher');
@@ -1135,12 +1135,21 @@ describe('a file the Bureau cannot use', () => {
     const problem = await findByTestId('agent-problem');
     expect(problem.textContent).toContain('unknown-model');
     expect(container.textContent).toContain(AGENT_EDITOR_COPY.invalid.unknownModel);
-    expect(container.textContent).not.toContain('The model "gpt-9" is not in the catalog.');
-    expect(container.textContent).not.toContain('not offered');
+    expect(container.textContent).toContain('not offered (model)');
     expect(container.querySelector('[data-editor]')?.getAttribute('data-editor')).toBe('invalid');
     expect(getByTestId('agent-file-path').textContent).toBe('agents/researcher.md');
     expect(queryByRole('textbox', { name: /^Instructions/ })).toBeNull();
     expect(getByRole('button', { name: AGENT_EDITOR_COPY.invalid.action })).not.toBeNull();
+  });
+
+  test.each([
+    ['unknown-model', 'The model "gpt-9" must be written <provider>/<model>.', true],
+    ['unreadable', 'The file could not be read: EACCES /srv/agents/researcher.md', false],
+  ])('shows the host’s message where it can name no path: %s', async (code, message, shown) => {
+    bureau({ agent: { ...invalid, problem: { code, message, issues: null } } });
+    const { findByTestId, container } = mountEditor('researcher');
+    await findByTestId('agent-problem');
+    expect(container.textContent?.includes(message)).toBe(shown);
   });
 
   test.each([

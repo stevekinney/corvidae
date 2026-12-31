@@ -279,7 +279,7 @@ export const WORKER_PROVIDER = 'worker';
  * What an agent waits for before it runs, though nothing is wrong with its file (COR-3670).
  *
  * - `codex`: Codex has to be set up, in Settings › Models.
- * - `save`: whoever paired its Worker has to save it here.
+ * - `save`: whoever paired its Worker, or a helper's, has to save it here.
  * - `pair`: its Worker isn't paired, as far as this person may know.
  * - `model`: its Worker doesn't offer its model.
  * - `plugin`: a plugin with one of its tools is disabled.
@@ -294,6 +294,8 @@ export interface AgentSetup {
   readonly kind: AgentSetupKind;
   /** The host's sentence for it. */
   readonly message: string;
+  /** The identifiers of the agents it hands work to that it waits for, once its definition is read. */
+  readonly helpers: readonly string[];
 }
 
 /** What each field a `needs-setup` problem names is waiting for. */
@@ -319,11 +321,19 @@ export function agentSetupNeeded(
   if (problem?.code !== 'needs-setup') return undefined;
   const { message } = problem;
   if (agent?.runtime === 'codex' || agent?.definition?.codex != null) {
-    return { kind: 'codex', message };
+    return { kind: 'codex', message, helpers: [] };
   }
-  const path = problem.issues?.[0]?.path ?? '';
-  if (path.startsWith('children.')) return { kind: 'helper', message };
-  return { kind: SETUP_KINDS.get(path) ?? 'other', message };
+  const paths = problem.issues?.map((issue) => issue.path) ?? [];
+  const names = agent?.definition?.children ?? [];
+  const helpers = paths.flatMap((path) =>
+    path.startsWith('children.') ? (names[Number(path.slice('children.'.length))] ?? []) : [],
+  );
+  const [first = ''] = paths;
+  if (!first.startsWith('children.')) {
+    return { kind: SETUP_KINDS.get(first) ?? 'other', message, helpers };
+  }
+  // The helpers are ready, and it's this file that one of their Workers waits for.
+  return { kind: paths.includes('worker') ? 'save' : 'helper', message, helpers };
 }
 
 /**
@@ -531,6 +541,11 @@ const versionsSchema = z.object({
       definition: definitionSchema.nullable(),
       /** The overrides a code agent's version holds (COR-2229); `null` for a file agent's. */
       overrides: overridesSchema.nullable().default(null),
+      /** The digest of each document as it was then; `null` for a version with none. */
+      referenceDigests: z
+        .array(z.object({ path: z.string(), digest: z.string() }))
+        .nullable()
+        .default(null),
       changedKeys: z.array(z.string()),
       /**
        * What the version changed, in words the Bureau read from its content (COR-2429): `Created`,

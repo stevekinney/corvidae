@@ -928,6 +928,11 @@
   }
 </script>
 
+{#snippet hostWords(message: string)}
+  {#each codeParts(message) as part, index (index)}{#if part.code}<code>{part.text}</code
+      >{:else}{part.text}{/if}{/each}
+{/snippet}
+
 {#snippet runtimePicker()}
   {#if codexOffered && editor !== undefined}
     {@const form = editor}
@@ -1100,18 +1105,20 @@
         <p class="weft-agent-editor__alert-body" data-testid="agent-problem">
           <code>{invalidAgent.problem.code}</code>
         </p>
+        {#if invalidAgent.problem.issues === null && invalidAgent.problem.code === 'unknown-model'}
+          <!-- Which model, and what is wrong with how it is written. Another code's message can name a
+               path on the host (a file that can't be read), and stays in the host's log. -->
+          <p class="weft-agent-editor__alert-body" data-testid="agent-problem-message">
+            {@render hostWords(invalidAgent.problem.message)}
+          </p>
+        {/if}
         {#if invalidAgent.problem.issues !== null}
           <!-- What is wrong, in the host's words, then the key of the file it is wrong at. -->
           <ul class="weft-agent-editor__issues">
             {#each keyedByOccurrence(invalidAgent.problem.issues, (issue) => `${issue.path}:${issue.message}`) as { key, item: issue } (key)}
               <li>
-                <!-- For a model nobody offers the sentence above already says what to do. -->
-                {#if invalidAgent.problem.code !== 'unknown-model'}
-                  {#each codeParts(issue.message) as part, index (index)}{#if part.code}<code
-                        >{part.text}</code
-                      >{:else}{part.text}{/if}{/each}
-                  {#if issue.path !== ''}(<code>{issue.path}</code>){/if}
-                {:else if issue.path !== ''}<code>{issue.path}</code>{/if}
+                {@render hostWords(issue.message)}
+                {#if issue.path !== ''}(<code>{issue.path}</code>){/if}
               </li>
             {/each}
           </ul>

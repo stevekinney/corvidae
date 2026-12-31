@@ -37,7 +37,6 @@ import {
   type CodexAgentBilling,
   updatedCodex,
 } from './agent-file';
-import { workerChoiceOf, workerRowOf } from './agent-file-worker';
 import type { HiddenModel } from './agent-models';
 import { type AgentReferenceDigest, loadReferenceDocuments } from './agent-reference-documents';
 import {
@@ -154,6 +153,11 @@ export interface AgentFileWriterDependencies {
     id: string,
     savedBy: string | undefined,
   ): Promise<readonly AgentReferenceDigest[] | undefined>;
+  /**
+   * COR-3670 — whether a save of `id` that changes nothing names the person who made it, from whom
+   * `hides` withholds rows.
+   */
+  unchangedSaveNames?(id: string, hides: HiddenModel | undefined): Promise<boolean>;
   /** COR-3421 — drops the editor of the file `id` named: that file is gone. */
   forgetEditor?(id: string): Promise<() => Promise<void>>;
 }
@@ -832,14 +836,11 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
           // Nothing to write, but a person who may use the Worker has now saved the file as it is
           // (COR-3670): one edited by hand runs once they press Save, though they change nothing. A
           // save by anybody else leaves whoever is recorded.
-          const choice = workerChoiceOf(before);
           if (
-            choice !== undefined &&
             read !== undefined &&
             !worker.byKey &&
-            worker.hides?.(workerRowOf(choice)) !== true
+            (await dependencies.unchangedSaveNames?.(id, worker.hides)) === true
           ) {
-            await dependencies.refresh();
             await dependencies.recordEditor?.(id, expectedHash, savedBy, read);
           }
           return { id, hash: expectedHash };

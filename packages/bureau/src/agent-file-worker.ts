@@ -89,6 +89,11 @@ export interface WorkerFileAgents {
    */
   runsWordsOf(choice: AgentWorkerChoice, author: string | undefined): boolean;
   /**
+   * Whether a Worker runs only what the person who paired it saved, as on a host with several people.
+   * {@link WorkerFileAgents.runsWordsOf} says no to somebody only where this says yes.
+   */
+  onlyOwnersWords(): boolean;
+  /**
    * Whether the Worker of `choice` may answer a run of `owner`'s that `shapedBy` set off or
    * changed, `undefined` when they aren't all known. A start it says no to never becomes a run.
    */
@@ -239,6 +244,35 @@ export function workerStandingProblem(standing: WorkerStanding | 'unsaved') {
     message,
     issues: [{ path: STANDING_PATHS[standing], message }],
   };
+}
+
+/**
+ * What a listing carries for an agent whose own file is what the Worker of a helper waits for. It is
+ * about the helpers, so it is told again for whoever may not know their Worker, and about `worker`,
+ * because a save of this file is what puts it right.
+ */
+export function workerHelpersProblem(
+  helpers: readonly { readonly name: string; readonly index: number }[],
+) {
+  const reason =
+    "This host has several people, so this file has to be saved in Interborough by the person who paired the helper's Worker.";
+  const issues = helpers.map(({ name, index }) => ({
+    path: `children.${index}`,
+    message: `The helper "${name}" can't run for this agent now: ${reason}`,
+    reference: name,
+  }));
+  return {
+    code: 'needs-setup' as const,
+    message: issues.map(({ message }) => message).join(' '),
+    issues: [...issues, { path: STANDING_PATHS.unsaved, message: reason }],
+  };
+}
+
+/** Whether `problem` is that a file has to be saved by whoever paired a Worker. */
+export function isUnsavedProblem(problem: {
+  readonly issues?: readonly { readonly path: string }[] | undefined;
+}): boolean {
+  return problem.issues?.some(({ path }) => path === STANDING_PATHS.unsaved) === true;
 }
 
 /** Whether two definitions run on the same Worker, connection, model and payer. */

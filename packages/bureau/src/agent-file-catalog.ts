@@ -99,7 +99,9 @@ import {
   type WorkerFileAgents,
   type WorkerStanding,
   workerChoiceOf,
+  isUnsavedProblem,
   workerDescriptorOf,
+  workerHelpersProblem,
   workerRowOf,
   workerShapeIssues,
   workerStandingProblem,
@@ -278,8 +280,8 @@ export interface AgentFileDetail extends AgentListing {
 /** COR-3670 — one reference document as a person reads it before they save its agent. */
 interface AgentReferenceState extends AgentReferenceDocument {
   /**
-   * For an agent that has to be saved by whoever paired its Worker: that this document isn't the
-   * one they last saved the agent with. `false` for every other agent.
+   * Whoever reads it hasn't saved the agent with this document as it is now. Always `false` where a
+   * Worker runs what anybody saved.
    */
   readonly changed: boolean;
 }
@@ -816,8 +818,9 @@ export interface AgentFileCatalog extends AgentFileWriter {
   ): Promise<void>;
   /**
    * COR-3670 — the documents of `id` when a change that sends only a part of the file may name
-   * `editor` its author, or `undefined`. Where a Worker runs only its owner's words, for `id` or an
-   * agent below it, that is only who is recorded for the file and those documents as they are now.
+   * `editor` its author, or `undefined`. Where a Worker runs only its owner's words that is only
+   * somebody for whom no document changed ({@link AgentReferenceState.changed}), and, for an agent
+   * over a Worker, who is recorded for the file and those documents as they are now.
    */
   documentsSavedBy(
     id: string,
@@ -829,9 +832,10 @@ export interface AgentFileCatalog extends AgentFileWriter {
    * One file agent as it is on disk now: its state and problem, its hash, its exact text, and
    * its parsed definition. `undefined` when the catalog lists no file with that identifier. The
    * hash, the text, the state, and the revision all describe the same bytes: a file changed since
-   * the last scan is settled first.
+   * the last scan is settled first. `reader` is the person who reads it: each of its documents says
+   * whether it changed since they last saved the agent (COR-3670).
    */
-  detail(id: string): Promise<AgentFileDetail | undefined>;
+  detail(id: string, reader?: string): Promise<AgentFileDetail | undefined>;
   /** The deployment's tool catalog, by name, as an agent file may name its tools. */
   tools(): readonly AgentToolDescription[];
   /** The agent for a file whose state is `ready`. */
@@ -912,8 +916,8 @@ interface FileEntry {
   /** COR-3670 — who saved the content of a file that names a Worker, when somebody did. */
   readonly author?: string | undefined;
   /**
-   * COR-3670 — set when `problem` is only that the file's Worker can't be used now: the entry
-   * without that problem, which the next scan judges again.
+   * COR-3670 — set when `problem` is about something beside the file, its Worker or an agent it
+   * hands work to: the entry without that problem, which the next scan judges again.
    */
   readonly judged?: FileEntry;
 }
@@ -1663,7 +1667,8 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
         const found = look(child);
         if (found !== undefined) return found;
       }
-      return undefined;
+      // Every helper is ready, and this file is what one of their Workers waits for.
+      return isUnsavedProblem(problem) ? { agentName: name, message: problem.message } : undefined;
     };
     return look(id);
   }
@@ -2043,13 +2048,14 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
     return problem;
   }
 
-  /** The problem a model that is in the catalog but cannot be set up leaves a file with. */
+  /**
+   * The problem a model that is in the catalog but cannot be set up leaves a file with. What was
+   * thrown goes to the host's log alone: pages show the problem, and it can name a key or a path.
+   */
   function modelSetupProblem(definition: AgentFileDefinition, error: unknown): AgentFileProblem {
-    const message = error instanceof Error ? error.message : String(error);
-    return {
-      code: 'unknown-model',
-      message: `The model "${definition.model}" could not be set up: ${message}`,
-    };
+    const message = `The model "${definition.model}" could not be set up.`;
+    options.diagnose(message, error);
+    return { code: 'unknown-model', message };
   }
 
   function evaluate(
@@ -2329,53 +2335,6 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
         entry = await withReferences(entry);
         settled.set(id, entry);
       }
-      if (
-        isChildAgentsProblem(entry.problem) &&
-        entry.definition !== undefined &&
-        entry.hash !== undefined
-      ) {
-        const definition = entry.definition;
-        const childProblem = childAgentsProblem(id, definition, loaded.values());
-        if (childProblem === undefined) {
-          const definitionRevision = recorded.get(id)?.revision ?? 1;
-          const resources = checkResources(definition);
-          if ('problem' in resources) {
-            settled.set(id, { ...entry, problem: resources.problem });
-            continue;
-          }
-          const descriptor =
-            entry.descriptor ??
-            [...loaded.values()].find(
-              (candidate) =>
-                candidate.definition?.model === entry.definition?.model &&
-                candidate.descriptor !== undefined,
-            )?.descriptor ??
-            resources.descriptor;
-          if (descriptor === undefined) continue;
-          const { problem: _problem, ...withoutProblem } = entry;
-          try {
-            entry = {
-              ...withoutProblem,
-              descriptor,
-              agent: buildAgent(
-                id,
-                entry.identity ?? entry.hash,
-                definition,
-                descriptor,
-                definitionRevision,
-                entry.documents,
-                true,
-                entry.guardrails,
-              ),
-              definitionRevision,
-            };
-            settled.set(id, entry);
-          } catch (error) {
-            entry = { ...withoutProblem, problem: modelSetupProblem(definition, error) };
-            settled.set(id, entry);
-          }
-        }
-      }
       if (entry.problem !== undefined || entry.hash === undefined) continue;
       if (entry.definition === undefined) continue; // A ready entry always has one.
       const revision = await revisionOf(id, entry);
@@ -2386,19 +2345,23 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
     // A document no agent names any more is not kept.
     for (const key of referenceCache.keys()) if (!referenced.has(key)) referenceCache.delete(key);
     // Child references are resolved only after every file has been loaded, so deleting or restoring
-    // a referenced file updates the referrer's state in the same catalog rebuild.
-    for (const [id, entry] of settled) {
-      if (entry.definition === undefined) continue;
-      const problem = childAgentsProblem(
-        id,
-        entry.definition,
-        settled.values(),
-        (name) => settled.get(name)?.problem,
-      );
-      if (problem !== undefined) {
-        const { agent: _agent, ...withoutAgent } = entry;
-        settled.set(id, { ...withoutAgent, problem });
+    // a referenced file updates the referrer's state in the same catalog rebuild. A round reads what
+    // the one before it found, so an agent waits however far below it the cause is.
+    for (let found = true; found;) {
+      found = false;
+      const last = new Map(settled);
+      for (const [id, entry] of last) {
+        if (isChildAgentsProblem(entry.problem)) continue;
+        const next = await withHelpers(entry, last);
+        if (next === entry) continue;
+        settled.set(id, next);
+        found = true;
       }
+    }
+    // One that names two helpers names each that waits, whichever round found it.
+    const waiting = new Map(settled);
+    for (const [id, entry] of waiting) {
+      if (isChildAgentsProblem(entry.problem)) settled.set(id, await withHelpers(entry, waiting));
     }
     // The intent is read in the same asynchronous settle pass as revisions.
     // A second Bureau therefore sees the reservation before this scan publishes
@@ -2429,6 +2392,66 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
     // previous generation of entries (or vice versa).
     publishedRenameView = { entries: settled, aliases };
     return settled;
+  }
+
+  /**
+   * `entry` as the agents it hands work to leave it, among `entries`: one that can't use them loses
+   * its agent and keeps the rest, as a file whose Worker can't be used does.
+   */
+  async function withHelpers(
+    entry: FileEntry,
+    entries: ReadonlyMap<string, FileEntry>,
+  ): Promise<FileEntry> {
+    if (entry.definition?.children === undefined) return entry;
+    const problem =
+      childAgentsProblem(
+        entry.id,
+        entry.definition,
+        entries.values(),
+        (name) => entries.get(name)?.problem,
+      ) ?? (await unsavedOverHelpers(entry, entries));
+    if (problem === undefined) return entry;
+    const { agent: _agent, ...rest } = entry;
+    return { ...rest, judged: entry.judged ?? entry, problem };
+  }
+
+  /**
+   * COR-3670 — what `entry` waits for when the Worker of an agent below it may not run its words: a
+   * helper is given what this agent says, so whoever paired that Worker has to have saved this file
+   * too. Without it every hand-over would be refused, and nothing would say so.
+   */
+  async function unsavedOverHelpers(
+    entry: FileEntry,
+    entries: ReadonlyMap<string, FileEntry>,
+  ): Promise<AgentFileProblem | undefined> {
+    if (entry.problem !== undefined && !isChildAgentsProblem(entry.problem)) return undefined;
+    const reached = (entry.definition?.children ?? []).map((name, index) => ({
+      name,
+      index,
+      choices: workersUnder(entries.get(name), entries),
+    }));
+    if (reached.every(({ choices }) => choices.length === 0)) return undefined;
+    const author = await authorOf(entry);
+    const waits = reached.filter(({ choices }) =>
+      choices.some((choice) => options.workerFileAgents?.runsWordsOf(choice, author) === false),
+    );
+    return waits.length === 0 ? undefined : workerHelpersProblem(waits);
+  }
+
+  /** COR-3670 — every Worker that `entry`, or an agent below it, is on. */
+  function workersUnder(
+    entry: FileEntry | undefined,
+    entries: ReadonlyMap<string, FileEntry> = directoryWatcher.entries(),
+  ): readonly AgentWorkerChoice[] {
+    const asked = new Set<FileEntry>();
+    const look = (one: FileEntry | undefined): readonly AgentWorkerChoice[] => {
+      if (one?.definition === undefined || asked.has(one)) return [];
+      asked.add(one);
+      const choice = workerChoiceOf(one.definition);
+      if (choice !== undefined) return [choice];
+      return (one.definition.children ?? []).flatMap((child) => look(entries.get(child)));
+    };
+    return look(entry);
   }
 
   function isChildAgentsProblem(problem: AgentFileProblem | undefined): boolean {
@@ -2473,9 +2496,12 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
     }, period);
   }
 
-  /** `entry` with everything but its own file read again: its documents, and its Worker's standing. */
+  /** `entry` with everything but its own file read again: its documents, its Worker, its helpers. */
   const readAgain = async (entry: FileEntry): Promise<FileEntry> =>
-    withStanding(await withReferences(entry.judged ?? entry));
+    withHelpers(
+      await withStanding(await withReferences(entry.judged ?? entry)),
+      directoryWatcher.entries(),
+    );
 
   /** Read every agent's references; rescan if one moved. Never rejects. */
   async function pollReferences(): Promise<void> {
@@ -2529,7 +2555,7 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
       const key = definitionEditorKey('agent', id, record.revision);
       await editors.record(key, record.hash, read === undefined ? undefined : editor);
       // COR-3670 — who saved it decides whether its Worker runs it, so it is judged again.
-      if (isOnWorker(entry)) await refresh();
+      if (workersUnder(entry).length > 0) await refresh();
     } catch (error) {
       options.diagnose(`Could not record who saved agent file "${id}".`, error);
     }
@@ -2547,53 +2573,65 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
     if (entry === undefined || record === undefined) return undefined;
     if (record.hash !== (entry.identity ?? entry.hash)) return undefined;
     const documents = digestsOf(entry.documents ?? []);
-    if (!runsOnlyOwnersWords(entry)) return documents;
+    if (options.workerFileAgents?.onlyOwnersWords() !== true) return documents;
+    if (workersUnder(entry).length === 0) {
+      const reader = editor?.by === 'person' ? editor.principal : undefined;
+      const states = await referenceStatesOf(entry, reader);
+      return states.some(({ changed }) => changed) ? undefined : documents;
+    }
     const last = await editors.read(definitionEditorKey('agent', id, record.revision), record.hash);
     return last !== undefined && definitionDigest(last) === definitionDigest(editor)
       ? documents
       : undefined;
   }
 
-  /** Whether `entry`, or an agent below it, is on a Worker that runs only its owner's words. */
-  function runsOnlyOwnersWords(entry: FileEntry): boolean {
-    const asked = new Set<FileEntry>();
-    const look = (one: FileEntry | undefined): boolean => {
-      if (one?.definition === undefined || asked.has(one)) return false;
-      asked.add(one);
-      const choice = workerChoiceOf(one.definition);
-      if (choice !== undefined) {
-        return options.workerFileAgents?.runsWordsOf(choice, undefined) === false;
-      }
-      return (one.definition.children ?? []).some((child) =>
-        look(directoryWatcher.entries().get(child)),
-      );
-    };
-    return look(entry);
-  }
-
   /**
-   * COR-3670 — the documents of `entry` as somebody reads them before they save it. Where its Worker
-   * waits for a save, the ones that aren't as its owner last saved them are marked.
+   * COR-3670 — the documents of `entry` as `reader` reads them before they save it, each marked when
+   * it isn't as they last saved the agent with it. This is the one place that says so. It asks nothing
+   * about where the agent runs: whoever saves it answers for its documents from then on, and a later
+   * change of its model, or of a helper's, can take them to a Worker. Where a Worker runs anybody's
+   * words nobody answers for any, and none is marked.
    */
-  async function referenceStatesOf(entry: FileEntry): Promise<readonly AgentReferenceState[]> {
+  async function referenceStatesOf(
+    entry: FileEntry,
+    reader: string | undefined,
+  ): Promise<readonly AgentReferenceState[]> {
     const documents = entry.documents ?? [];
-    const choice = entry.definition === undefined ? undefined : workerChoiceOf(entry.definition);
-    const runsWordsOf = (author: string | undefined) =>
-      choice === undefined || options.workerFileAgents?.runsWordsOf(choice, author) !== false;
-    if (documents.length === 0 || runsWordsOf(entry.author)) {
-      return documents.map((document) => ({ ...document, changed: false }));
-    }
-    const known = new Map<string, string>();
-    for (const version of await versionStore.list(entry.id)) {
-      const editor = await editors.read(definitionEditorKey('agent', entry.id, version.revision));
-      if (editor?.by !== 'person' || !runsWordsOf(editor.principal)) continue;
-      for (const { path, digest } of version.referenceDigests ?? []) known.set(path, digest);
-      break;
+    const only = options.workerFileAgents?.onlyOwnersWords() === true;
+    const saved = new Map<string, string>();
+    if (only && documents.length > 0 && reader !== undefined) {
+      for (const version of await versionStore.list(entry.id)) {
+        const editor = await editors.read(definitionEditorKey('agent', entry.id, version.revision));
+        if (editor?.by !== 'person' || editor.principal !== reader) continue;
+        for (const { path, digest } of version.referenceDigests ?? []) saved.set(path, digest);
+        break;
+      }
     }
     return documents.map((document) => ({
       ...document,
-      changed: known.get(document.path) !== document.digest,
+      changed: only && saved.get(document.path) !== document.digest,
     }));
+  }
+
+  /**
+   * COR-3670 — whether a save of `id` that changes nothing names whoever made it. Over a Worker it
+   * does for the person who paired it, as saving is what lets the file run. For any other agent it
+   * does only while nobody is recorded for the file and its documents as they are.
+   */
+  async function unchangedSaveNames(id: string, hides: HiddenModel | undefined): Promise<boolean> {
+    await refresh();
+    const entry = directoryWatcher.entries().get(id);
+    if (entry === undefined) return false;
+    const choices = workersUnder(entry);
+    if (choices.length > 0) return !choices.some((choice) => hides?.(workerRowOf(choice)) === true);
+    if (options.workerFileAgents?.onlyOwnersWords() !== true) return false;
+    const record = await revisions.read(id);
+    if ((entry.documents ?? []).length === 0 || record === undefined) return false;
+    const editor = await editors.read(
+      definitionEditorKey('agent', id, record.revision),
+      record.hash,
+    );
+    return editor === undefined;
   }
 
   /** Removes the editor of `id`'s current revision, and answers how to put it back. */
@@ -2654,6 +2692,7 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
     },
     recordEditor: (id, hash, savedBy, read) => recordEditor(id, hash, editorOfActor(savedBy), read),
     documentsSavedBy: (id, savedBy) => documentsSavedBy(id, editorOfActor(savedBy)),
+    unchangedSaveNames,
     forgetEditor,
     async reclaimRetirementMarker(id) {
       const source = await readFresh(id);
@@ -2823,7 +2862,7 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
         .map(toListing);
     },
 
-    async detail(id) {
+    async detail(id, reader) {
       // A file edited since the last scan is settled first, so the text, the hash, and the
       // revision it returns describe one content: serving the new text at the previous scan's
       // revision would pair a revision with content it does not name. A file that keeps changing
@@ -2846,7 +2885,7 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
           // can what its Worker may run, when another process saved the file.
           const stale =
             known.hash !== raw.hash ||
-            ((hasReferences(known) || isOnWorker(known)) &&
+            ((hasReferences(known) || workersUnder(known).length > 0) &&
               referencesMoved(known, await readAgain(known)));
           if (stale && attempt < DETAIL_SETTLE_ATTEMPTS) {
             await refresh();
@@ -2861,7 +2900,7 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
             if (entry.agent === undefined && hasReferences(entry)) {
               entry = await withReferences(entry.judged ?? entry);
             }
-            entry = await withStanding(entry);
+            entry = await withHelpers(await withStanding(entry), directoryWatcher.entries());
             text = decodeAgentFile(raw.bytes);
           } catch (error) {
             entry = unreadable(id, error, revision);
@@ -2875,7 +2914,7 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
             ? {}
             : {
                 referenceSizes: referenceSizesOf(entry.documents),
-                referenceDocuments: await referenceStatesOf(entry),
+                referenceDocuments: await referenceStatesOf(entry, reader),
               }),
         };
       }

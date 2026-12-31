@@ -289,9 +289,10 @@ export interface BureauAgentCatalog<D extends AgentDefinitions> {
    * One agent as an editor needs it, or `undefined` when no agent has that identifier. For a file
    * agent it reads the file now: the listing fields, the file's exact `text`, and the
    * `definition` it parses to, all describing the same bytes as `definitionHash`. A code-defined
-   * agent has neither a file nor a definition Bureau can show, so both are `null`.
+   * agent has neither a file nor a definition Bureau can show, so both are `null`. `reader` is the
+   * person who reads it, for whom each reference document says whether it changed (COR-3670).
    */
-  detail(id: string): Promise<AgentFileDetail | undefined>;
+  detail(id: string, reader?: string): Promise<AgentFileDetail | undefined>;
   /**
    * The models the named agent allows a session to be switched to, and the one its next step would
    * use with no override, against the deployment's model catalog as it is now (COR-1708), or
@@ -902,7 +903,7 @@ export function createAgentCatalog<D extends AgentDefinitions>(
         ...(files?.list() ?? []).map(gated),
       ];
     },
-    async detail(id) {
+    async detail(id, reader) {
       const code = byName.get(id);
       if (code !== undefined) {
         return {
@@ -928,7 +929,7 @@ export function createAgentCatalog<D extends AgentDefinitions>(
           codeDefinition: describeCodeAgent(disabled.agent, descriptors(), modelPolicy()),
         };
       }
-      const fileDetail = await files?.detail(id);
+      const fileDetail = await files?.detail(id, reader);
       const detail = fileDetail === undefined ? undefined : gated(fileDetail);
       const from = detail?.definition?.from;
       if (detail === undefined || from === undefined) return detail;

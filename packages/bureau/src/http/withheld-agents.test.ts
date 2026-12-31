@@ -126,6 +126,7 @@ describe('the operations that name agents', () => {
         workerFileAgents: {
           revision: () => revision,
           standing: () => standing,
+          onlyOwnersWords: () => !runsWords,
           runsWordsOf: () => runsWords,
           answersFor: () => true,
           generate: () => async () => ({ content: 'ok', toolCalls: [] }),

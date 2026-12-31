@@ -44,6 +44,36 @@ describe('summarizeVersion', () => {
     );
   });
 
+  it('names the documents that hold another text, whatever became of their list', () => {
+    const summary = (references: string[], ...digests: [string, string][]) =>
+      summarizeVersion({
+        changedKeys: ['references'],
+        current: { references },
+        previous: { references: ['guide.md', 'terms.md'] },
+        first: false,
+        documents: {
+          current: digests.map(([path, digest]) => ({ path, digest })),
+          previous: [
+            { path: 'guide.md', digest: 'one' },
+            { path: 'terms.md', digest: 'one' },
+          ],
+        },
+      });
+    const both = ['guide.md', 'terms.md'];
+    expect(summary(both, ['guide.md', 'two'], ['terms.md', 'one'])).toBe(
+      'References: guide.md changed',
+    );
+    expect(summary(both, ['guide.md', 'two'], ['terms.md', 'two'])).toBe(
+      'References: guide.md and terms.md changed',
+    );
+    expect(summary(['terms.md', 'guide.md'], ['terms.md', 'one'], ['guide.md', 'one'])).toBe(
+      'References: reordered',
+    );
+    expect(summary(['guide.md', 'new.md'], ['guide.md', 'two'], ['new.md', 'one'])).toBe(
+      'References: added new.md, removed terms.md, guide.md changed',
+    );
+  });
+
   it('says only that a key changed when the version before it is no longer kept', () => {
     expect(
       summarizeVersion({

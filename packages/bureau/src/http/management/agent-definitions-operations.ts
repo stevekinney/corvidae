@@ -333,7 +333,7 @@ const agentDetailSchema = agentListingSchema.extend({
         path: z.string(),
         /** The SHA-256 of the document's bytes, as lowercase hex. */
         digest: z.string(),
-        /** The document isn't the one the person who paired the agent's Worker last saved it with. */
+        /** The document isn't as the caller last saved the agent with it. */
         changed: z.boolean(),
         /** `null` for a caller who may not write agents. */
         text: z.string().nullable(),
@@ -1229,7 +1229,7 @@ export const agentDefinitionsGetOperation = defineOperation<
   mcpExposable: false,
   summary: 'Read one agent definition',
   description:
-    'Returns one agent: whether it is `ready`, `invalid` (with the `problem` that makes it so), or `unavailable` (a code agent of a disabled plugin, with the `unavailable` reason, such as `Plugin Demo is disabled`, and the `plugin`; it can be read and duplicated, and no run can start on it), whether it opts into A2A (`a2a`: the handler’s `a2a` allowlist for a code-defined agent, its own file for a persisted one; an invalid file never opts in, even when its `a2a` key says so), its `definitionRevision` (`null` for an invalid file), and, for a file, its `hash`, exact `text`, and parsed `definition` (its `from`, COR-2234, is the agent a copy was made from and its version then, a file agent’s `hash` or a code agent’s version, `null` for a file that is not a copy). A file agent with reference documents also has `referenceSizes`, each document’s `path` and its `size` in bytes (its text as UTF-8), in the order its `references` lists them, and `referenceDocuments`, the same documents with the `digest` of each, whether it `changed` since the person who paired the agent’s Worker last saved the agent (`false` unless the agent waits for that save), and its `text`, which is `null` for a caller without `bureau.agents:write`; both are `null` for a code agent, a file with no references, and a file whose documents could not all be read. An editor writes a change back with `expectedHash` set to `hash` and `expectedReferences` set to the `path` and `digest` of each entry of `referenceDocuments`. A code-defined agent has `source: "code"`, no hash, no `text`, and no `definition`; its `codeDefinition` is what the agent states about itself, read-only, with a code agent’s saved overrides in force applied (`bureau.agents.overrides.get` reads them apart): its `instructions`, its `model` (`<provider>/<model>`, `null` for a scripted or routed agent) and the `models` a session may switch to, its `tools` and executable `skills` by name, and its `card`. A file agent has `codeDefinition: null`. `dropped` states, before any write, what a copy of the agent would lose, from the same function `bureau.agents.definitions.duplicate` answers its own `dropped` from (`generate` where a code agent names no model, `stopWhen`, `approvals`, `outputSchema`, `guardrails`, each only when the agent has it); it is empty for a file agent and a built-in agent. `fromNow`, for a copy whose file records a source (`definition.from`), is the version that source is at now (a code agent’s own `version` else its plugin’s, or a file agent’s `hash`), which `definition.from.version` is compared with; it is `null` when the file is not a copy or its source is not loaded. Requires `bureau.agents:read` unless the caller owns the deployment’s agents; anyone else is answered `NotFound`.',
+    'Returns one agent: whether it is `ready`, `invalid` (with the `problem` that makes it so), or `unavailable` (a code agent of a disabled plugin, with the `unavailable` reason, such as `Plugin Demo is disabled`, and the `plugin`; it can be read and duplicated, and no run can start on it), whether it opts into A2A (`a2a`: the handler’s `a2a` allowlist for a code-defined agent, its own file for a persisted one; an invalid file never opts in, even when its `a2a` key says so), its `definitionRevision` (`null` for an invalid file), and, for a file, its `hash`, exact `text`, and parsed `definition` (its `from`, COR-2234, is the agent a copy was made from and its version then, a file agent’s `hash` or a code agent’s version, `null` for a file that is not a copy). A file agent with reference documents also has `referenceSizes`, each document’s `path` and its `size` in bytes (its text as UTF-8), in the order its `references` lists them, and `referenceDocuments`, the same documents with the `digest` of each, whether it `changed` since the caller last saved the agent, or they never saved it with that document (always `false` on a deployment where a paired Worker runs what anybody saved), and its `text`, which is `null` for a caller without `bureau.agents:write`; both are `null` for a code agent, a file with no references, and a file whose documents could not all be read. An editor writes a change back with `expectedHash` set to `hash` and `expectedReferences` set to the `path` and `digest` of each entry of `referenceDocuments`. A code-defined agent has `source: "code"`, no hash, no `text`, and no `definition`; its `codeDefinition` is what the agent states about itself, read-only, with a code agent’s saved overrides in force applied (`bureau.agents.overrides.get` reads them apart): its `instructions`, its `model` (`<provider>/<model>`, `null` for a scripted or routed agent) and the `models` a session may switch to, its `tools` and executable `skills` by name, and its `card`. A file agent has `codeDefinition: null`. `dropped` states, before any write, what a copy of the agent would lose, from the same function `bureau.agents.definitions.duplicate` answers its own `dropped` from (`generate` where a code agent names no model, `stopWhen`, `approvals`, `outputSchema`, `guardrails`, each only when the agent has it); it is empty for a file agent and a built-in agent. `fromNow`, for a copy whose file records a source (`definition.from`), is the version that source is at now (a code agent’s own `version` else its plugin’s, or a file agent’s `hash`), which `definition.from.version` is compared with; it is `null` when the file is not a copy or its source is not loaded. Requires `bureau.agents:read` unless the caller owns the deployment’s agents; anyone else is answered `NotFound`.',
   destructive: false,
   tags: ['Agents'],
   inputSchema: getInput,
@@ -1241,7 +1241,7 @@ export const agentDefinitionsGetOperation = defineOperation<
   unknownKeyPolicy,
   invoke: async ({ input, host, principal }) => {
     const definitions = requireAccess(host, principal, 'bureau.agents:read', input.id);
-    const detail = await definitions.agents.detail(input.id);
+    const detail = await definitions.agents.detail(input.id, ownerOfPrincipal(principal));
     if (detail === undefined) throw resourceNotFound('agent', input.id);
     return detailView(
       host,
@@ -1418,7 +1418,8 @@ export const agentVersionsListOperation = defineOperation<
     if (versions.length === 0 && !known) throw resourceNotFound('agent', input.id);
     return {
       versions: versions.map((version, index) => {
-        const before = versions[index + 1];
+        const older = versions[index + 1];
+        const before = older?.revision === version.revision - 1 ? older : undefined;
         return {
           revision: version.revision,
           hash: version.hash,
@@ -1433,8 +1434,9 @@ export const agentVersionsListOperation = defineOperation<
           summary: summarizeVersion({
             changedKeys: version.changedKeys,
             current: version.definition,
-            previous: before?.revision === version.revision - 1 ? before.definition : undefined,
+            previous: before?.definition,
             first: version.revision === 1,
+            documents: { current: version.referenceDigests, previous: before?.referenceDigests },
           }),
         };
       }),

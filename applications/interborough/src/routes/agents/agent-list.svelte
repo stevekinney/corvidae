@@ -44,7 +44,11 @@
   import { getConnection } from '~/src/application/connection.svelte.ts';
   import FileLocationDetail from '~/src/application/file-location-detail.svelte';
   import ListPageEmpty from '~/src/application/list-page-empty.svelte';
-  import { AGENT_EDITOR_COPY, AGENTS_COPY } from '~/src/application/copy/agents.ts';
+  import {
+    AGENT_EDITOR_COPY,
+    AGENT_SETUP_COPY,
+    AGENTS_COPY,
+  } from '~/src/application/copy/agents.ts';
   import { CHAT_COPY } from '~/src/application/copy/chat.ts';
   import { CONNECTION_COPY, RETRY_LABEL, STALE_DATA_LABEL } from '~/src/application/copy/views.ts';
   import { VIEW_COPY } from '~/src/application/copy/view-pages.ts';
@@ -56,7 +60,7 @@
     unavailableHere,
     type AgentListing,
   } from '~/src/lib/agent-definitions.ts';
-  import { agentEditPath, agentPath } from '~/src/lib/agent-paths.ts';
+  import { agentEditPath, agentPath, pluginOfAgent } from '~/src/lib/agent-paths.ts';
   import { agentsListQuery } from '~/src/lib/agent-queries.ts';
   import { listAllContexts } from '~/src/lib/bureau-client.ts';
   import { getHostPaths } from '~/src/lib/host-paths.ts';
@@ -656,7 +660,9 @@
                       ? AGENT_EDITOR_COPY.codexSetup.title
                       : AGENTS_COPY.needsSetupBadge}</Badge
                   >{/snippet}
-                {#snippet detail()}{setup?.message}{/snippet}
+                {#snippet detail()}{setup?.kind === 'save' && pluginOfAgent(entry.id) === null
+                    ? AGENT_SETUP_COPY.save
+                    : setup?.message}{/snippet}
               </StackedListItem>
             {/snippet}
           </DataList>

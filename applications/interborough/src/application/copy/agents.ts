@@ -21,10 +21,19 @@ export const AGENT_SETUP_COPY = {
   runs: (agent: string): string => `Saved. ${agent} can run now.`,
   /** For the person who paired the Worker, on a host with several people. */
   save: 'Several people use this Interborough, and this file was changed outside it. Save it here to let it run on your Worker.',
+  /** The same for an agent that hands work to a helper on the Worker, whose own file has to be saved. */
+  saveForHelpers:
+    'Several people use this Interborough, and this file was changed outside it. Save it here to let its helpers run on your Worker for it:',
   saveAction: 'Save and allow',
   /** The same on the agent's page, which links to the form. */
   reviewAction: 'Review and save',
   duplicate: 'Duplicate it to make a copy you can save.',
+  /** What leads the list of the agents it hands work to, each with its reason. */
+  helpers: 'It hands work to helpers that can’t run now:',
+  /** The reason of a helper that waits for a helper of its own. */
+  helperOfHelper: 'It waits for a helper of its own.',
+  /** While none of them can be named. */
+  helperUnnamed: 'A helper it hands work to can’t run now.',
   pair: 'Pair it, or choose another model.',
   model: 'Choose another model.',
   workersAction: 'Open Workers',
@@ -32,11 +41,13 @@ export const AGENT_SETUP_COPY = {
   pluginsAction: 'Open plugins',
   documents: {
     title: 'A document has changed',
+    /** The heading where nothing else is wrong and nothing was refused. */
+    first: 'Read this before you save',
     /** Names the documents whose text stands under the notice. */
     read: (paths: readonly string[]): string =>
       paths.length === 1
-        ? `The document ${paths.join('')} has changed. Read it below before you save.`
-        : `The documents ${nameList(paths)} have changed. Read them below before you save.`,
+        ? `You haven’t saved this agent with the document ${paths.join('')} as it is now. Read it below before you save.`
+        : `You haven’t saved this agent with the documents ${nameList(paths)} as they are now. Read them below before you save.`,
     label: 'Changed documents',
     textOf: (path: string): string => `Text of ${path}`,
     unreadable: 'You can’t read this document here.',
@@ -1202,6 +1213,17 @@ export const AGENT_PAGE_COPY = {
     /** The confirmation a restore asks first (row 38z). */
     restoreDialog: {
       title: (revision: number): string => `Restore Version ${String(revision)}?`,
+      /** The documents a restore leaves as they are, and that the page shows the ones to read first. */
+      documents: (kept: readonly string[], unread: boolean): string => {
+        if (kept.length === 0) return '';
+        const one = kept.length === 1;
+        const stays = one
+          ? `The document ${kept.join('')} isn’t restored and stays as it is now.`
+          : `The documents ${nameList(kept)} aren’t restored and stay as they are now.`;
+        return unread
+          ? `${stays} Read ${one ? 'it' : 'them'} on this page before you restore.`
+          : stays;
+      },
       description: (revision: number, current: number, changes: string): string => {
         const removed =
           current === revision + 1

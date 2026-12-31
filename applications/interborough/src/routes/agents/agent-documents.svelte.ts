@@ -27,7 +27,7 @@ export class AgentDocuments {
     return this.#read;
   }
 
-  /** The documents that changed: since the last save of the agent, or since this page read it. */
+  /** The documents that aren't as this person last saved the agent with them, or as this page read them. */
   get changed(): readonly AgentDocument[] {
     return (this.#read ?? []).filter((document) => document.changed);
   }
@@ -39,8 +39,8 @@ export class AgentDocuments {
   }
 
   /**
-   * Takes up what a later read says of the documents this page holds: whether each is as it was last
-   * saved. One whose text moved on stays as it was read, so that a save of it is refused and says so.
+   * Takes up what a later read says of the documents this page holds: whether each is as this
+   * person last saved it. One whose text moved on stays as it was read, so that a save of it is refused and says so.
    */
   refresh(detail: Pick<AgentDetail, 'referenceDocuments'>): void {
     if (this.#read === undefined) {
@@ -50,9 +50,10 @@ export class AgentDocuments {
     const now = new Map(detail.referenceDocuments?.map((document) => [document.path, document]));
     this.#read = this.#read.map((document) => {
       const later = now.get(document.path);
-      return later?.changed === true && later.digest === document.digest
-        ? { ...document, changed: true }
-        : document;
+      if (later?.digest !== document.digest) return document;
+      // What a refused save showed stays until the next one, whatever a read says of it meanwhile.
+      const changed = later.changed || (this.refusal !== null && document.changed);
+      return { ...document, changed };
     });
   }
 

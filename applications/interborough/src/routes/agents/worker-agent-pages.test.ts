@@ -72,6 +72,8 @@ let directory: string;
 let asked: unknown[];
 /** Whether the Worker runs a file nobody is known to have saved, as on a host with one person. */
 let onePerson: boolean;
+/** An agent that is in no list the person is answered, or `undefined`. */
+let hidden: string | undefined;
 /** Why the Worker can't be used now, or `undefined` while it can. */
 let standing: 'worker-not-paired' | 'worker-choice-not-offered' | undefined;
 /** Whether a model provider has a key on this host, which an agent on a Worker doesn't need. */
@@ -84,6 +86,7 @@ beforeEach(async () => {
   directory = await mkdtemp(join(tmpdir(), 'interborough-worker-pages-'));
   asked = [];
   onePerson = true;
+  hidden = undefined;
   connected = false;
   catalogIs = 'read';
   standing = undefined;
@@ -92,6 +95,7 @@ beforeEach(async () => {
     // Asked again at each refresh, so a test only sets what the Worker can do.
     revision: () => (revision += 1),
     standing: () => standing,
+    onlyOwnersWords: () => !onePerson,
     runsWordsOf: (_choice, author) => onePerson || author !== undefined,
     answersFor: () => true,
     generate: (choice) => async () => {
@@ -202,6 +206,11 @@ beforeEach(async () => {
         body: init?.body ?? null,
       }),
     );
+    if (hidden !== undefined && String(init?.body).includes('"bureau.agents.definitions.list"')) {
+      const listed = (await response.json()) as { result: { agents: { id: string }[] } };
+      listed.result.agents = listed.result.agents.filter(({ id }) => id !== hidden);
+      return Response.json(listed);
+    }
     if (!readsCatalog || catalogIs === 'read') return response;
     const answer = (await response.json()) as { result: { models: object[] } };
     answer.result.models = answer.result.models.map((model) => ({
@@ -357,6 +366,9 @@ describe('a copy where no provider is connected and none of its models can be ca
   test('is made and saved of an agent on a Worker', async () => {
     await byHand();
     const view = copied('helper');
+    // The computer has its own connection, so a provider missing here is no news about it.
+    await view.findByRole('combobox', { name: 'Model' });
+    expect(view.queryByTestId('agent-model-unconnected') === null).toBe(true);
     await saves(view);
     expect(view.queryByText(edit.noProvider.title) === null).toBe(true);
   });
@@ -630,6 +642,109 @@ describe('the documents of an agent on a Worker, on a host with several people',
     expect(await saved()).toMatchObject({ state: 'ready' });
   });
 
+  /** Moves an agent to a model of this host, as its author, which leaves it ready. */
+  const ordinary = async (id = 'helper') => {
+    const read = await getAgentDefinition(id);
+    const definition = settingsDefinition(read.definition!, settingsFormOf(read.definition!));
+    await updateAgent(
+      id,
+      read.hash!,
+      { ...definition, model: ORDINARY, worker: null },
+      { documentsRead: read.referenceDocuments! },
+    );
+  };
+
+  test('a restore of the version on the Worker names the changed document, whose text the page shows', async () => {
+    connected = true;
+    await withGuide();
+    await ordinary();
+    await guide(OTHER);
+    expect(await saved()).toMatchObject({ state: 'ready', definition: { model: ORDINARY } });
+    const view = await openSettings();
+    await waitFor(() => expect(changedOf(view)).toBe(`guide.md ${OTHER}`));
+    expect(view.getByTestId('agent-setup').textContent).toContain(
+      AGENT_SETUP_COPY.documents.read(['guide.md']),
+    );
+    const versions = AGENT_PAGE_COPY.versions;
+    await fireEvent.click(await view.findByRole('button', { name: versions.restoreLabel(1) }));
+    const question = await view.findByRole('dialog');
+    expect(question.textContent).toContain(versions.restoreDialog.documents(['guide.md'], true));
+    expect(question.textContent).not.toMatch(/reordered|guide\.md changed/);
+    const confirm = versions.restoreDialog.confirm(1);
+    await fireEvent.click(within(question).getByRole('button', { name: confirm }));
+    await waitFor(async () =>
+      expect(await saved()).toMatchObject({ state: 'ready', definition: ON_WORKER }),
+    );
+    await waitFor(() => expect(changedOf(view)).toBeUndefined());
+  });
+
+  test('one of an agent whose helper is on the Worker is shown, with why it waits, until it is saved', async () => {
+    connected = true;
+    await withGuide();
+    await createAgent('lead', {
+      name: 'Team lead',
+      description: null,
+      model: ORDINARY,
+      tools: [],
+      card: [],
+      children: ['helper'],
+      references: ['guide.md'],
+      instructions: 'Lead.\n',
+    });
+    // The create didn't say what was read, and a save of it does.
+    await ordinary('lead');
+    expect(await saved('lead')).toMatchObject({ state: 'ready' });
+    await guide(OTHER);
+    // Its helper is saved again over the same document, and is ready.
+    const helper = await getAgentDefinition('helper');
+    await updateAgent(
+      'helper',
+      helper.hash!,
+      settingsDefinition(helper.definition!, settingsFormOf(helper.definition!)),
+      { documentsRead: helper.referenceDocuments! },
+    );
+    expect(await saved()).toMatchObject({ state: 'ready' });
+    expect(await saved('lead')).toMatchObject({
+      state: 'invalid',
+      problem: { code: 'needs-setup' },
+    });
+
+    landAt('/agents/lead/edit');
+    const view = render(ToastPage, {
+      props: { page: AgentEditorPage, pageProps: { id: 'lead' }, client: createQueryClient() },
+    } as never);
+    await view.findByRole('textbox', { name: /^Instructions/ });
+    expect(changedOf(view)).toBe(`guide.md ${OTHER}`);
+    const link = await view.findByRole('link', { name: 'Helper' });
+    expect(link.getAttribute('href')).toBe('/agents/helper');
+    const notice = view.getByTestId('agent-setup');
+    expect(notice.textContent).toContain(AGENT_SETUP_COPY.saveForHelpers);
+    expect(notice.textContent).toContain(AGENT_SETUP_COPY.documents.read(['guide.md']));
+    await fireEvent.click(view.getByRole('button', { name: AGENT_SETUP_COPY.saveAction }));
+    await waitFor(() => expect(router.pathname).toBe('/agents/lead'));
+    expect(await saved('lead')).toMatchObject({ state: 'ready' });
+    await view.findByText('Saved. Team lead can run now.');
+  });
+
+  test('one that changed is shown where an ordinary agent is saved, and on no other tab', async () => {
+    connected = true;
+    await withGuide();
+    await ordinary();
+    await guide(OTHER);
+    const view = await openSettings();
+    await waitFor(() => expect(changedOf(view)).toBe(`guide.md ${OTHER}`));
+    expect(view.getByTestId('agent-setup').textContent).toContain(AGENT_SETUP_COPY.documents.first);
+    for (const [tab, shown] of [
+      ['/instructions', false],
+      ['/access', true],
+      ['/hooks', false],
+      ['', false],
+    ] as const) {
+      router.navigate(`/agents/helper${tab}`, { keep: true });
+      await waitFor(() => expect(changedOf(view) !== undefined, tab).toBe(shown));
+    }
+  });
+
   test('one that a file edited by hand lists since is shown before a save', async () => {
     await withGuide();
     await writeFile(join(directory, 'second.md'), 'Second.');
@@ -755,6 +870,46 @@ describe('an agent that waits', () => {
     const invalid = view.getByRole('list', { name: AGENTS_COPY.invalidListLabel });
     expect(invalid.textContent).toContain('broken');
     expect(invalid.textContent).not.toContain('helper');
+  });
+
+  test('is listed in the words of its page for whoever may save it', async () => {
+    onePerson = false;
+    await byHand();
+    landAt('/agents');
+    const view = render(QueryPage, {
+      props: { page: AgentList, client: createQueryClient() },
+    } as never);
+    const list = await view.findByRole('list', { name: AGENTS_COPY.needSetupLabel });
+    expect(list.textContent).toContain(AGENT_SETUP_COPY.save);
+    expect(list.textContent).not.toContain(UNSAVED);
+  });
+
+  test('names each helper it waits for, linked and on a line of its own, and no other', async () => {
+    standing = 'worker-not-paired';
+    await byHand();
+    const text = (name: string, children: string) =>
+      `---\nname: ${name}\nmodel: ${ORDINARY}\nchildren: [${children}]\n---\nLead.\n`;
+    await put('second', (await bytes('helper')).replace('Helper', 'Second reader'));
+    await put('middle', text('Middle', 'second'));
+    await put('lead', text('Lead', 'helper, second, middle'));
+    // This person may not see one of them.
+    hidden = 'second';
+    landAt('/agents/lead');
+    const view = render(ToastPage, {
+      props: { page: AgentPage, client: createQueryClient() },
+    } as never);
+    const list = await view.findByTestId('agent-setup-helpers');
+    const lines = [...list.querySelectorAll('li')].map((line) => [
+      line.textContent?.replaceAll(/\s+/g, ' ').trim(),
+      line.querySelector('a')?.getAttribute('href'),
+    ]);
+    expect(lines).toEqual([
+      [`Helper: ${NOT_PAIRED}`, '/agents/helper'],
+      [`Middle: ${AGENT_SETUP_COPY.helperOfHelper}`, '/agents/middle'],
+    ]);
+    const words = view.getByTestId('agent-setup').textContent;
+    expect(words).toContain(AGENT_SETUP_COPY.helpers);
+    expect(words).not.toMatch(/second/i);
   });
 
   test('with a setting its Worker can’t have says which, in the host’s words', async () => {

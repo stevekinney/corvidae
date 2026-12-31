@@ -170,15 +170,27 @@
   }
 
   /** The question a restore of `revision` asks. */
-  const restoreDescription = $derived(
-    restoring === null || newest === undefined
-      ? ''
-      : copy.restoreDialog.description(
-          restoring,
-          newest,
-          restoredSummary(versions.data ?? [], restoring),
-        ),
-  );
+  const restoreDescription = $derived.by((): string => {
+    if (restoring === null || newest === undefined) return '';
+    const kept = keptDocuments(restoring);
+    const unread = documents?.changed.some(({ path }) => kept.includes(path)) === true;
+    const changes = restoredSummary(versions.data ?? [], restoring);
+    return [
+      copy.restoreDialog.description(restoring, newest, changes),
+      copy.restoreDialog.documents(kept, unread),
+    ]
+      .filter((part) => part !== '')
+      .join(' ');
+  });
+
+  /** The documents that version `revision` lists and that hold another text now (COR-3670). */
+  function keptDocuments(revision: number): string[] {
+    const version = versions.data?.find((candidate) => candidate.revision === revision);
+    const now = new Map(documents?.read?.map(({ path, digest }) => [path, digest]));
+    return (version?.referenceDigests ?? [])
+      .filter(({ path, digest }) => now.has(path) && now.get(path) !== digest)
+      .map(({ path }) => path);
+  }
 
   /** The tools of a version, each with when it asks first, and the current tools it does not allow. */
   function toolLines(version: AgentVersion): string[] {

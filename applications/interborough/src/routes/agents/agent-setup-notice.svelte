@@ -9,11 +9,17 @@
    * With nothing to wait for it still says that a document changed since the page read it, which is
    * why a save was refused, and draws nothing at all when neither holds.
    */
-  import { Alert, Button } from '@lostgradient/cinder';
+  import { Alert, Button, Link } from '@lostgradient/cinder';
+  import { createQuery } from '@tanstack/svelte-query';
 
   import { AGENT_EDITOR_COPY, AGENT_SETUP_COPY } from '~/src/application/copy/agents.ts';
-  import type { AgentSetup } from '~/src/lib/agent-definitions.ts';
-  import { agentEditPath, agentTabPath, pluginOfAgent } from '~/src/lib/agent-paths.ts';
+  import {
+    agentSetupNeeded,
+    listAgentDefinitions,
+    type AgentSetup,
+  } from '~/src/lib/agent-definitions.ts';
+  import { agentEditPath, agentPath, agentTabPath, pluginOfAgent } from '~/src/lib/agent-paths.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
   import { router } from '~/src/lib/router.svelte.ts';
   import AgentDocumentsChanged from './agent-documents-changed.svelte';
   import type { AgentDocuments } from './agent-documents.svelte.ts';
@@ -31,6 +37,8 @@
     onSave?: (() => void) | undefined;
     /** Whether that save is in flight. */
     saving?: boolean;
+    /** Whether the agent is saved from where the notice stands, so a document has to be read there. */
+    saves?: boolean;
     /** Whether the notice stands on the agent's own Settings tab, which it then doesn't link to. */
     onSettings?: boolean;
   }
@@ -42,6 +50,7 @@
     saved = false,
     onSave,
     saving = false,
+    saves = true,
     onSettings = false,
   }: Props = $props();
 
@@ -49,8 +58,31 @@
   /** A plugin's agent is not saved here at all: a copy of it is. */
   const shipped = $derived(pluginOfAgent(id) !== null);
   const kind = $derived(setup?.kind);
-  const changed = $derived(documents.changed);
   const refusal = $derived(documents.refusal);
+  /** A reader who can't save the agent, or doesn't here, has nothing to read first. */
+  const changed = $derived(
+    setup !== undefined || refusal !== null || (saves && !shipped)
+      ? documents.changed.filter(({ text }) => setup !== undefined || text !== null)
+      : [],
+  );
+  const awaited = $derived(setup?.helpers ?? []);
+  // The names, and the only agents named: a helper this person may not see is in no list of theirs.
+  const listed = createQuery(() => ({
+    queryKey: queryKeys.agents.definitions(),
+    queryFn: ({ signal }) => listAgentDefinitions({ signal }),
+    enabled: awaited.length > 0,
+    retry: false,
+  }));
+  /** The agents it waits for, by name, each with its own reason when it has one. */
+  const helpers = $derived(
+    awaited.flatMap((helper) => {
+      const agent = listed.data?.find((candidate) => candidate.id === helper);
+      if (agent === undefined) return [];
+      const waits = agentSetupNeeded(agent);
+      const reason = waits?.kind === 'helper' ? copy.helperOfHelper : waits?.message;
+      return [{ id: agent.id, name: agent.name, reason }];
+    }),
+  );
   let notice = $state<HTMLElement>();
   // The save that was answered may be far below the notice.
   $effect(() => {
@@ -58,7 +90,7 @@
   });
 
   const heading = $derived.by(() => {
-    if (setup === undefined) return copy.documents.title;
+    if (setup === undefined) return refusal === null ? copy.documents.first : copy.documents.title;
     if (saved) return copy.savedTitle;
     return kind === 'codex' ? AGENT_EDITOR_COPY.codexSetup.title : copy.title;
   });
@@ -67,13 +99,20 @@
   const words = $derived.by((): string => {
     if (setup === undefined) return refusal ?? copy.documents.read(changed.map(({ path }) => path));
     const parts: string[] = [];
-    if (kind === 'save') parts.push(shipped ? `${setup.message} ${copy.duplicate}` : copy.save);
-    else parts.push(setup.message);
+    if (kind === 'helper') parts.push(helpers.length > 0 ? copy.helpers : copy.helperUnnamed);
+    else if (kind !== 'save') parts.push(setup.message);
+    else if (shipped) parts.push(`${setup.message} ${copy.duplicate}`);
+    else parts.push(helpers.length > 0 ? copy.saveForHelpers : copy.save);
     if (kind === 'pair' && !shipped) parts.push(copy.pair);
     if (kind === 'model' && !shipped) parts.push(copy.model);
-    if (changed.length > 0) parts.push(copy.documents.read(changed.map(({ path }) => path)));
     return parts.join(' ');
   });
+  /** Which documents to read first, after the reason and the helpers it lists. */
+  const reading = $derived(
+    setup === undefined || changed.length === 0
+      ? undefined
+      : copy.documents.read(changed.map(({ path }) => path)),
+  );
 
   const toSettings = $derived((kind === 'pair' || kind === 'model') && !shipped && !onSettings);
   const hasActions = $derived(
@@ -124,6 +163,18 @@
       {...hasActions ? { actions } : {}}
     >
       {words}
+      {#if helpers.length > 0}
+        <ul class="ib-agent-setup__helpers" data-testid="agent-setup-helpers">
+          {#each helpers as helper (helper.id)}
+            <li>
+              <Link href={router.href(agentPath(helper.id))}>{helper.name}</Link
+              >{#if helper.reason !== undefined}:
+                {helper.reason}{/if}
+            </li>
+          {/each}
+        </ul>
+      {/if}
+      {reading}
     </Alert>
     <AgentDocumentsChanged documents={changed} />
   </div>
@@ -134,5 +185,13 @@
     display: flex;
     flex-direction: column;
     gap: var(--cinder-space-3);
+  }
+
+  .ib-agent-setup__helpers {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cinder-space-1);
+    margin-block: var(--cinder-space-1);
+    padding-inline-start: var(--cinder-space-4);
   }
 </style>

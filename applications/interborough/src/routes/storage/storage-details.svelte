@@ -7,7 +7,9 @@
    * (`key-detail.svelte`). A figure that cannot be read shows a dash and never zero.
    *
    * It mounts when the popover opens, so Health's other tabs do not read the key count or poll for
-   * the alert until a person asks.
+   * the alert until a person asks. What the host already said shows at once, and the two figures take
+   * their place once they are read: opening focuses the first control, which is the location's Copy
+   * button, and it can't be focused while it waits for figures it has nothing to do with.
    */
   import { CopyableValue, DescriptionList, Link, Skeleton } from '@lostgradient/cinder';
   import { createQuery } from '@tanstack/svelte-query';
@@ -71,11 +73,17 @@
       definition: facts.location === undefined ? copy.unknown : location,
       wide: true,
     },
-    { term: copy.size, definition: bytes === undefined ? copy.unknown : formatBytes(bytes) },
+    {
+      term: copy.size,
+      definition: loading ? reading : bytes === undefined ? copy.unknown : formatBytes(bytes),
+    },
     {
       term: copy.keys,
-      definition:
-        summary.data === undefined ? copy.unknown : summary.data.keyCount.toLocaleString('en-US'),
+      definition: loading
+        ? readingToo
+        : summary.data === undefined
+          ? copy.unknown
+          : summary.data.keyCount.toLocaleString('en-US'),
     },
     { term: copy.writes, definition: copy.writesPerKey },
   ]);
@@ -90,14 +98,19 @@
   />
 {/snippet}
 
+{#snippet reading()}
+  <div role="status" aria-busy="true" aria-label={copy.loading}>
+    <Skeleton height="1lh" width="5rem" />
+  </div>
+{/snippet}
+
+<!-- The other figure of the same read, which one status announces for both. -->
+{#snippet readingToo()}
+  <Skeleton height="1lh" width="5rem" />
+{/snippet}
+
 <div class="ib-storage-details" data-testid="storage-details">
-  {#if loading}
-    <div role="status" aria-busy="true" aria-label={copy.loading}>
-      <Skeleton height="7.5rem" />
-    </div>
-  {:else}
-    <DescriptionList {items} />
-  {/if}
+  <DescriptionList {items} />
   <p class="ib-storage-details__footer">
     {copy.footerBefore}<Link href={router.href(copy.settingsPath)}>{copy.footerLink}</Link
     >{copy.footerAfter}

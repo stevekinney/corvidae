@@ -141,6 +141,7 @@ export function createHostWorkerAgents(options: HostWorkerAgentsOptions) {
         ? undefined
         : 'worker-choice-not-offered';
     },
+    onlyOwnersWords: () => options.shared,
     // Nobody else's words are in a one-person home. In any other, the step refuses a run that
     // somebody else shaped, or may have (`worker-model-step.ts`), so its file says so first.
     runsWordsOf: ({ installationId }, author) =>

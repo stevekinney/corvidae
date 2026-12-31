@@ -335,20 +335,46 @@ export function versionSummary(version: AgentVersion, previous: AgentVersion | u
  * Bureau, the parts it changed, each once ("Instructions and Tools").
  */
 export function restoredSummary(versions: readonly AgentVersion[], revision: number): string {
+  const previousOf = (version: AgentVersion) =>
+    versions.find((candidate) => candidate.revision === version.revision - 1);
   const later = versions
     .filter((version) => version.revision > revision)
-    .toSorted((left, right) => left.revision - right.revision);
-  if (later.length === 0 || later.some((version) => version.summary === null)) {
-    return restoredChanges(versions, revision);
+    .toSorted((left, right) => left.revision - right.revision)
+    .map((version) => ({
+      version: withoutDocumentTexts(version, previousOf(version)),
+      previous: previousOf(version),
+    }))
+    .filter(({ version }) => version !== undefined) as {
+    version: AgentVersion;
+    previous: AgentVersion | undefined;
+  }[];
+  if (later.some(({ version }) => version.summary === null)) {
+    return restoredChanges(
+      later.map(({ version }) => version),
+      revision,
+    );
   }
-  return later
-    .map((version) =>
-      versionSummary(
-        version,
-        versions.find((candidate) => candidate.revision === version.revision - 1),
-      ),
-    )
-    .join('; ');
+  return later.map(({ version, previous }) => versionSummary(version, previous)).join('; ');
+}
+
+/**
+ * `version` without what it says of the text of its documents, which a restore doesn't bring back
+ * (COR-3670), or `undefined` when that is all it changed. Its list of documents is restored, so a
+ * change of the list stays.
+ */
+function withoutDocumentTexts(
+  version: AgentVersion,
+  previous: AgentVersion | undefined,
+): AgentVersion | undefined {
+  const index = version.changedKeys.indexOf('references');
+  const listed = JSON.stringify(version.definition?.references ?? null);
+  if (index === -1 || previous === undefined) return version;
+  if (listed !== JSON.stringify(previous.definition?.references ?? null)) return version;
+  const changedKeys = version.changedKeys.filter((key) => key !== 'references');
+  if (changedKeys.length === 0) return undefined;
+  const parts = version.summary?.split('; ') ?? [];
+  if (parts.length !== version.changedKeys.length) return { ...version, changedKeys };
+  return { ...version, changedKeys, summary: parts.toSpliced(index, 1).join('; ') };
 }
 
 /**

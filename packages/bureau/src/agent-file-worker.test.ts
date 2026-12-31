@@ -53,6 +53,7 @@ function fakeWorkers() {
   const option: WorkerFileAgents = {
     revision: () => revision,
     standing: (choice) => standings.get(choice.installationId),
+    onlyOwnersWords: () => onlyFor !== undefined,
     runsWordsOf: (_choice, author) => onlyFor === undefined || author === onlyFor,
     answersFor: (_choice, _owner, shapedBy) =>
       onlyFor === undefined || shapedBy?.every((person) => person === onlyFor) === true,
@@ -1113,6 +1114,192 @@ describe('a Worker that runs only what its owner saved', () => {
     });
   });
 
+  /** Where the agent Ann saves stands above her Worker, each with the agents it needs. */
+  const plain = (more: object = {}) => ({
+    name: 'Lead',
+    model: KNOWN_MODEL,
+    instructions: 'Lead.\n',
+    ...more,
+  });
+  const PLACES: Readonly<Record<string, object>> = {
+    'on the Worker': definition(),
+    'over a helper on it': plain({ children: ['writer'] }),
+    'over a helper of a helper on it': plain({ children: ['middle'] }),
+    'on no Worker yet': plain(),
+  };
+  /** Every way a page has of making whoever uses it the author, from what that page read. */
+  const WAYS = ['save', 'restore', 'rename', 'rename with an edit', 'copy', 'move to a Worker'];
+
+  /**
+   * Ann's agent `subject` at `place` with a document, which somebody changed by hand since. Its
+   * first version ran on her Worker where the agent itself no longer does.
+   */
+  async function changedUnder(place: string) {
+    const opened = await openForAnn();
+    const { served, agents } = opened;
+    const ann = member(served, ANN, true);
+    const digestOf = (content: string) =>
+      new Bun.CryptoHasher('sha256').update(content).digest('hex');
+    /** What Ann was sent as text to read, or wrote herself. */
+    const shown = new Set([digestOf('Her guide')]);
+    await served.put('guide.md', 'Her guide');
+    await agents.create('writer', definition(), { savedBy: ANN });
+    await agents.create('middle', plain({ children: ['writer'] }), { savedBy: ANN });
+    const input = (more: object = {}) => ({
+      ...PLACES[place],
+      references: ['guide.md'],
+      ...more,
+    });
+    const mine = { expectedReferences: [{ path: 'guide.md', digest: digestOf('Her guide') }] };
+    const ask = (name: string, asked: object) =>
+      accepted(callAs(ann, `bureau.agents.${name}`, asked));
+    const id = 'subject';
+    await ask('definitions.create', {
+      id,
+      definition: definition({ references: ['guide.md'] }),
+      ...mine,
+    });
+    const expectedHash = served.hashOf(id);
+    await ask('definitions.update', {
+      id,
+      expectedHash,
+      definition: input({ description: 'Second' }),
+      ...mine,
+    });
+    await served.put('guide.md', 'Another guide');
+    await agents.refresh();
+    /** The page: it shows each document it is told has changed, and sends back what it read. */
+    const page = async (of = id) => {
+      const read = (await get(served, of, ann)) as unknown as {
+        hash: string;
+        referenceDocuments: { path: string; digest: string; changed: boolean; text: string }[];
+      };
+      for (const { changed, digest, text: content } of read.referenceDocuments) {
+        if (changed) shown.add(digestOf(content));
+        if (changed) expect(digest).toBe(digestOf(content));
+      }
+      return {
+        expectedHash: read.hash,
+        expectedReferences: read.referenceDocuments.map(({ path, digest }) => ({ path, digest })),
+      };
+    };
+    /** Does one of {@link WAYS}, and answers the identifier it leaves the agent under. */
+    const go = async (way: string): Promise<string> => {
+      if (way === 'rename') {
+        await ask('definitions.rename', { id, to: 'renamed', expectedHash: served.hashOf(id) });
+        return 'renamed';
+      }
+      const read = await page();
+      if (way === 'copy') {
+        const { expectedReferences } = read;
+        await ask('definitions.create', { id: 'copied', definition: input(), expectedReferences });
+        return 'copied';
+      }
+      if (way === 'restore') await ask('versions.restore', { id, revision: 1, ...read });
+      if (way === 'save') {
+        await ask('definitions.update', {
+          id,
+          definition: input({ description: 'Third' }),
+          ...read,
+        });
+      }
+      if (way === 'move to a Worker') {
+        const moved = definition({
+          references: ['guide.md'],
+          description: 'Moved',
+          children: null,
+        });
+        await ask('definitions.update', { id, definition: moved, ...read });
+      }
+      if (way !== 'rename with an edit') return id;
+      const edited = input({ description: 'Renamed' });
+      await ask('definitions.rename', { id, to: 'renamed', definition: edited, ...read });
+      return 'renamed';
+    };
+    const editorOf = (of: string) => served.bureau.editorOf({ kind: 'agent', id: of });
+    return { ...opened, ann, page, go, shown, digestOf, editorOf, ask };
+  }
+
+  it.each(Object.keys(PLACES).flatMap((place) => WAYS.map((way) => [place, way] as const)))(
+    'names its author only for documents she was shown: %s, %s',
+    async (place, way) => {
+      const { served, agents, page, go, shown, digestOf, editorOf } = await changedUnder(place);
+      const left = await go(way);
+      await agents.refresh();
+      const now = digestOf('Another guide');
+      if (way === 'rename') {
+        // Nothing was read, so nobody is its author, and its page still shows the document.
+        expect(await editorOf(left)).toEqual({ by: 'unknown' });
+        expect(shown.has(now)).toBe(false);
+        await page(left);
+        expect(shown.has(now)).toBe(true);
+        return;
+      }
+      expect(await editorOf(left)).toEqual({ by: 'person', principal: ANN });
+      expect(shown.has(now)).toBe(true);
+      expect(await get(served, left, member(served, ANN, true))).toMatchObject({
+        referenceDocuments: [{ changed: false }],
+      });
+    },
+  );
+
+  it('is asked for by an agent above it whose own file somebody else changed', async () => {
+    const { served, agents, listed } = await openForAnn();
+    const ann = member(served, ANN, true);
+    await agents.create('writer', definition(), { savedBy: ANN });
+    await agents.create('middle', plain({ children: ['writer'] }), { savedBy: ANN });
+    // The names are in no useful order, so neither is the reading of them.
+    const above = { chief: ['middle'], lead: ['writer'], zeta: ['chief'] };
+    for (const [id, children] of Object.entries(above)) {
+      await agents.create(id, plain({ children }), { savedBy: ANN });
+      expect(listed(id)).toBe('ready');
+    }
+    const waits = (helper: string) =>
+      `needs-setup: The helper "${helper}" can't run for this agent now: This host has several people, so this file has to be saved in Interborough by the person who paired the helper's Worker.`;
+    for (const id of ['lead', 'chief']) {
+      const saved = await fileOf(served, id);
+      await put(served, saved.replace('Lead.', 'Lead for Bob.'), id);
+    }
+    expect(listed('lead')).toBe(waits('writer'));
+    expect(listed('chief')).toBe(waits('middle'));
+    expect(listed('zeta')).toBe(
+      `needs-setup: The helper "chief" can't run now: ${waits('middle').replace('needs-setup: ', '')}`,
+    );
+    expect(listed('middle')).toBe('ready');
+    const refused = await served.bureau.tasks.start('lead', 'go', {}).then(String, String);
+    expect(refused).toContain('has to be saved in Interborough');
+
+    // To somebody else each is over a Worker that isn't paired, which says nothing of who saved it.
+    const agentsFor = async (handler: Handler) => {
+      const { agents: rows } = await accepted(
+        callAs(handler, 'bureau.agents.definitions.list', { limit: 50 }),
+      );
+      return new Map(
+        (rows as { id: string; problem: { message: string } | null }[]).map((row) => [
+          row.id,
+          row.problem?.message,
+        ]),
+      );
+    };
+    const theirs = await agentsFor(member(served, BOB, false));
+    expect(theirs.get('lead')).toBe(`The helper "writer" can't run now: ${NOT_PAIRED}`);
+    for (const message of theirs.values()) expect(message ?? '').not.toContain('several people');
+
+    // Each is saved as it is, by Ann alone.
+    for (const id of ['lead', 'chief']) {
+      const { hash, definition: held } = (await get(served, id, ann)) as never as {
+        hash: string;
+        definition: object;
+      };
+      const asked = { id, expectedHash: hash, definition: held };
+      await accepted(callAs(member(served, BOB, false), 'bureau.agents.definitions.update', asked));
+      expect(listed(id)).toContain('needs-setup');
+      await accepted(callAs(ann, 'bureau.agents.definitions.update', asked));
+      expect(listed(id)).toBe('ready');
+    }
+    expect(listed('zeta')).toBe('ready');
+  });
+
   it('is a change of its agent for nobody from whom it is withheld', async () => {
     const workers = fakeWorkers();
     workers.runOnlyFor(ANN);
@@ -1159,9 +1346,19 @@ describe('a Worker that runs only what its owner saved', () => {
     expect(author).toEqual({ mine: only('changed', ['helper'], []), theirs: undefined });
     const [led] = await during(() => put(served, parent, 'lead'));
     expect(led).toEqual({
-      mine: only('added', ['lead'], []),
+      mine: only('added', ['lead'], ['lead']),
       theirs: only('added', ['lead'], ['lead']),
     });
+    // Ann's save of what a hand wrote is what lets it run, which is news to her alone.
+    const lead = {
+      name: 'Lead',
+      model: KNOWN_MODEL,
+      children: ['helper'],
+      instructions: 'Lead.\n',
+    };
+    const expectedHash = served.hashOf('lead');
+    const taken = await during(() => agents.update('lead', lead, { savedBy: ANN, expectedHash }));
+    expect(taken).toEqual([{ mine: only('changed', ['lead'], []), theirs: undefined }]);
 
     for (const standing of ['worker-choice-not-offered', undefined] as const) {
       const ids = ['helper', 'lead'];
