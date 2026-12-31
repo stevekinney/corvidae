@@ -523,7 +523,7 @@ for (const { id, name, lastUsedAt } of await service.listPasskeys(session.person
 
 Show the person their `recoveryCode` when they join, because nothing returns it again. When the person joined but no session could be started, the answer carries the code with `signedIn: false`.
 
-A recovery code signs a person in once. The one exception is a database that fails twice while the code is being marked used: the person stays signed in, and the code works once more after a minute. It is held while the session starts, marked used once it has, and given back when it didn't. If the process stops in between, the code works again after a minute. `recoveryCodeStatus` says when it was made and used.
+A recovery code signs a person in once. It is held while the session starts, marked used once it has, and given back when it didn't. If the process stops in between, the code works again after a minute. The one exception to once is a database that fails twice while the code is being marked used: the person stays signed in, and the code works once more after a minute. `recoveryCodeStatus` says when it was made and used.
 
 `makeRecoveryCode(session)` replaces the code. It takes the session as `sessions.lookup` returned it, and only a session that hasn't ended gets a code. One that ended before the call leaves the old code as it is. When the session ends during the call, the new code is deleted and the old one is gone too, so the person has no recovery code until they sign in and make one. After a rejection or a `wait` the old code may be gone as well, and nobody was given the new one, so the person makes another.
 
