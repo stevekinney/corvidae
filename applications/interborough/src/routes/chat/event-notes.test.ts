@@ -585,6 +585,21 @@ describe('the lines of why earlier runs stopped (B06, row 20b)', () => {
       expect(notesOn(withHeldStopLines(held, turnOf()), 'u1')).toEqual([line]);
     });
 
+    test('stay for a run the person stopped, which Continue went on from', () => {
+      const { failed: _failed, ...stopped } = line;
+      const history = turnOf('run-1:step:0');
+      const row = history.messages['run-1:step:0']!;
+      const held = holdStopLines(new Map(), {
+        ...history,
+        messages: {
+          ...history.messages,
+          'run-1:step:0': { ...row, metadata: { [CINDER_NOTES_METADATA_KEY]: [stopped] } },
+        },
+      });
+      const continued = withHeldStopLines(held, turnOf('run-1:step:0', 'run-2:step:0'));
+      expect(notesOn(continued, 'run-1:step:0')).toEqual([stopped]);
+    });
+
     test('stay for a run that wrote nothing, on a row with others of the run before it after it', () => {
       const history = noted(turnOf('run-0:step:0', 'run-0:step:1'), 'run-0:step:0');
       expect(notesOn(withHeldStopLines(new Map(), history), 'run-0:step:0')).toEqual([line]);

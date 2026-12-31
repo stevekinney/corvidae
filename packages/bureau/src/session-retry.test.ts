@@ -16,6 +16,7 @@ import { Conversation, createConversationHistory } from 'conversationalist';
 import { afterEach, describe, expect, it } from 'bun:test';
 import { MemoryStorage, type Storage } from '@lostgradient/storage';
 import { createDefaultRuntimeServices } from '@lostgradient/lifecycle';
+import { quietFor } from '@lostgradient/testing/wait-until';
 import { z } from 'zod';
 
 import type { AgentDefinitions } from './agent-catalog';
@@ -166,6 +167,50 @@ describe('a run that failed before it wrote a row', () => {
     expect(rowsOf(after).at(-1)?.content).toBe('the answer');
     // The model was asked over the person's message alone: a hidden row is never sent.
     expect(asked.slice(1)).toEqual([[before.conversationHistory.ids[0]!]]);
+  });
+
+  it('is answered when the retry comes before the chat has saved how the run ended', async () => {
+    const { agent, asked } = scripted('fails', 'answers');
+    const bureau = await open(agent);
+    const sessions = bureau.internals.sessionStore!;
+    const update = sessions.update.bind(sessions);
+    const reached = Promise.withResolvers<void>();
+    const held = Promise.withResolvers<void>();
+    // Holds the save of the run's end, which comes once the run's task says it failed or just before.
+    Object.defineProperty(sessions, 'update', {
+      configurable: true,
+      value: async (id: string, change: Parameters<typeof update>[1]) => {
+        if (asked.length === 1) {
+          reached.resolve();
+          await held.promise;
+        }
+        return update(id, change);
+      },
+    });
+    const run = await startTaskFrom(bureau, { input: 'go', agentName: 'agent', principal: ALICE });
+    await reached.promise;
+    await waitForCondition(async () => {
+      const record = await bureau.internals.taskRegistry.record(run.id);
+      return record?.settled !== undefined;
+    }, 'the task says the run failed');
+    const unsaved = await bureau.contexts.get(run.contextId);
+    expect(unsaved?.metadata['lastRunStatus']).toBe('running');
+
+    let answered = false;
+    const retrying = retry(bureau, run.contextId, run.id).finally(() => {
+      answered = true;
+    });
+    // Refusing it takes a few reads of memory; it is still waiting long after them.
+    await quietFor(100);
+    const answeredEarly = answered;
+    held.resolve();
+    const { runId } = await retrying;
+    expect(answeredEarly).toBe(false);
+    const after = await untilEnded(bureau, run.contextId, runId);
+
+    expect(personsRows(after)).toHaveLength(1);
+    expect(rowsOf(after).at(-1)?.content).toBe('the answer');
+    expect(asked).toHaveLength(2);
   });
 
   it('is answered after two retries failed too, with one hidden row for each', async () => {

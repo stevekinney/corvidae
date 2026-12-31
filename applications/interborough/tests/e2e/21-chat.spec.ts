@@ -117,15 +117,17 @@ async function idleBarrierSession(
 const transcript = (page: Page) => page.locator('[data-session]');
 
 test.describe('Retry on a turn whose run failed (COR-3702)', () => {
+  /** The messages alone: the title above them says the first message too. */
+  const messages = (page: Page) => page.getByRole('log', { name: 'Messages' });
   const retryButton = (page: Page) =>
-    conversation(page).getByRole('button', { name: 'Retry', exact: true });
+    messages(page).getByRole('button', { name: 'Retry', exact: true });
 
   /** The person's message once, the answer once, and nothing that says the turn failed. */
   async function expectAnsweredOnce(page: Page, message: string): Promise<void> {
-    await expect(conversation(page).getByText(RETRY_REPLY, { exact: true })).toHaveCount(1);
-    await expect(conversation(page).getByText(message, { exact: true })).toHaveCount(1);
+    await expect(messages(page).getByText(RETRY_REPLY, { exact: true })).toHaveCount(1);
+    await expect(messages(page).getByText(message, { exact: true })).toHaveCount(1);
     await expect(retryButton(page)).toHaveCount(0);
-    await expect(conversation(page).getByRole('link', { name: 'Why it failed' })).toHaveCount(0);
+    await expect(messages(page).getByRole('link', { name: 'Why it failed' })).toHaveCount(0);
     await expect(page.getByRole('alert')).toHaveCount(0);
   }
 
@@ -137,13 +139,13 @@ test.describe('Retry on a turn whose run failed (COR-3702)', () => {
     const message = 'Fail 2 times, then refund order 4471.';
     await runToEnd(request, RETRY_AGENT_NAME, threadId, message);
     await page.goto(`/chats/${threadId}`);
-    const failedRun = conversation(page).getByRole('link', { name: 'Why it failed' });
+    const failedRun = messages(page).getByRole('link', { name: 'Why it failed' });
     const first = await failedRun.getAttribute('href');
 
     await retryButton(page).click();
     // The retry failed too: the line is its own, and offers Retry again.
     await expect(failedRun).not.toHaveAttribute('href', first ?? '');
-    await expect(conversation(page).getByText(message, { exact: true })).toHaveCount(1);
+    await expect(messages(page).getByText(message, { exact: true })).toHaveCount(1);
     await retryButton(page).click();
 
     await expectAnsweredOnce(page, message);
@@ -159,7 +161,7 @@ test.describe('Retry on a turn whose run failed (COR-3702)', () => {
     const message = 'Fail partway, then refund order 4471.';
     await runToEnd(request, RETRY_AGENT_NAME, threadId, message);
     await page.goto(`/chats/${threadId}`);
-    const partial = conversation(page).getByText(RETRY_PARTIAL_REPLY, { exact: true });
+    const partial = messages(page).getByText(RETRY_PARTIAL_REPLY, { exact: true });
     await expect(partial).toHaveCount(1);
 
     await retryButton(page).click();
@@ -198,7 +200,7 @@ test.describe('Retry on a turn whose run failed (COR-3702)', () => {
     await retryButton(page).click();
     await expectAnsweredOnce(page, message);
 
-    if ((await retryButton(second).count()) > 0) await retryButton(second).click();
+    await retryButton(second).click();
     await expectAnsweredOnce(second, message);
   });
 });

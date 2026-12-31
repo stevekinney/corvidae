@@ -708,10 +708,10 @@ export function holdStopLines(
  * the last run's record says again is placed where it says. `next` itself comes back when there is
  * nothing to put back.
  *
- * The last turn has at most one line, its last run's (COR-3702): a run that a Retry or a Continue
- * went on from in the same turn no longer says how the turn ended. `answered` names the runs the
- * page knows were gone on from; a later run's line in the turn, or its rows after the line, say it
- * for the rest.
+ * A failure that a Retry went on from in the same turn no longer says how the turn ended, so its
+ * line goes (COR-3702). `answered` names the runs the page knows were gone on from; a later run's
+ * line in the turn, or its rows after the line, say it for the rest. The line of a run a person
+ * stopped stays as it is.
  */
 export function withHeldStopLines(
   held: ReadonlyMap<string, HeldStopLine>,
@@ -726,13 +726,16 @@ export function withHeldStopLines(
   for (const [id, { rowId, note }] of held) {
     const row = current.messages[rowId];
     if (row === undefined || rowHolding(current, id) !== undefined) continue;
-    if (said && turn.has(rowId)) continue;
+    if (said && isFailedLine(note) && turn.has(rowId)) continue;
     current = withNotes(current, rowId, [...notesOf(row), note]);
   }
   return withoutAnsweredStopLines(current, answered);
 }
 
-/** `conversation` without the lines in its last turn of runs that a later run went on from. */
+/** Whether `note` is the line that says a run failed, not that a person stopped it. */
+const isFailedLine = (note: MessageNoteInfo) => note.kind === 'stopped' && note.failed === true;
+
+/** `conversation` without the lines in its last turn of failed runs that a later run went on from. */
 function withoutAnsweredStopLines(
   conversation: ConversationHistory,
   answered: ReadonlySet<string>,
@@ -747,7 +750,7 @@ function withoutAnsweredStopLines(
     // follow the line and are no answer to it.
     const carrier = parseStepRowIdentifier(rowId)?.runId;
     const kept = notes.filter((note) => {
-      const runId = note.kind === 'stopped' ? stoppedRunIdOf(note.id) : undefined;
+      const runId = isFailedLine(note) ? stoppedRunIdOf(note.id) : undefined;
       if (runId === undefined) return true;
       if (answered.has(runId)) return false;
       return !turn.slice(index + 1).some((laterId) => {

@@ -54,6 +54,8 @@ export interface SessionResumePeers {
     incarnation: string,
     namedRunId?: string,
   ) => Promise<string[]>;
+  /** Resolves once the session holds the run's end, when this process is the one to save it. */
+  readonly whenRunRecorded: (runId: string) => Promise<void>;
   /** The follow-up queue of one incarnation of a session, when this Bureau keeps one. */
   readonly tryGetSessionInputMailbox: (
     sessionId: string,
@@ -126,6 +128,7 @@ export function createSessionResume<D extends AgentDefinitions>(
     if (sessions === undefined) {
       throw new BureauError('This Bureau keeps no sessions to resume a turn of.', 'BAD_REQUEST');
     }
+    await endSaved(runId);
     // COR-3702 — a message sent through the AG-UI mount decides under the thread's lease, and so
     // does this, so neither starts a run from what the other is changing. A held lease is waited for
     // as a deletion waits for it, while its holder renews it or until it expires: whoever holds it is
@@ -166,6 +169,18 @@ export function createSessionResume<D extends AgentDefinitions>(
         runtimeServices.timers.setTimeout(resolve, THREAD_LEASE_RETRY_MILLISECONDS);
       });
     }
+  }
+
+  /**
+   * Resolves once this process has saved the end of `runId`, in its task and then in the chat, when
+   * that is under way (COR-3702). A person is told of a failure before either save lands, and a
+   * retry pressed then is not told that the turn is still going. A run that has not ended is not
+   * waited for.
+   */
+  async function endSaved(runId: string): Promise<void> {
+    await core.tasks.settlementWritten(runId);
+    const record = await core.tasks.record(runId);
+    if (record?.settled !== undefined) await peers.whenRunRecorded(runId).catch(() => undefined);
   }
 
   /** {@link loadVisible}, refusing a chat whose agent Bureau does not run itself. */
