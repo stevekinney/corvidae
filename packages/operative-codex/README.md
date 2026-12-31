@@ -2,6 +2,12 @@
 
 `@lostgradient/operative-codex` gives an Operative agent a tool that hands work to Codex. The agent names a task and one of the directories the host registered; Codex works there and the tool returns its final message and the files it changed. It runs on Node and Bun, and nothing Cloudflare Workers can reach imports it.
 
+## Workspace usage
+
+Declare `"@lostgradient/operative-codex": "workspace:*"` in the consuming workspace's dependencies. The private package exports TypeScript source.
+
+## The delegation tool
+
 ```ts
 import type { ChildApprovalGate } from '@lostgradient/operative';
 import type { PeerCallJournal } from '@lostgradient/operative/a2a';

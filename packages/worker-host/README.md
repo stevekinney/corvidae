@@ -2,6 +2,12 @@
 
 The host side of one personal Worker installation. It enrolls the installation with one control plane against the [version 1 pairing contract](../backchannel/README.md), keeps that binding across restarts and fences replaced sessions. It is a library: it has no cloud routes, prompts or provider token storage.
 
+## Workspace usage
+
+Declare `"@lostgradient/worker-host": "workspace:*"` in the consuming workspace's dependencies. The private package exports TypeScript source.
+
+Only [`@lostgradient/worker-host/weft`](#running-over-weft) needs `@lostgradient/weft`, an optional peer.
+
 ## Ports
 
 `createWorkerBinding(configuration, ports)` takes an exact `origin` and a `scopeId`, and these injected parts:

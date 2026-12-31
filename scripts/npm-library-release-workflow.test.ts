@@ -139,6 +139,32 @@ test('releases Backchannel, its Svelte bindings, its MCP mount and the MCP issue
   }
 });
 
+test('releases the Gemini and Codex integrations, the Worker host and the personal Worker', () => {
+  const packages = ['operative-gemini', 'operative-codex', 'worker-host', 'personal-worker'];
+  expect(trigger.workflow_dispatch.inputs['package']?.options).toEqual(
+    expect.arrayContaining(packages),
+  );
+  const inputCheck = jobs.package.steps.find((candidate) => candidate.id === 'inputs');
+  const packer = jobs.package.steps.find((candidate) =>
+    candidate.run?.includes('pack-agent-library-release'),
+  );
+  const verifier = jobs['test-package'].steps.find((candidate) =>
+    candidate.run?.includes('verify-agent-library-release'),
+  );
+  for (const step of [inputCheck, packer, verifier]) {
+    for (const name of packages) expect(step?.run, name).toContain(name);
+  }
+  // The input check requires every version these tarballs name, and the packer is told each one.
+  for (const input of ['codex-app-server-version', 'model-connections-version', 'weft-version']) {
+    expect(Object.hasOwn(trigger.workflow_dispatch.inputs, input), input).toBe(true);
+    expect(inputCheck?.run, input).toContain(`Set ${input}`);
+    expect(packer?.run, input).toContain(`--${input} `);
+  }
+  // The Worker has no entry to import, so the check after publishing runs its command.
+  const smoke = jobs.verify.steps.find((step) => step.run?.includes('npm install'))?.run;
+  expect(smoke).toContain('./node_modules/.bin/corvidae-worker version');
+});
+
 test('releases Velveteen and the API Keys and Connected apps packages', () => {
   const inputs = trigger.workflow_dispatch.inputs;
   for (const version of ['backchannel-svelte-version', 'cinder-version', 'credentials-version']) {

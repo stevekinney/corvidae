@@ -21,6 +21,8 @@ on:
           - codex-app-server
           - operative
           - operative-anthropic
+          - operative-codex
+          - operative-gemini
           - operative-openai
           - operative-openrouter
           - storage
@@ -31,6 +33,8 @@ on:
           - cryptography
           - model-connections
           - web-push
+          - worker-host
+          - personal-worker
           - billing
           - workerd-testing
           - agent-fixtures
@@ -53,7 +57,7 @@ on:
         description: Published Cinder version Editor, Chat, Execution Controls, API Key Settings and Connected Apps are built against, and the oldest their Cinder peer range accepts.
         type: string
       model-connections-version:
-        description: Published Model Connections dependency version for Execution Controls.
+        description: Published Model Connections dependency version for Execution Controls, Operative Codex and Worker Host.
         type: string
       conversationalist-version:
         description: Published Conversationalist dependency version for Chat and Operative.
@@ -93,6 +97,9 @@ on:
         type: string
       operative-openai-version:
         description: Published Operative OpenAI version for Operative OpenRouter, equal to its version.
+        type: string
+      codex-app-server-version:
+        description: Published Codex App Server dependency version for Operative Codex.
         type: string
       source-sha:
         description: Full green main SHA or "dispatch" to validate the current tip. Publication defaults to the last green main commit. Dry runs default to the dispatched ref.
@@ -177,6 +184,7 @@ jobs:
       HOARD_VERSION: ${{ inputs.hoard-version }}
       OPERATIVE_VERSION: ${{ inputs.operative-version }}
       OPERATIVE_OPENAI_VERSION: ${{ inputs.operative-openai-version }}
+      CODEX_APP_SERVER_VERSION: ${{ inputs.codex-app-server-version }}
     steps:
       - name: Validate release inputs
         id: inputs
@@ -184,7 +192,7 @@ jobs:
           PUBLISH: ${{ inputs.publish }}
         run: |
           case "$PACKAGE" in
-            markdown|cinder|editor|chat|execution-controls|billing|hoard|bungalow|bureau-sdk|chatgpt-sign-in|codex-app-server|operative|operative-anthropic|operative-openai|operative-openrouter|storage|storage-postgres|storage-d1|storage-cloudflare|credentials|cryptography|model-connections|web-push|workerd-testing|agent-fixtures|backchannel|backchannel-svelte|mcp|backchannel-mcp|velveteen|api-key-settings|connected-apps)
+            markdown|cinder|editor|chat|execution-controls|personal-worker|billing|hoard|bungalow|bureau-sdk|chatgpt-sign-in|codex-app-server|operative|operative-anthropic|operative-codex|operative-gemini|operative-openai|operative-openrouter|storage|storage-postgres|storage-d1|storage-cloudflare|credentials|cryptography|model-connections|web-push|worker-host|workerd-testing|agent-fixtures|backchannel|backchannel-svelte|mcp|backchannel-mcp|velveteen|api-key-settings|connected-apps)
               npm_name="@lostgradient/$PACKAGE"
               tarball="lostgradient-$PACKAGE-$VERSION.tgz"
               ;;
@@ -226,15 +234,27 @@ jobs:
             echo '::error::Set armorer-version, conversationalist-version, and weft-version for Operative.'
             exit 1
           fi
-          if [[ "$PACKAGE" == operative-anthropic || "$PACKAGE" == operative-openai || "$PACKAGE" == operative-openrouter ]] && [[ -z "$ARMORER_VERSION" || -z "$CONVERSATIONALIST_VERSION" || -z "$WEFT_VERSION" || -z "$OPERATIVE_VERSION" ]]; then
-            echo '::error::Set armorer-version, conversationalist-version, weft-version, and operative-version for an Operative provider package.'
+          if [[ "$PACKAGE" == operative-anthropic || "$PACKAGE" == operative-codex || "$PACKAGE" == operative-gemini || "$PACKAGE" == operative-openai || "$PACKAGE" == operative-openrouter ]] && [[ -z "$ARMORER_VERSION" || -z "$CONVERSATIONALIST_VERSION" || -z "$WEFT_VERSION" || -z "$OPERATIVE_VERSION" ]]; then
+            echo '::error::Set armorer-version, conversationalist-version, weft-version, and operative-version for a package of the Operative family.'
             exit 1
           fi
           if [[ "$PACKAGE" == operative-openrouter && -z "$OPERATIVE_OPENAI_VERSION" ]]; then
             echo '::error::Set operative-openai-version for Operative OpenRouter.'
             exit 1
           fi
-          if [[ "$PACKAGE" == billing || "$PACKAGE" == storage-postgres || "$PACKAGE" == storage-d1 || "$PACKAGE" == storage-cloudflare || "$PACKAGE" == credentials || "$PACKAGE" == mcp ]] && [[ -z "$STORAGE_VERSION" ]]; then
+          if [[ "$PACKAGE" == operative-codex && -z "$CODEX_APP_SERVER_VERSION" ]]; then
+            echo '::error::Set codex-app-server-version to the published Codex App Server version.'
+            exit 1
+          fi
+          if [[ "$PACKAGE" == operative-codex || "$PACKAGE" == worker-host ]] && [[ -z "$MODEL_CONNECTIONS_VERSION" ]]; then
+            echo '::error::Set model-connections-version to the published Model Connections version.'
+            exit 1
+          fi
+          if [[ "$PACKAGE" == worker-host && -z "$WEFT_VERSION" ]]; then
+            echo '::error::Set weft-version to the published Weft version.'
+            exit 1
+          fi
+          if [[ "$PACKAGE" == worker-host || "$PACKAGE" == billing || "$PACKAGE" == storage-postgres || "$PACKAGE" == storage-d1 || "$PACKAGE" == storage-cloudflare || "$PACKAGE" == credentials || "$PACKAGE" == mcp ]] && [[ -z "$STORAGE_VERSION" ]]; then
             echo '::error::Set storage-version to the published Storage version.'
             exit 1
           fi
@@ -246,7 +266,7 @@ jobs:
             echo '::error::Set credentials-version to the published Credentials version.'
             exit 1
           fi
-          if [[ "$PACKAGE" == backchannel-svelte || "$PACKAGE" == backchannel-mcp || "$PACKAGE" == bureau-sdk || "$PACKAGE" == api-key-settings || "$PACKAGE" == connected-apps ]] && [[ -z "$BACKCHANNEL_VERSION" ]]; then
+          if [[ "$PACKAGE" == backchannel-svelte || "$PACKAGE" == backchannel-mcp || "$PACKAGE" == bureau-sdk || "$PACKAGE" == worker-host || "$PACKAGE" == api-key-settings || "$PACKAGE" == connected-apps ]] && [[ -z "$BACKCHANNEL_VERSION" ]]; then
             echo '::error::Set backchannel-version to the published Backchannel version.'
             exit 1
           fi
@@ -263,7 +283,7 @@ jobs:
             exit 1
           fi
           # A dry run packs the unpublished packages beneath the one it tests, so it needs their inputs.
-          if [[ "$PUBLISH" != true ]] && [[ "$PACKAGE" == backchannel-svelte || "$PACKAGE" == backchannel-mcp ]] && [[ -z "$CREDENTIALS_VERSION" ]]; then
+          if [[ "$PUBLISH" != true ]] && [[ "$PACKAGE" == backchannel-svelte || "$PACKAGE" == backchannel-mcp || "$PACKAGE" == worker-host ]] && [[ -z "$CREDENTIALS_VERSION" ]]; then
             echo '::error::Set credentials-version so the dry run can pack Backchannel.'
             exit 1
           fi
@@ -294,6 +314,7 @@ jobs:
       - run: bun install --frozen-lockfile
       - name: Pack and lint
         env:
+          NPM_NAME: ${{ steps.inputs.outputs.npm-name }}
           TARBALL: ${{ steps.inputs.outputs.tarball }}
         run: |
           output="$RUNNER_TEMP/cinder-npm-package"
@@ -308,8 +329,16 @@ jobs:
             agent-fixtures)
               bun testing/evaluation/scripts/pack-agent-fixtures.ts --version "$VERSION" --armorer-version "$ARMORER_VERSION" --outdir "$output" > "$output/receipt.json"
               ;;
-            armorer|billing|conversationalist|hoard|bungalow|bureau-sdk|chatgpt-sign-in|codex-app-server|operative|operative-anthropic|operative-openai|operative-openrouter|storage|storage-postgres|storage-d1|storage-cloudflare|credentials|cryptography|model-connections|web-push|workerd-testing|backchannel|backchannel-svelte|mcp|backchannel-mcp|velveteen|api-key-settings|connected-apps)
-              bun scripts/pack-agent-library-release.ts --package "$PACKAGE" --version "$VERSION" --armorer-version "$ARMORER_VERSION" --conversationalist-version "$CONVERSATIONALIST_VERSION" --weft-version "$WEFT_VERSION" --operative-version "$OPERATIVE_VERSION" --operative-openai-version "$OPERATIVE_OPENAI_VERSION" --storage-version "$STORAGE_VERSION" --storage-postgres-version "$STORAGE_POSTGRES_VERSION" --credentials-version "$CREDENTIALS_VERSION" --backchannel-version "$BACKCHANNEL_VERSION" --backchannel-svelte-version "$BACKCHANNEL_SVELTE_VERSION" --cinder-version "$CINDER_VERSION" --mcp-version "$MCP_VERSION" --hoard-version "$HOARD_VERSION" --outdir "$output" > "$output/receipt.json"
+            armorer|billing|conversationalist|hoard|bungalow|bureau-sdk|chatgpt-sign-in|codex-app-server|operative|operative-anthropic|operative-codex|operative-gemini|operative-openai|operative-openrouter|storage|storage-postgres|storage-d1|storage-cloudflare|credentials|cryptography|model-connections|web-push|worker-host|workerd-testing|backchannel|backchannel-svelte|mcp|backchannel-mcp|velveteen|api-key-settings|connected-apps)
+              bun scripts/pack-agent-library-release.ts --package "$PACKAGE" --version "$VERSION" --armorer-version "$ARMORER_VERSION" --conversationalist-version "$CONVERSATIONALIST_VERSION" --weft-version "$WEFT_VERSION" --operative-version "$OPERATIVE_VERSION" --operative-openai-version "$OPERATIVE_OPENAI_VERSION" --codex-app-server-version "$CODEX_APP_SERVER_VERSION" --model-connections-version "$MODEL_CONNECTIONS_VERSION" --storage-version "$STORAGE_VERSION" --storage-postgres-version "$STORAGE_POSTGRES_VERSION" --credentials-version "$CREDENTIALS_VERSION" --backchannel-version "$BACKCHANNEL_VERSION" --backchannel-svelte-version "$BACKCHANNEL_SVELTE_VERSION" --cinder-version "$CINDER_VERSION" --mcp-version "$MCP_VERSION" --hoard-version "$HOARD_VERSION" --outdir "$output" > "$output/receipt.json"
+              ;;
+            # The Worker's own build bundles it into one file and records what went in.
+            personal-worker)
+              candidate="$RUNNER_TEMP/personal-worker"
+              bun run --cwd applications/personal-worker package:candidate --version "$VERSION" --out "$candidate"
+              jq -e --arg commit "$RELEASE_SOURCE" '.cleanCheckout and .sourceCommit == $commit' "$candidate/candidate.json" > /dev/null
+              jq -e --arg name "$NPM_NAME" '[{name: $name, version, filename: .file, integrity}]' "$candidate/candidate.json" > "$output/receipt.json"
+              cp "$candidate/$TARBALL" "$candidate/candidate.json" "$output"
               ;;
           esac
           tarball="$output/$TARBALL"
@@ -395,13 +424,17 @@ jobs:
           HOARD_VERSION: ${{ inputs.hoard-version }}
           OPERATIVE_VERSION: ${{ inputs.operative-version }}
           OPERATIVE_OPENAI_VERSION: ${{ inputs.operative-openai-version }}
+          CODEX_APP_SERVER_VERSION: ${{ inputs.codex-app-server-version }}
         run: |
           tarball="$RUNNER_TEMP/cinder-npm-package/$TARBALL"
           case "$PACKAGE" in
             agent-fixtures)
               bun testing/evaluation/scripts/verify-agent-fixtures.ts "$tarball" "$ARMORER_VERSION"
               ;;
-            armorer|billing|conversationalist|hoard|bungalow|bureau-sdk|chatgpt-sign-in|codex-app-server|operative|operative-anthropic|operative-openai|operative-openrouter|storage|storage-postgres|storage-d1|storage-cloudflare|credentials|cryptography|model-connections|web-push|workerd-testing|backchannel|backchannel-svelte|mcp|backchannel-mcp|velveteen|api-key-settings|connected-apps)
+            personal-worker)
+              bun applications/personal-worker/scripts/verify-installed.ts "$tarball" "$VERSION"
+              ;;
+            armorer|billing|conversationalist|hoard|bungalow|bureau-sdk|chatgpt-sign-in|codex-app-server|operative|operative-anthropic|operative-codex|operative-gemini|operative-openai|operative-openrouter|storage|storage-postgres|storage-d1|storage-cloudflare|credentials|cryptography|model-connections|web-push|worker-host|workerd-testing|backchannel|backchannel-svelte|mcp|backchannel-mcp|velveteen|api-key-settings|connected-apps)
               dependencies=()
               if [[ "$PACKAGE" == billing || "$PACKAGE" == storage-postgres || "$PACKAGE" == storage-d1 || "$PACKAGE" == storage-cloudflare || "$PACKAGE" == credentials || "$PACKAGE" == mcp || "$PACKAGE" == backchannel-mcp ]] && [[ "$PUBLISH" != true ]]; then
                 staging="$RUNNER_TEMP/storage-dependency"
@@ -409,7 +442,7 @@ jobs:
                 dependencies+=("$staging/lostgradient-storage-$STORAGE_VERSION.tgz")
               fi
               # Backchannel's dependents install the Backchannel this commit builds, since npm does not hold it yet.
-              if [[ "$PACKAGE" == backchannel-svelte || "$PACKAGE" == backchannel-mcp ]] && [[ "$PUBLISH" != true ]]; then
+              if [[ "$PACKAGE" == backchannel-svelte || "$PACKAGE" == backchannel-mcp || "$PACKAGE" == worker-host ]] && [[ "$PUBLISH" != true ]]; then
                 staging="$RUNNER_TEMP/backchannel-dependency"
                 bun scripts/pack-agent-library-release.ts --package backchannel --version "$BACKCHANNEL_VERSION" --credentials-version "$CREDENTIALS_VERSION" --outdir "$staging"
                 dependencies+=("$staging/lostgradient-backchannel-$BACKCHANNEL_VERSION.tgz")
@@ -430,7 +463,12 @@ jobs:
                 bun scripts/pack-agent-library-release.ts --package armorer --version "$ARMORER_VERSION" --outdir "$staging"
                 dependencies+=("$staging/armorer-$ARMORER_VERSION.tgz")
               fi
-              if [[ "$PACKAGE" == operative-openai && "$PUBLISH" != true ]]; then
+              if [[ "$PACKAGE" == operative-codex && "$PUBLISH" != true ]]; then
+                staging="$RUNNER_TEMP/codex-app-server-dependency"
+                bun scripts/pack-agent-library-release.ts --package codex-app-server --version "$CODEX_APP_SERVER_VERSION" --outdir "$staging"
+                dependencies+=("$staging/lostgradient-codex-app-server-$CODEX_APP_SERVER_VERSION.tgz")
+              fi
+              if [[ "$PACKAGE" == operative-codex || "$PACKAGE" == operative-gemini || "$PACKAGE" == operative-openai ]] && [[ "$PUBLISH" != true ]]; then
                 staging="$RUNNER_TEMP/operative-dependency"
                 bun scripts/pack-agent-library-release.ts --package operative --version "$OPERATIVE_VERSION" --armorer-version "$ARMORER_VERSION" --conversationalist-version "$CONVERSATIONALIST_VERSION" --weft-version "$WEFT_VERSION" --outdir "$staging"
                 dependencies+=("$staging/lostgradient-operative-$OPERATIVE_VERSION.tgz")
@@ -653,6 +691,9 @@ jobs:
             smoke_eval 'const testing = await import(process.env.NPM_NAME); for (const name of ["startWorker", "withWorker", "runSuiteInWorkerd"]) if (typeof testing[name] !== "function") throw new Error("No " + name);'
           elif [[ "$NPM_NAME" == '@lostgradient/velveteen' ]]; then
             smoke_eval 'const compiler = await import(process.env.NPM_NAME + "/compiler"); if (typeof compiler.createSveltePlugin !== "function") throw new Error("No Svelte plugin");'
+          elif [[ "$NPM_NAME" == '@lostgradient/personal-worker' ]]; then
+            # A command, with nothing to import.
+            test "$(./node_modules/.bin/corvidae-worker version)" = "corvidae-worker $VERSION"
           else
             # Import "." when the package exports it, else its first exported subpath.
             SMOKE_SPECIFIER="$(node "$GITHUB_WORKSPACE/scripts/registry-smoke-specifier.ts" "$PWD" "$NPM_NAME")" \
