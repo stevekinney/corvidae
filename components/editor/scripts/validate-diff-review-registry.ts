@@ -210,9 +210,9 @@ const PEER_VERSIONS = {
   milkdownKit: '^7.17.3',
   milkdownProse: '^7.17.3',
   prosemirrorInputrules: '^1.5.1',
-  prosemirrorModel: '^1.25.4',
+  prosemirrorModel: '^1.25.12',
   prosemirrorState: '^1.4.4',
-  prosemirrorView: '^1.41.3',
+  prosemirrorView: '^1.43.0',
 };
 
 function fixturesFor(args: ValidatorArguments): FixtureDefinition[] {

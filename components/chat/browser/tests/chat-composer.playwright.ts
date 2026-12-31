@@ -62,6 +62,50 @@ test.describe('the rich text composer', () => {
     expect(consoleErrors).toEqual([]);
   });
 
+  // The editor hears of a caret the browser moved only from `selectionchange`, and for 200 ms after
+  // a focus takes a caret at the start for the browser's own reset (COR-3751).
+  for (const [key, typed] of [
+    ['Home', 'XXRing the plumber'],
+    ['End', 'Ring the plumberXX'],
+  ] as const) {
+    test(`${key}, pressed right after the page focused it, keeps the caret`, async ({ page }) => {
+      await page.goto(DRAFT_HOST, { waitUntil: 'load' });
+      await composerOf(page).click();
+      await page.keyboard.type('Ring the plumber');
+      await expect(composerOf(page)).toHaveText('Ring the plumber');
+      await page.goto(`${DRAFT_HOST}&focus=1`, { waitUntil: 'load' });
+      await expect(composerOf(page)).toBeFocused();
+      await page.keyboard.press(key);
+      await page.waitForTimeout(300);
+      await page.keyboard.type('XX');
+      await expect(composerOf(page)).toHaveText(typed);
+    });
+  }
+
+  for (const move of ['Home', 'a click'] as const) {
+    test(`Shift and Enter breaks the line where ${move} put the caret on a busy page`, async ({
+      page,
+    }) => {
+      await page.goto(fixtureRoute('chat-composer'), { waitUntil: 'load' });
+      const composer = composerOf(page);
+      await composer.click();
+      await page.keyboard.type('Ring the plumber');
+      await expect(composer).toHaveText('Ring the plumber');
+      // Busy every time: the browser's report never comes before the next key.
+      await page.evaluate(() =>
+        window.addEventListener(
+          'selectionchange',
+          (event) => event.stopImmediatePropagation(),
+          true,
+        ),
+      );
+      if (move === 'Home') await page.keyboard.press('Home');
+      else await composer.locator('p').click({ position: { x: 1, y: 8 } });
+      await page.keyboard.press('Shift+Enter');
+      await expect(composer.locator('p')).toHaveText(['', 'Ring the plumber']);
+    });
+  }
+
   // A fill arrives in one piece, as Interborough's new-chat spec enters it: its Markdown is read
   // whole, so the bold it holds is drawn bold, heavier than the words around it, and sent as filled.
   test('draws the bold in a filled message and sends it as filled', async ({ page }) => {

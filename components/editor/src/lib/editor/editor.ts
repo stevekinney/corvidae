@@ -308,76 +308,30 @@ function isDomReader(value: unknown): value is { flush(): void } {
 }
 
 /**
- * How to take in where the caret is now. ProseMirror hears that a click moved it only from
- * `selectionchange`, which a busy page reports after the keys already queued behind the click, so
- * Enter would act on the old selection and delete what it held, such as a picture just dropped.
- * `forceFlush()` does not read it (it only runs a flush already scheduled), and `domObserver` is
- * not in the view's public type, so an upgrade that drops it fails here as the editor is made.
+ * Take in where the caret is now. ProseMirror hears that a click or a key moved it only from
+ * `selectionchange`, which a busy page reports after the keys already queued behind it. It reads
+ * the caret itself before its own key handling, but the host's hook, the completion popup and
+ * Escape come before that, and Chat's Shift and Enter would break the line at the old caret.
+ *
+ * `domObserver` is not in the view's public type and no public method does this. A version without
+ * it leaves ProseMirror's own reading.
  */
-function caretReader(view: EditorState['view']): () => void {
+function readCaret(view: EditorState['view']): void {
   const observer: unknown = Reflect.get(view, 'domObserver');
-  if (!isDomReader(observer)) throw new Error('The editor view cannot read the browser selection');
-  return () => observer.flush();
-}
-
-/** How long after a focus ProseMirror compares the browser's caret with the one it knows. */
-const FOCUS_CHECK_MILLISECONDS = 20;
-
-/** The parts of a view that take a focus, which its public type leaves out. */
-type FocusInternals = {
-  focused: boolean;
-  input: { lastFocus: number };
-  domObserver: {
-    stop(): void;
-    start(): void;
-    currentSelection: { eq(selection: unknown): boolean };
-  };
-  domSelectionRange(): unknown;
-};
-
-/** An upgrade that drops one of the parts fails as the editor is made, not at a person's key. */
-function hasFocusInternals(view: object): view is FocusInternals {
-  const has = (value: unknown, ...names: string[]) =>
-    typeof value === 'object' && value !== null && names.every((name) => name in value);
-  const observer: unknown = Reflect.get(view, 'domObserver');
-  return (
-    has(view, 'focused', 'domSelectionRange') &&
-    has(Reflect.get(view, 'input'), 'lastFocus') &&
-    has(observer, 'stop', 'start', 'currentSelection')
-  );
+  if (isDomReader(observer)) observer.flush();
 }
 
 /**
- * Keep the caret where the person put it right after the editor took focus. ProseMirror moves it
- * back twice: 20 ms after a focus it writes the caret it knows over the browser's, which on a busy
- * page is one it has not heard of yet, and for 200 ms it takes a caret at the start of the document
- * for the browser's reset on focus and undoes it, a Home included. The first is met by taking the
- * focus here, with a check that reads the browser's caret before it compares, in one task, so no
- * key comes between the two. The second is met by ending that time at the first key.
+ * Keep a caret the person moves to the start right after the editor took focus. For 200 ms after a
+ * focus ProseMirror takes a caret there for the browser's reset and undoes it, a Home included, so
+ * the first key ends that time.
+ *
+ * `input` is not in the view's public type, and `adjustSelectionFromDOM` cannot tell the two
+ * apart. A version without it leaves ProseMirror's own handling.
  */
-function caretKeeper(view: EditorState['view'], readCaret: () => void) {
-  const internals: object = view;
-  if (!hasFocusInternals(internals)) throw new Error('The editor view hides how it takes focus');
-  const { input, domObserver } = internals;
-  return {
-    /** What ProseMirror's own handler does, which then finds the focus taken and sets no check. */
-    focused(isDestroyed: () => boolean): void {
-      if (internals.focused) return;
-      domObserver.stop();
-      view.dom.classList.add('ProseMirror-focused');
-      domObserver.start();
-      internals.focused = true;
-      setTimeout(() => {
-        if (isDestroyed() || view.composing || !view.hasFocus()) return;
-        readCaret();
-        // Still another caret than the document's: one the view cannot read, such as none at all.
-        if (!domObserver.currentSelection.eq(internals.domSelectionRange())) view.focus();
-      }, FOCUS_CHECK_MILLISECONDS);
-    },
-    keyPressed(): void {
-      input.lastFocus = 0;
-    },
-  };
+function endFocusReset(view: EditorState['view']): void {
+  const input: unknown = Reflect.get(view, 'input');
+  if (typeof input === 'object' && input !== null && 'lastFocus' in input) input.lastFocus = 0;
 }
 
 /**
@@ -407,22 +361,16 @@ function installKeyHook(
   onbeforekeydown: EditorConfig['onbeforekeydown'],
   isDestroyed: () => boolean,
 ): void {
-  const readCaret = caretReader(view);
-  const caret = caretKeeper(view, readCaret);
   view.setProps({
     handleDOMEvents: {
       ...view.props.handleDOMEvents,
-      focus: () => {
-        if (!isDestroyed()) caret.focused(isDestroyed);
-        return false;
-      },
       keydown: (editorView, event) => {
         if (isDestroyed()) return false;
         // An input method's keys are left alone, as ProseMirror leaves them.
         const composing = editorView.composing || event.keyCode === 229;
         if (!composing) {
-          readCaret();
-          caret.keyPressed();
+          readCaret(editorView);
+          endFocusReset(editorView);
         }
         if (onbeforekeydown?.(event) !== true) {
           if (event.key !== 'Escape' || composing || !editorView.editable) return false;
