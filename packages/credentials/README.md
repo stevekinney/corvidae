@@ -473,11 +473,11 @@ A passkey belongs to one domain. One made for a `relyingParty.id` never works fo
 
 ### What the application does itself
 
-- **Limits**: limit how often one address may try, before the handler, on every route.
+- **Limits**: limit how often one address may try, before the handler, on every route. Count an IPv6 `/64` as one address.
 - **Codes**: send an invite code privately, because whoever has it can join. Show a recovery code once, only to its person, and never log either.
 - **Transport**: serve every page and route over HTTPS. Browsers offer passkeys only there, and on `localhost`.
 - **Framing**: forbid other sites to frame the pages with these forms, with `Content-Security-Policy: frame-ancestors 'none'`.
-- **Other sessions**: removing a passkey or using a recovery code leaves the person's other sessions signed in. Call `sessions.endOthers` when the person wants them ended, for example because a device was lost.
+- **Other sessions**: removing a passkey or using a recovery code leaves the person's other sessions signed in. Call `sessions.endOthers` when the person wants them ended, for example because a device was lost. After a theft, the person also makes a new recovery code and looks through their passkeys for one they don't know.
 - **A lost answer**: when the answer to a join never arrives, the person has joined but never saw their recovery code. Tell them to sign in with the new passkey and make a new code.
 - **Kinds of authenticator**: `authenticator_id` is what the device says about itself, and nothing proves it. Use it for a name and never for a decision.
 - **Shared storage**: two applications that share the storage and use the same person ids also share `ways-in:<person>`. Give each application a storage of its own.
@@ -523,7 +523,7 @@ for (const { id, name, lastUsedAt } of await service.listPasskeys(session.person
 
 Show the person their `recoveryCode` when they join, because nothing returns it again. When the person joined but no session could be started, the answer carries the code with `signedIn: false`.
 
-A recovery code signs a person in once. It is held while the session starts, marked used once it has, and given back when it didn't. If the process stops in between, the code works again after a minute. `recoveryCodeStatus` says when it was made and used.
+A recovery code signs a person in once. The one exception is a database that fails twice while the code is being marked used: the person stays signed in, and the code works once more after a minute. It is held while the session starts, marked used once it has, and given back when it didn't. If the process stops in between, the code works again after a minute. `recoveryCodeStatus` says when it was made and used.
 
 `makeRecoveryCode(session)` replaces the code. It takes the session as `sessions.lookup` returned it, and only a session that hasn't ended gets a code. One that ended before the call leaves the old code as it is. When the session ends during the call, the new code is deleted and the old one is gone too, so the person has no recovery code until they sign in and make one. After a rejection or a `wait` the old code may be gone as well, and nobody was given the new one, so the person makes another.
 
@@ -536,7 +536,7 @@ Run `purge()` now and then to clear out attempts that nobody finished.
 `deleteAll(personId)` deletes a person's passkeys, codes and used invite. That alone doesn't keep someone out who is signed in and sending requests at that moment. These five steps do, in this order, as `deleteMember` above shows:
 
 1. Record in the application's own table that the person is deleted. `startSession` refuses them from then on, for good, so keep that record.
-2. `sessions.endAll(personId)` ends the sessions they have.
+2. `sessions.endAll(personId)` ends the sessions they have, which only signs them out sooner, because step 4 would end them too.
 3. `deleteAll(personId)` deletes what they could sign in with. A route that starts a session at that moment looks for the passkey or the code again, and sends no cookie without it.
 4. `sessions.endAll(personId)` again ends a session that started since the first time.
 5. `deleteAll(personId)` again deletes a passkey that such a session added.
