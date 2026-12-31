@@ -110,6 +110,8 @@ async function openChat(store: HistoryStore, turns: Turn[]) {
   const asked: string[][] = [];
   /** Compacts the conversation of the next step, once, down to a summary and its last row. */
   const compaction = { due: false };
+  /** How many engine writes a stop made the engine refuse, each with one warning. */
+  const refusedWrites = { count: 0 };
   /** Holds the start hook of the next run, which runs after its record is written and before its launch. */
   let startHook: { readonly reached: () => void; readonly open: Promise<void> } | undefined;
   const hooks = new HookRegistry<OperativeHookMap>({ source: 'stopped-run-history' });
@@ -247,6 +249,8 @@ async function openChat(store: HistoryStore, turns: Turn[]) {
     } else {
       canceled = seam.awaitWriteCommitted(commitsTheCancel);
     }
+    // The cancel releases the engine's claim, so the engine refuses the checkpoint held here.
+    if (match === schedulesTheFirstSave) refusedWrites.count += 1;
     const stopping = run.stop();
     await canceled;
     held.release();
@@ -260,6 +264,7 @@ async function openChat(store: HistoryStore, turns: Turn[]) {
     seam,
     asked,
     compaction,
+    refusedWrites,
     controlled,
     send,
     ask,
@@ -284,7 +289,16 @@ async function openChat(store: HistoryStore, turns: Turn[]) {
 export function describeStoppedRunHistory(label: string, openStore: () => HistoryStore): void {
   const cleanups: Array<() => Promise<void>> = [];
   afterEach(async () => {
-    for (const cleanup of cleanups.splice(0).toReversed()) await cleanup();
+    const failures: unknown[] = [];
+    for (const cleanup of cleanups.splice(0).toReversed()) {
+      try {
+        await cleanup();
+      } catch (error) {
+        failures.push(error);
+      }
+    }
+    // Every cleanup runs, so one failure can't leave a store open or a spy installed.
+    if (failures.length > 0) throw failures[0];
   });
 
   /** A chat whose first question is answered. `turns` are the model's calls after that. */
@@ -292,6 +306,19 @@ export function describeStoppedRunHistory(label: string, openStore: () => Histor
     const store = openStore();
     cleanups.push(() => store.close());
     const chat = await openChat(store, [answers('First answer.'), ...turns]);
+    const engineWarnings: unknown[] = [];
+    const watched = spyOn(process, 'emitWarning').mockImplementation((warning) => {
+      engineWarnings.push(warning);
+    });
+    // Cleanups run last to first, so this reads the warnings once the Bureau is disposed.
+    cleanups.push(async () => {
+      watched.mockRestore();
+      expect(
+        engineWarnings.map((warning) => (warning instanceof Error ? warning.name : warning)),
+      ).toEqual(
+        Array.from({ length: chat.refusedWrites.count }, () => 'WeftWorkflowClaimLostWarning'),
+      );
+    });
     cleanups.push(() => chat.bureau.dispose());
     await chat.askAndFinish('user-1', 'First question.');
     expect(await chat.rows()).toEqual(FIRST_TURN);

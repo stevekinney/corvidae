@@ -63,6 +63,7 @@ import { createRecoveredRunEventSurface } from './active-run-event-surface';
 import { reattachDurableActiveRun } from './active-run-reattach';
 import { startDurableRunResult } from './active-run-result-entrypoints';
 import { type CheckpointStore, createCheckpointStore } from './checkpoint-store';
+import { CHECKPOINT_RECORD_SCHEMA_VERSION } from './checkpoint-version';
 import type { RegistryAgnosticEngine } from './create-run-engine';
 import { createRunEngine } from './create-run-engine';
 import { createRunWorkflow } from './run-workflow';
@@ -2054,10 +2055,14 @@ describe('createRun with durable routing', () => {
     expect(result.usage).toEqual({ prompt: 42, completion: 17, total: 59 });
   });
 
-  it('falls back to empty state when checkpoint is unavailable after cancel wins the abort race', async () => {
+  it('settles without steps, and warns once, when checkpoint is unavailable after cancel wins the abort race', async () => {
     // If loadCheckpoint throws (storage unavailable), the abort result still
     // settles cleanly — falling back to the seed conversation + empty run state.
     const { engine } = createManualDurableEngine();
+    const warnings: string[] = [];
+    using _watched = spyOn(console, 'warn').mockImplementation((message: unknown) => {
+      warnings.push(String(message));
+    });
 
     const brokenCheckpointStore = {
       ...createCheckpointStore(
@@ -2087,6 +2092,7 @@ describe('createRun with durable routing', () => {
     // Falls back gracefully — no throw, result still reflects the abort
     expect(result.finishReason).toBe('aborted');
     expect(result.steps).toHaveLength(0);
+    expect(warnings).toEqual([expect.stringContaining('checkpoint storage unavailable')]);
   });
 
   // COR-3705 — a host reads a row missing from the settled conversation as one the run removed, so
@@ -2158,32 +2164,39 @@ describe('createRun with durable routing', () => {
         ]);
       });
 
-      it(`keeps the transcript of a ${ending} run whose step record is damaged`, async () => {
-        using watched = watchWarnings();
-        const storage = new MemoryStorage();
-        const checkpointStore = storeOver(storage);
-        const committed = new Conversation();
-        committed.appendSystemMessage('A summary of the earlier rows.');
-        committed.appendAssistantMessage('The reply.');
-        await checkpointStore.saveConversation('settled', committed.snapshot());
-        await storage.put(
-          'durable-run:settled:step:0000000000',
-          new TextEncoder().encode('{"torn'),
-        );
-        const { activeRun, resolveResult, rejectResult } = await launch(checkpointStore);
-        if (ending === 'finished') resolveResult();
-        else {
-          rejectResult(new Error(ending === 'canceled' ? 'Workflow cancelled' : 'It broke.'));
-        }
-        const result = await activeRun.result;
-        expect(textsOf(result.conversation)).toEqual([
-          'A summary of the earlier rows.',
-          'The reply.',
-        ]);
-        expect(watched.warnings).toEqual([
-          expect.stringContaining('settling from its transcript alone'),
-        ]);
-      });
+      for (const [damage, key, value] of [
+        ['step record is torn', 'step:0000000000', '{"torn'],
+        ['cursor is torn', 'cursor', '{"torn'],
+        [
+          'cursor lacks its fields',
+          'cursor',
+          JSON.stringify({ schemaVersion: CHECKPOINT_RECORD_SCHEMA_VERSION, step: 1 }),
+        ],
+      ] as const) {
+        it(`keeps the transcript of a ${ending} run whose ${damage}`, async () => {
+          using watched = watchWarnings();
+          const storage = new MemoryStorage();
+          const checkpointStore = storeOver(storage);
+          const committed = new Conversation();
+          committed.appendSystemMessage('A summary of the earlier rows.');
+          committed.appendAssistantMessage('The reply.');
+          await checkpointStore.saveConversation('settled', committed.snapshot());
+          await storage.put(`durable-run:settled:${key}`, new TextEncoder().encode(value));
+          const { activeRun, resolveResult, rejectResult } = await launch(checkpointStore);
+          if (ending === 'finished') resolveResult();
+          else {
+            rejectResult(new Error(ending === 'canceled' ? 'Workflow cancelled' : 'It broke.'));
+          }
+          const result = await activeRun.result;
+          expect(textsOf(result.conversation)).toEqual([
+            'A summary of the earlier rows.',
+            'The reply.',
+          ]);
+          expect(watched.warnings).toEqual([
+            expect.stringContaining('settling from its transcript alone'),
+          ]);
+        });
+      }
     }
 
     it('still refuses to finish from a record an older build wrote (COR-713)', async () => {
