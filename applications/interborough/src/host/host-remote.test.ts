@@ -6,7 +6,7 @@
  */
 import type { WorkspaceMembership } from '@lostgradient/bureau';
 import { createS3TestServer, type S3TestServer } from '@lostgradient/testing/s3-server';
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -45,13 +45,19 @@ function remoteVariables(server: S3TestServer): Record<string, string> {
   };
 }
 
-/** A free port: bound and released, so a listener that started on it would hold it. */
-async function freePort(): Promise<number> {
-  const probe = Bun.serve({ port: 0, fetch: () => new Response() });
-  const { port } = probe;
-  await probe.stop(true);
-  if (port === undefined) throw new Error('The probe listener has no port.');
-  return port;
+/** Why a host that must not start failed, having opened no port: a start uses `Bun.serve`. */
+async function refusal(environment: Record<string, string>): Promise<string> {
+  using serve = spyOn(Bun, 'serve');
+  const failure = await startHost({ environment, port: 0 }).then(
+    (host) => {
+      hosts.push(host);
+      return undefined;
+    },
+    (error: unknown) => error,
+  );
+  expect(serve).not.toHaveBeenCalled();
+  expect(failure).toBeInstanceOf(Error);
+  return (failure as Error).message;
 }
 
 describe('remote mode needs the approval secret', () => {
@@ -63,27 +69,14 @@ describe('remote mode needs the approval secret', () => {
     async (_name, value) => {
       const server = createS3TestServer();
       servers.push(server);
-      const port = await freePort();
       const environment: Record<string, string> = { ...remoteVariables(server) };
       if (value !== undefined) environment['INTERBOROUGH_SECRET_APPROVAL_SECRET'] = value;
 
-      const failure = await startHost({ environment, port }).then(
-        (host) => {
-          hosts.push(host);
-          return undefined;
-        },
-        (error: unknown) => error,
-      );
-
-      expect(failure).toBeInstanceOf(Error);
-      const message = (failure as Error).message;
+      const message = await refusal(environment);
       expect(message).toContain('INTERBOROUGH_SECRET_APPROVAL_SECRET');
       // Nothing a credential could appear in: not the database URL, not an S3 key.
       expect(message).not.toContain('never-shown');
       expect(message).not.toContain(server.clientOptions().secretAccessKey);
-      // No listener started: the port the host would have taken is still free.
-      const listener = Bun.serve({ port, fetch: () => new Response() });
-      await listener.stop(true);
     },
   );
 });
@@ -92,26 +85,12 @@ describe('remote mode needs the answer encryption key (COR-1920)', () => {
   test('stops a host without INTERBOROUGH_SECRET_ANSWER_ENCRYPTION_KEY, before any listener', async () => {
     const server = createS3TestServer();
     servers.push(server);
-    const port = await freePort();
-    const environment = {
+    const message = await refusal({
       ...remoteVariables(server),
       INTERBOROUGH_SECRET_APPROVAL_SECRET: 'approval-secret-for-the-test-0123456789',
-    };
-
-    const failure = await startHost({ environment, port }).then(
-      (host) => {
-        hosts.push(host);
-        return undefined;
-      },
-      (error: unknown) => error,
-    );
-
-    expect(failure).toBeInstanceOf(Error);
-    const message = (failure as Error).message;
+    });
     expect(message).toContain('INTERBOROUGH_SECRET_ANSWER_ENCRYPTION_KEY');
     expect(message).not.toContain('never-shown');
-    const listener = Bun.serve({ port, fetch: () => new Response() });
-    await listener.stop(true);
   });
 });
 
@@ -119,7 +98,6 @@ describe('remote mode needs the delegation secret', () => {
   test('stops before listening when INTERBOROUGH_SECRET_DELEGATION_SECRET is unset', async () => {
     const server = createS3TestServer();
     servers.push(server);
-    const port = await freePort();
     const {
       INTERBOROUGH_SECRET_DELEGATION_SECRET: _delegation,
       ...environment
@@ -129,18 +107,7 @@ describe('remote mode needs the delegation secret', () => {
       INTERBOROUGH_SECRET_ANSWER_ENCRYPTION_KEY: TEST_ANSWER_ENCRYPTION_KEY,
     };
 
-    const failure = await startHost({ environment, port }).then(
-      (host) => {
-        hosts.push(host);
-        return undefined;
-      },
-      (error: unknown) => error,
-    );
-
-    expect(failure).toBeInstanceOf(Error);
-    expect((failure as Error).message).toContain('INTERBOROUGH_SECRET_DELEGATION_SECRET');
-    const listener = Bun.serve({ port, fetch: () => new Response() });
-    await listener.stop(true);
+    expect(await refusal(environment)).toContain('INTERBOROUGH_SECRET_DELEGATION_SECRET');
   });
 });
 

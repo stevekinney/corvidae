@@ -141,29 +141,16 @@ function request(host: Host, path: string, actor: string, init: RequestInit = {}
 describe('hosted mode refuses to listen (COR-2273)', () => {
   afterEach(closeHostedFixtures);
 
-  /** A free loopback port: bound and released, so a listener that started on it would hold it. */
-  async function freePort(): Promise<number> {
-    const probe = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: () => new Response() });
-    const { port } = probe;
-    await probe.stop(true);
-    if (port === undefined) throw new Error('The probe listener has no port.');
-    return port;
-  }
-
-  /** Start a host that must not start, and prove that nothing was bound. */
-  async function refusal(options: HostOptions, port: number): Promise<string> {
-    const serve = spyOn(Bun, 'serve');
+  /** Start a host that must not start, and prove that it opened no port: a start uses `Bun.serve`. */
+  async function refusal(options: HostOptions): Promise<string> {
+    using serve = spyOn(Bun, 'serve');
     let message = '';
     try {
-      hosts.push(await startHost({ ...options, port }));
+      hosts.push(await startHost({ ...options, port: 0 }));
     } catch (error) {
       message = (error as Error).message;
-    } finally {
-      expect(serve).not.toHaveBeenCalled();
-      serve.mockRestore();
     }
-    const listener = Bun.serve({ hostname: '127.0.0.1', port, fetch: () => new Response() });
-    await listener.stop(true);
+    expect(serve).not.toHaveBeenCalled();
     return message;
   }
 
@@ -206,14 +193,11 @@ describe('hosted mode refuses to listen (COR-2273)', () => {
     const home = join(directory, 'home');
     const variables = hostedVariables(await actorsFile());
     change(variables);
-    const message = await refusal(
-      {
-        environment: { INTERBOROUGH_HOME: home, ...variables },
-        plugins: [],
-        workspaceAuthentication: hostedAuthentication('unopened', new Map()),
-      },
-      await freePort(),
-    );
+    const message = await refusal({
+      environment: { INTERBOROUGH_HOME: home, ...variables },
+      plugins: [],
+      workspaceAuthentication: hostedAuthentication('unopened', new Map()),
+    });
     expect(message).toContain(expected);
     expect(existsSync(home)).toBe(false);
   });
@@ -245,14 +229,11 @@ describe('hosted mode refuses to listen (COR-2273)', () => {
     const directory = await mkdtemp(join(tmpdir(), 'interborough-hosted-refused-'));
     homes.push(directory);
     const home = join(directory, 'home');
-    const message = await refusal(
-      {
-        environment: { INTERBOROUGH_HOME: home, ...hostedVariables(await actorsFile()) },
-        plugins: [],
-        ...options,
-      },
-      await freePort(),
-    );
+    const message = await refusal({
+      environment: { INTERBOROUGH_HOME: home, ...hostedVariables(await actorsFile()) },
+      plugins: [],
+      ...options,
+    });
     expect(message).toContain(expected);
     expect(existsSync(home)).toBe(false);
   });
@@ -267,15 +248,12 @@ describe('hosted mode refuses to listen (COR-2273)', () => {
     const members = hostedMembers(workspaceId);
     if (change === undefined) members.delete('member');
     else members.set('member', { ...members.get('member')!, ...change });
-    const message = await refusal(
-      {
-        environment: { INTERBOROUGH_HOME: home, ...hostedVariables(await actorsFile()) },
-        workspaceId,
-        plugins: [],
-        workspaceAuthentication: hostedAuthentication(workspaceId, members),
-      },
-      await freePort(),
-    );
+    const message = await refusal({
+      environment: { INTERBOROUGH_HOME: home, ...hostedVariables(await actorsFile()) },
+      workspaceId,
+      plugins: [],
+      workspaceAuthentication: hostedAuthentication(workspaceId, members),
+    });
     expect(message).toContain('does not know');
     expect(message).not.toContain('subject-of');
   });

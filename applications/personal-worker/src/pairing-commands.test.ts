@@ -16,6 +16,7 @@ import {
 import { join } from 'node:path';
 
 import { BunSQLiteStorage } from '@lostgradient/storage-bun-sqlite';
+import { InputFailure } from '@lostgradient/terminal-prompt';
 import {
   decodeEnrollmentRecord,
   encodeEnrollmentRecord,
@@ -23,7 +24,7 @@ import {
   type EnrollmentRecord,
 } from '@lostgradient/worker-host';
 
-import { InputFailure, type CredentialInput } from './credential-input.ts';
+import type { CredentialInput } from './credential-input.ts';
 import type { PairingPorts, PairingStatusReport, UnpairReport } from './pairing-commands.ts';
 import { createPairingController, scopeId } from './pairing-controller.test-support.ts';
 import { freshDirectory, invoke, removeFreshDirectories, snapshot } from './worker.test-support.ts';
