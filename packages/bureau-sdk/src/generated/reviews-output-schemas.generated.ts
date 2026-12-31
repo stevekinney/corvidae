@@ -228,7 +228,12 @@ export const reviewsOutputSchemas = {
               cwd: { type: 'string' },
               fileCount: { maximum: 9007199254740991, minimum: 0, type: 'integer' },
               grantRoot: { type: 'string' },
-              hostFolder: { const: true, type: 'boolean' },
+              hostFolder: {
+                anyOf: [
+                  { const: true, type: 'boolean' },
+                  { const: 'unknown', type: 'string' },
+                ],
+              },
               insideFolder: { const: true, type: 'boolean' },
               protocol: { type: 'string' },
               reason: { type: 'string' },
@@ -558,7 +563,12 @@ export const reviewsOutputSchemas = {
                     cwd: { type: 'string' },
                     fileCount: { maximum: 9007199254740991, minimum: 0, type: 'integer' },
                     grantRoot: { type: 'string' },
-                    hostFolder: { const: true, type: 'boolean' },
+                    hostFolder: {
+                      anyOf: [
+                        { const: true, type: 'boolean' },
+                        { const: 'unknown', type: 'string' },
+                      ],
+                    },
                     insideFolder: { const: true, type: 'boolean' },
                     protocol: { type: 'string' },
                     reason: { type: 'string' },
@@ -972,7 +982,12 @@ export const reviewsOutputSchemas = {
                     cwd: { type: 'string' },
                     fileCount: { maximum: 9007199254740991, minimum: 0, type: 'integer' },
                     grantRoot: { type: 'string' },
-                    hostFolder: { const: true, type: 'boolean' },
+                    hostFolder: {
+                      anyOf: [
+                        { const: true, type: 'boolean' },
+                        { const: 'unknown', type: 'string' },
+                      ],
+                    },
                     insideFolder: { const: true, type: 'boolean' },
                     protocol: { type: 'string' },
                     reason: { type: 'string' },

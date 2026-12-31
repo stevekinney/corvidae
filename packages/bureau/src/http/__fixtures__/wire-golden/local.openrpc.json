@@ -30217,8 +30217,16 @@
                             "type": "string"
                           },
                           "hostFolder": {
-                            "const": true,
-                            "type": "boolean"
+                            "anyOf": [
+                              {
+                                "const": true,
+                                "type": "boolean"
+                              },
+                              {
+                                "const": "unknown",
+                                "type": "string"
+                              }
+                            ]
                           },
                           "insideFolder": {
                             "const": true,
@@ -31091,8 +31099,16 @@
                       "type": "string"
                     },
                     "hostFolder": {
-                      "const": true,
-                      "type": "boolean"
+                      "anyOf": [
+                        {
+                          "const": true,
+                          "type": "boolean"
+                        },
+                        {
+                          "const": "unknown",
+                          "type": "string"
+                        }
+                      ]
                     },
                     "insideFolder": {
                       "const": true,
