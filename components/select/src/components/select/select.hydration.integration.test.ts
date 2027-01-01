@@ -35,12 +35,71 @@ const sizedProps = {
   error: 'Required',
   options,
 };
+const listProps = { ...fruitProps, presentation: 'listbox' as const, name: 'fruit' };
 await prepareSvelteServerSource(sourcePath);
 // Server rendering spawns a Bun process, so it runs once at module scope, off bun's per-test clock.
-const [fruitHtml, sizedHtml] = await Promise.all([
+const [fruitHtml, sizedHtml, listHtml] = await Promise.all([
   renderSvelteOnServer(sourcePath, fruitProps),
   renderSvelteOnServer(sourcePath, sizedProps),
+  renderSvelteOnServer(sourcePath, listProps),
 ]);
+
+/** Hydrates the served list after a person chose `chosen`, or nothing. */
+async function hydrateList(chosen?: string) {
+  const reports: string[] = [];
+  const result = hydrateServerHtml(
+    Select,
+    listHtml,
+    {
+      ...listProps,
+      onValueChange: (value: string) => reports.push(`change ${value}`),
+      onValueChangeRequest: (value: string) => void reports.push(`request ${value}`),
+    },
+    (container) => {
+      if (chosen === undefined) return;
+      container.querySelector<HTMLInputElement>(`[type="radio"][value="${chosen}"]`)!.checked =
+        true;
+    },
+  );
+  await tick();
+  await tick();
+  return { ...result, reports };
+}
+
+describe('Select listbox hydration', () => {
+  test('a named list is served as one group of radios, closed', () => {
+    document.body.innerHTML = listHtml;
+    const radios = [...document.querySelectorAll<HTMLInputElement>('#fruit-panel [name="fruit"]')];
+    expect(radios.map((radio) => [radio.value, radio.checked])).toEqual([
+      ['a', false],
+      ['b', true],
+      ['c', false],
+    ]);
+    expect(document.querySelector('#fruit')!.getAttribute('popovertarget')).toBe('fruit-panel');
+    expect(document.querySelector('[role="listbox"], [role="option"]')).toBeNull();
+    document.body.innerHTML = '';
+  });
+
+  for (const [chosen, sent, reports] of [
+    [undefined, 'b', []],
+    ['c', 'c', ['request c', 'change c']],
+  ] as const) {
+    test(`hydrates without warnings and sends "${sent}" after ${chosen ?? 'no choice'}`, async () => {
+      const result = await hydrateList(chosen);
+      try {
+        expect(result.warnings).toEqual([]);
+        expect(result.reports).toEqual([...reports]);
+        const named = [...result.container.querySelectorAll<HTMLInputElement>('[name="fruit"]')];
+        expect(named.map((input) => [input.type, input.value])).toEqual([['hidden', sent]]);
+        expect(result.container.querySelector('#fruit')!.textContent).toContain(
+          `Option ${sent.toUpperCase()}`,
+        );
+      } finally {
+        await result.cleanup();
+      }
+    });
+  }
+});
 
 describe('Select hydration', () => {
   test('hydrates without warnings and preserves the native select id', async () => {

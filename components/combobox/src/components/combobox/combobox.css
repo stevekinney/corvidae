@@ -174,6 +174,11 @@
     cursor: not-allowed;
   }
 
+  /* The trigger does not take the tint a Popover gives its button while its panel is open. */
+  .cinder-combobox__control > .cinder-popover__trigger > .cinder-combobox__trigger[aria-expanded] {
+    background-image: none;
+  }
+
   .cinder-combobox__trigger:disabled .cinder-combobox__trigger-value,
   .cinder-combobox__trigger:disabled .cinder-combobox__trigger-description {
     color: var(--cinder-text-disabled);
@@ -410,6 +415,11 @@
     color: var(--cinder-text-muted);
   }
 
+  /* Trying again needs the script. Hidden rather than absent, so nothing moves at mount. */
+  .cinder-combobox__retry[data-cinder-unhydrated] {
+    visibility: hidden;
+  }
+
   /* Content under the options that stays put while they scroll: "No match? Create one". */
   /* The line under a list the cap shortened: how many are shown, and how to see the rest. */
   .cinder-combobox__cap-note {
@@ -556,13 +566,36 @@
 
   /* The chosen option: the accent tint and a check, the same current-item look the sidebar uses.
      The keyboard cursor keeps its inset ring on top. */
-  .cinder-combobox__listbox .cinder-combobox__option[aria-selected='true'] {
+  .cinder-combobox__listbox .cinder-combobox__option[aria-selected='true'],
+  .cinder-combobox__listbox .cinder-combobox__option:has(> .cinder-_option-radio[name]:checked) {
     background: var(--cinder-accent-background);
   }
 
-  .cinder-combobox__option[aria-selected='true'] .cinder-combobox__option-label {
+  .cinder-combobox__option[aria-selected='true'] .cinder-combobox__option-label,
+  .cinder-_option-radio[name]:checked
+    ~ .cinder-combobox__option-text
+    .cinder-combobox__option-label {
     font-weight: var(--cinder-font-semibold);
     color: var(--cinder-accent-text);
+  }
+
+  /* Before a script, a list whose checks come first shows the one its radio decides, and none of
+     the shared row's at the end. */
+  .cinder-combobox__content[data-cinder-indicator='start']
+    .cinder-combobox__option:has(> .cinder-_option-radio[name])::after {
+    content: none;
+  }
+
+  .cinder-combobox__content[data-cinder-indicator='start']
+    .cinder-_option-radio[name]
+    ~ .cinder-combobox__option-check {
+    visibility: hidden;
+  }
+
+  .cinder-combobox__content[data-cinder-indicator='start']
+    .cinder-_option-radio[name]:checked
+    ~ .cinder-combobox__option-check {
+    visibility: visible;
   }
 
   .cinder-combobox__option-check {
