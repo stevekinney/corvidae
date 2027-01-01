@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, jest, spyOn, test } from 'bun:test';
 import { shieldPresses } from './press-shield.ts';
 
 let frames: FrameRequestCallback[] = [];
-let asked: ReturnType<typeof spyOn> | undefined;
+let stopHoldingFrames = (): void => {};
 
 /** Runs what waits for the next frame, as a browser does when it draws one. */
 function drawFrame(): void {
@@ -14,9 +14,10 @@ function drawFrame(): void {
 beforeEach(() => {
   jest.useFakeTimers();
   frames = [];
-  asked = spyOn(globalThis, 'requestAnimationFrame').mockImplementation((callback) =>
+  const asked = spyOn(globalThis, 'requestAnimationFrame').mockImplementation((callback) =>
     frames.push(callback),
   );
+  stopHoldingFrames = () => asked.mockRestore();
 });
 
 afterEach(() => {
@@ -24,7 +25,7 @@ afterEach(() => {
   drawFrame();
   jest.advanceTimersByTime(1000);
   document.body.dispatchEvent(pointer('click'));
-  asked?.mockRestore();
+  stopHoldingFrames();
   jest.useRealTimers();
   document.body.replaceChildren();
 });
