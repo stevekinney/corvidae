@@ -97,6 +97,29 @@ async function issueKeys(storage: Storage, count: number, subjects: string[]) {
   return issued;
 }
 
+it('refuses at setup a key service that cannot look up one key', () => {
+  using storage = new MemoryStorage();
+  const keys = { ...createApiKeys<Principal>({ storage, ...policy }) };
+  Reflect.deleteProperty(keys, 'find');
+  expect(() =>
+    createApiKeyManagementHandler({
+      host: {
+        keys,
+        currentManager: async () => true,
+        targets: async () => [],
+        allowedActions: async () => [],
+        overlapCutoff: () => 0,
+      },
+      authenticateSession: async () => ({
+        method: 'jwt',
+        principal: principalFromJwtClaims({ sub: 'manager' }),
+      }),
+      publicOrigin: 'https://app.test',
+      guardWrite: async () => true,
+    }),
+  ).toThrow('Install @lostgradient/credentials 0.8.0 or later.');
+});
+
 describe('the reads of one revoke or rotate', () => {
   it.each([
     ['revoke', ['service']],

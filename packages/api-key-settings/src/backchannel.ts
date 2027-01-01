@@ -213,6 +213,8 @@ export function createApiKeyManagementHandler(options: {
   guardWrite: (request: Request) => Promise<boolean>;
   guardTrustedOperatorWrite?: (request: Request) => Promise<boolean>;
 }) {
+  if (typeof options.host.keys.find !== 'function')
+    throw new TypeError('host.keys has no find. Install @lostgradient/credentials 0.8.0 or later.');
   const origin = new URL(options.publicOrigin).origin;
   const handler = createOperationHandler({
     operations: apiKeyManagementOperations,

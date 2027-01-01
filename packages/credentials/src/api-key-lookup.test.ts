@@ -134,6 +134,8 @@ describe('find', () => {
       'a'.repeat(10_000),
     ];
     const refused = [sibling.id, elsewhere.id, '0'.repeat(64), ...malformed];
+    // A store may refuse such text as a key, so it is never asked for one.
+    for (const id of malformed) expect(await readsOf(id)).toEqual([]);
     for (const id of refused) {
       expect(await keys.find('manager', { ...target, id })).toBeNull();
       expect(await throwingRejectionOf(keys.revoke('manager', { ...target, id }))).toThrow(
