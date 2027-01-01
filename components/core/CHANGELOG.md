@@ -6,7 +6,7 @@
 
 - A `Popover` beside its trigger is never taller than the room it has, and scrolls when its content is. So a phone turned on its side keeps all of an open one in reach, and content taller than 28rem no longer hangs out below the panel. A panel that scrolls draws no arrow. One that took the focus covers some of its trigger where there is less than 192 pixels of room on either side, and a calendar stays whole.
 
-- A `Citation` with `inPlace` keeps its open list when the window crosses the phone width, where the list vanished. On a phone the list stays inside its paragraph, where it could make the page scroll sideways.
+- A `Citation` with `inPlace` keeps its open list when the window crosses the phone width, where the list vanished. The list stays inside its paragraph, where its rows reached 10 pixels past each side and could make the page scroll sideways.
 
 - The caret of a `MarkdownField` or `MarkdownEditor` starts at the beginning of a value set while the editor loads too.
 

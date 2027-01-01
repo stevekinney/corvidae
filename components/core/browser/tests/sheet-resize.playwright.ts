@@ -297,21 +297,23 @@ test('a scrolled panel keeps its place as the phone turns', async ({ page }) => 
   expect(await place()).toBe(30);
 });
 
-test('a Citation in its place keeps the page as wide as a phone', async ({ page }) => {
+test('a Citation in its place keeps its list inside the page at every width', async ({ page }) => {
   await resizeAndSettle(page, DESKTOP);
   await page.goto(`${fixtureRoute('sheet-resize')}&kind=citation-in-place`, { waitUntil: 'load' });
   await page.locator('.cinder-citation__marker').click();
   const list = page.locator('.cinder-citation__panel');
-  await resizeTo(page, list, PHONE);
-  const row = (await list.locator('.cinder-citation__row').first().boundingBox())!;
-  expect(row.x).toBeGreaterThanOrEqual(0);
-  expect(row.x + row.width).toBeLessThanOrEqual(PHONE.width);
-  expect(
-    await page.evaluate(() => {
-      const { scrollWidth, clientWidth } = document.documentElement;
-      return scrollWidth - clientWidth;
-    }),
-  ).toBe(0);
+  for (const size of [DESKTOP, { width: 700, height: 900 }, PHONE]) {
+    await resizeTo(page, list, size);
+    const row = (await list.locator('.cinder-citation__row').first().boundingBox())!;
+    expect(row.x).toBeGreaterThanOrEqual(0);
+    expect(row.x + row.width).toBeLessThanOrEqual(size.width);
+    expect(
+      await page.evaluate(() => {
+        const { scrollWidth, clientWidth } = document.documentElement;
+        return scrollWidth - clientWidth;
+      }),
+    ).toBe(0);
+  }
 });
 
 test('a served panel that scrolls itself keeps its place when it docks and returns', async ({
