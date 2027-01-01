@@ -20,7 +20,13 @@ import {
   untilChatLoaded,
 } from './chat-support.ts';
 import { expandToolCalls } from './expand-tool-calls.ts';
-import { expect, loggedFailedResponse, test } from './fixtures.ts';
+import {
+  FAILING_AGENT_NAME,
+  RETRY_PARTIAL_REPLY,
+  RETRY_REPLY,
+} from './failure-explanation-agents.ts';
+import { expect, holdBureauFeed, loggedFailedResponse, test } from './fixtures.ts';
+import { refuseMethod } from './goal-check-support.ts';
 import { readBoxes } from './read-boxes.ts';
 
 const BARRIER = 'barrier';
@@ -110,6 +116,285 @@ async function idleBarrierSession(
  * one read: the header's lines go as a run ends, which moves everything below them (COR-3678).
  */
 const transcript = (page: Page) => page.locator('[data-session]');
+
+test.describe('Retry on a turn whose run failed (COR-3702)', () => {
+  /** The messages alone: the title above them says the first message too. */
+  const messages = (page: Page) => page.getByRole('log', { name: 'Messages' });
+  const retryButton = (page: Page) =>
+    messages(page).getByRole('button', { name: 'Retry', exact: true });
+
+  /** The person's message once, the answer once, and nothing that says the turn failed. */
+  async function expectAnsweredOnce(page: Page, message: string): Promise<void> {
+    await expect(messages(page).getByText(RETRY_REPLY, { exact: true })).toHaveCount(1);
+    await expect(messages(page).getByText(message, { exact: true })).toHaveCount(1);
+    await expect(retryButton(page)).toHaveCount(0);
+    await expect(messages(page).getByRole('link', { name: 'Why it failed' })).toHaveCount(0);
+    await expect(page.getByTestId('chat-alerts').locator('.cinder-alert')).toHaveCount(0);
+  }
+
+  test('answers the message the chat has, after one more failure, and still after a reload', async ({
+    page,
+    request,
+  }) => {
+    const threadId = newThreadId('retry-before-words');
+    // Slowly, so the page watches the retry go before it fails.
+    const message = 'Fail 2 times slowly, then refund order 4471.';
+    await runToEnd(request, FAILING_AGENT_NAME, threadId, message);
+    await page.goto(`/chats/${threadId}`);
+    const failedRun = messages(page).getByRole('link', { name: 'Why it failed' });
+    const first = await failedRun.getAttribute('href');
+
+    await retryButton(page).click();
+    // The retry failed too: the line is its own, and offers Retry again.
+    await expect(messages(page).getByText(/^Failed again:/u)).toHaveCount(1);
+    await expect(failedRun).not.toHaveAttribute('href', first ?? '');
+    await expect(messages(page).getByText(message, { exact: true })).toHaveCount(1);
+    await expect(page.getByTestId('chat-alerts').locator('.cinder-alert')).toHaveCount(0);
+    await retryButton(page).click();
+
+    await expectAnsweredOnce(page, message);
+    await page.reload();
+    await expectAnsweredOnce(page, message);
+  });
+
+  test('keeps its button and the focus when no run was started, and says so', async ({
+    page,
+    request,
+    pageErrors,
+  }) => {
+    for (const message of ['Fail 1 time, then refund.', 'Fail partway, then refund.']) {
+      const threadId = newThreadId('retry-not-started');
+      await runToEnd(request, FAILING_AGENT_NAME, threadId, message);
+      await page.goto(`/chats/${threadId}`);
+      await refuseMethod(page, 'bureau.contexts.resumeturn', 503, {
+        weftCode: 'Unavailable',
+        message: 'The server is shutting down.',
+      });
+      pageErrors.expect({
+        pattern: loggedFailedResponse(503, /\/jsonrpc/),
+        reason: 'the test refuses the one Retry',
+      });
+      await retryButton(page).focus();
+      await page.keyboard.press('Enter');
+
+      await expect(page.getByText(CHAT_COPY.stopLine.retryNotStartedTitle)).toBeVisible();
+      await expect(retryButton(page)).toBeFocused();
+      await page.unroute('**/jsonrpc');
+      await page.keyboard.press('Enter');
+      await expectAnsweredOnce(page, message);
+    }
+  });
+
+  test('keeps the part of the reply that was written, and answers after it', async ({
+    page,
+    request,
+  }) => {
+    const threadId = newThreadId('retry-partway');
+    const message = 'Fail partway, then refund order 4471.';
+    await runToEnd(request, FAILING_AGENT_NAME, threadId, message);
+    await page.goto(`/chats/${threadId}`);
+    const partial = messages(page).getByText(RETRY_PARTIAL_REPLY, { exact: true });
+    await expect(partial).toHaveCount(1);
+
+    await retryButton(page).click();
+
+    await expectAnsweredOnce(page, message);
+    await expect(partial).toHaveCount(1);
+  });
+
+  test('joins the run when its answer is lost, and when a second tab presses too', async ({
+    page,
+    request,
+    context,
+    pageErrors,
+  }) => {
+    const threadId = newThreadId('retry-lost-answer');
+    const message = 'Fail 1 time, then refund order 4471.';
+    await runToEnd(request, FAILING_AGENT_NAME, threadId, message);
+    const second = await context.newPage();
+    // The second tab learns of nothing by itself, so its Retry is pressed on a turn already answered.
+    await holdBureauFeed(second);
+    await second.goto(`/chats/${threadId}`);
+    await expect(retryButton(second)).toBeVisible();
+    await page.goto(`/chats/${threadId}`);
+    await page.route('**/jsonrpc', async (route) => {
+      if (!(route.request().postData() ?? '').includes('"bureau.contexts.resumeturn"')) {
+        return route.fallback();
+      }
+      await route.fetch();
+      return route.abort('connectionreset');
+    });
+    pageErrors.expect({
+      pattern: /net::ERR_CONNECTION_RESET/,
+      reason: 'the test drops the answer to the one Retry: a failed request and its console line',
+      count: 2,
+    });
+
+    await retryButton(page).click();
+    await expectAnsweredOnce(page, message);
+
+    await retryButton(second).click();
+    await expectAnsweredOnce(second, message);
+  });
+
+  test('sends the message again once when two tabs press, where no run goes on with the turn', async ({
+    page,
+    request,
+    context,
+    pageErrors,
+  }) => {
+    for (const message of ['Fail 1 time, then refund.', 'Fail partway, then refund.']) {
+      const threadId = newThreadId('retry-sent-again');
+      await runToEnd(request, FAILING_AGENT_NAME, threadId, message);
+      const second = await context.newPage();
+      await holdBureauFeed(second);
+      pageErrors.expect({
+        pattern: loggedFailedResponse(409, /\/jsonrpc/),
+        reason: 'the test has the Bureau refuse to go on with the turn, once in each tab',
+        count: 2,
+      });
+      for (const tab of [page, second]) {
+        await tab.goto(`/chats/${threadId}`);
+        await expect(retryButton(tab)).toBeEnabled();
+        await refuseMethod(tab, 'bureau.contexts.resumeturn', 409, {
+          weftCode: 'Conflict',
+          message: 'The run cannot be resumed.',
+          data: { reason: 'run-not-resumable' },
+        });
+      }
+      const refused = second.waitForResponse((response) =>
+        response.url().endsWith(`/agents/${FAILING_AGENT_NAME}/run`),
+      );
+
+      await retryButton(page).click();
+      await expect(messages(page).getByText(RETRY_REPLY, { exact: true })).toHaveCount(1);
+      await retryButton(second).click();
+      const answer = await refused;
+      expect(await answer.text()).toContain('THREAD_ADVANCED');
+
+      for (const tab of [page, second]) {
+        await expect(messages(tab).getByText(RETRY_REPLY, { exact: true })).toHaveCount(1);
+        await expect(messages(tab).getByText(message, { exact: true })).toHaveCount(2);
+        await expect(tab.getByTestId('chat-alerts').locator('.cinder-alert')).toHaveCount(0);
+        await expect(tab.getByText('Not sent')).toHaveCount(0);
+        await tab.unroute('**/jsonrpc');
+      }
+      await second.close();
+    }
+  });
+
+  test('keeps the focus on its button when the link drops after the Bureau took it', async ({
+    page,
+    request,
+    pageErrors,
+  }) => {
+    pageErrors.expect({
+      pattern: /net::ERR_CONNECTION_RESET/,
+      reason: 'the test drops reads of a chat until it lets the page reconnect',
+      count: 9,
+      atMost: 60,
+    });
+    // Where the messages can still be read, they alone would show a turn that ended with no answer.
+    const onlyItsRun = '**/ag-ui/threads/*/run';
+    for (const [message, dropping] of [
+      ['Fail 1 time, then refund.', onlyItsRun],
+      ['Fail partway, then refund.', onlyItsRun],
+      ['Fail partway, then refund.', '**/ag-ui/threads/**'],
+    ] as const) {
+      const threadId = newThreadId('retry-link-dropped');
+      await runToEnd(request, FAILING_AGENT_NAME, threadId, message);
+      await page.goto(`/chats/${threadId}`);
+      await expect(retryButton(page)).toBeEnabled();
+      let taken = false;
+      let dropped = 0;
+      await page.route('**/jsonrpc', async (route) => {
+        if (!(route.request().postData() ?? '').includes('"bureau.contexts.resumeturn"')) {
+          return route.fallback();
+        }
+        const response = await route.fetch();
+        taken = true;
+        return route.fulfill({ response });
+      });
+      await page.route(dropping, (route) => {
+        if (!taken) return route.fallback();
+        dropped += 1;
+        return route.abort('connectionreset');
+      });
+
+      await retryButton(page).focus();
+      await page.keyboard.press('Enter');
+      // The read after the answer, the one it is tried with again, and the page's own reconnect.
+      await expect.poll(() => dropped).toBeGreaterThanOrEqual(3);
+      await expect(retryButton(page)).toBeFocused();
+      await expect(page.getByText('The agent finished without writing an answer')).toHaveCount(0);
+      await expect(page.getByTestId('chat-header')).not.toContainText('Done');
+
+      await page.unroute(dropping);
+      await page.unroute('**/jsonrpc');
+      await expectAnsweredOnce(page, message);
+    }
+  });
+
+  test('ends the run when Stop is pressed before the page has read it, and says when it could not', async ({
+    page,
+    request,
+    pageErrors,
+  }) => {
+    pageErrors.expect({
+      pattern: loggedFailedResponse(503, /\/cancel/),
+      reason: 'the test refuses the first Stop of the turns where it fails',
+      count: 2,
+    });
+    const field = page.getByRole('textbox', { name: 'Message' });
+    const stop = page.getByRole('button', { name: 'Stop generating' });
+    for (const [message, refuses] of [
+      ['Fail 2 times slowly, then refund.', false],
+      ['Fail partway slowly, then refund.', false],
+      ['Fail 2 times slowly, then refund.', true],
+      ['Fail partway slowly, then refund.', true],
+    ] as const) {
+      const threadId = newThreadId('retry-stopped-unread');
+      await runToEnd(request, FAILING_AGENT_NAME, threadId, message);
+      await page.goto(`/chats/${threadId}`);
+      await expect(retryButton(page)).toBeEnabled();
+      // The first read of the run gets no answer, as on a slow link.
+      const reads = '**/ag-ui/threads/*/run';
+      const held = Promise.withResolvers<void>();
+      await page.route(reads, async (route) => {
+        await held.promise;
+        await route.abort().catch(() => undefined);
+      });
+      const cancels: string[] = [];
+      let refused = refuses;
+      await page.route('**/ag-ui/runs/*/cancel', (route) => {
+        cancels.push(route.request().url());
+        if (!refused) return route.fallback();
+        refused = false;
+        return route.fulfill({ status: 503, body: '' });
+      });
+      await retryButton(page).click();
+      await expect(stop).toBeVisible();
+
+      await stop.click();
+
+      if (refuses) {
+        const alerts = page.getByTestId('chat-alerts').locator('.cinder-alert');
+        await expect(alerts).toHaveCount(1);
+        await expect(alerts).toContainText(CHAT_COPY.stopLine.stopFailed);
+        await expect(field).toBeFocused();
+        await stop.click();
+        await expect(alerts).toHaveCount(0);
+      }
+      await expect(stop).toHaveCount(0);
+      await expect(field).toBeFocused();
+      expect(cancels).toHaveLength(refuses ? 2 : 1);
+      expect(new Set(cancels).size).toBe(1);
+      held.resolve();
+      await page.unroute(reads);
+      await page.unroute('**/ag-ui/runs/*/cancel');
+    }
+  });
+});
 
 test.describe('a session', () => {
   test('answers a message and shows the header once', async ({ page, request }) => {

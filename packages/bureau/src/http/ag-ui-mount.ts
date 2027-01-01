@@ -112,7 +112,11 @@ import {
   errorEvent,
   openRunStream,
 } from './ag-ui-stream.ts';
-import { CHILD_RUN_SETTLED_EVENT_NAME, type AgUiErrorCode } from './ag-ui-vocabulary.ts';
+import {
+  AFTER_RUN_FORWARDED_PROP,
+  type AgUiErrorCode,
+  CHILD_RUN_SETTLED_EVENT_NAME,
+} from './ag-ui-vocabulary.ts';
 import { type AgUiA2uiDeclaration, a2uiDeclarationOf } from './ag-ui-surface-source.ts';
 import { ownerOfPrincipal, type OwnerAccessPredicate } from './owner-predicate.ts';
 import { type SaysHowRunsBegin, starterOf } from '../run-starter.ts';
@@ -793,6 +797,10 @@ export function createAgUiMount(
         ...(a2ui === undefined ? {} : { a2ui }),
       });
     }
+    const afterRunId = afterRunOf(input.forwardedProps);
+    if (afterRunId === null) {
+      return refuse('INVALID_INPUT', `${AFTER_RUN_FORWARDED_PROP} must be a run's id, or absent`);
+    }
     // Whether the agent can be started gates a new run only.
     if (!(await startable.includes(agentName, principal))) {
       return refuse(
@@ -944,6 +952,26 @@ export function createAgUiMount(
           return {
             response: refuse('THREAD_ARCHIVED', `Thread "${input.threadId}" is archived`),
           };
+        }
+        // COR-3702: a message sent again after the run that failed on it. Another page may have had
+        // it answered since, so it is decided here, under the lease every start is decided under.
+        if (afterRunId !== undefined) {
+          let wentOn: boolean;
+          try {
+            wentOn = await threadWentOnFrom(bureau, session, afterRunId);
+          } catch {
+            return {
+              response: refuse('THREAD_BUSY', `Thread "${input.threadId}" has a run in progress`),
+            };
+          }
+          if (wentOn) {
+            return {
+              response: refuse(
+                'THREAD_ADVANCED',
+                `Thread "${input.threadId}" went on after run "${afterRunId}"`,
+              ),
+            };
+          }
         }
         if (appendMessages.at(-1)?.role !== 'user') {
           return {
@@ -1139,6 +1167,38 @@ async function inspectNamedAssets(
     }
   }
   return { mediaTypes };
+}
+
+/** The run a start says it comes after, `undefined` when it says none, `null` when it is not an id. */
+function afterRunOf(forwardedProps: unknown): string | null | undefined {
+  if (typeof forwardedProps !== 'object' || forwardedProps === null) return undefined;
+  if (!Object.hasOwn(forwardedProps, AFTER_RUN_FORWARDED_PROP)) return undefined;
+  const runId = (forwardedProps as Record<string, unknown>)[AFTER_RUN_FORWARDED_PROP];
+  return typeof runId === 'string' && runId !== '' ? runId : null;
+}
+
+/**
+ * Whether the thread holds a run after `runId`. The thread names its last run, except where the
+ * start of a Retry's run failed: the thread then names the run before it again, which the record of
+ * the Retry's run says too. A record from before it did is judged by being the thread's newest.
+ */
+async function threadWentOnFrom(
+  bureau: AgUiBureau,
+  session: AgentSession | undefined,
+  runId: string,
+): Promise<boolean> {
+  if (session === undefined) return true;
+  if (session.metadata['lastRunId'] === runId) return false;
+  const record = await bureau.internals.taskRegistry.record(runId);
+  if (record?.continuesRunId !== undefined && record.contextId === session.id) {
+    return session.metadata['lastRunId'] !== record.continuesRunId;
+  }
+  const newest = await bureau.internals.taskRegistry.enumerate({
+    contextId: session.id,
+    limit: 1,
+    offset: 0,
+  });
+  return newest.tasks[0]?.id !== runId;
 }
 
 /** How a failure to create the run is told to the client, as a code and a message. */

@@ -13,6 +13,7 @@ import { dirname, join } from 'node:path';
 import { principalFromApiKey } from '@lostgradient/backchannel';
 import { definePlugin } from '@lostgradient/interborough-plugin';
 import { MemoryStorage, textValueStore } from '@lostgradient/storage';
+import { waitUntil } from '@lostgradient/testing/wait-until';
 import { AUTHORIZATION_SCOPES } from '@lostgradient/weft';
 import { afterEach, describe, expect, it } from 'bun:test';
 
@@ -51,6 +52,7 @@ function fakeWorkers() {
   const standings = new Map<string, WorkerStanding>();
   const asked: AgentWorkerChoice[] = [];
   let onlyFor: string | undefined;
+  let failing = false;
   const option: WorkerFileAgents = {
     revision: () => revision,
     standing: (choice) => standings.get(choice.installationId),
@@ -60,12 +62,17 @@ function fakeWorkers() {
       onlyFor === undefined || shapedBy?.every((person) => person === onlyFor) === true,
     generate: (choice) => async () => {
       asked.push(choice);
+      if (failing) throw new Error('the Worker failed');
       return { content: 'from the Worker', toolCalls: [] };
     },
   };
   return {
     option,
     asked,
+    /** Whether every model step on a Worker fails from here. */
+    fail(value: boolean) {
+      failing = value;
+    },
     /** From here every Worker runs only what `owner` saved, as on a host with several people. */
     runOnlyFor(owner: string) {
       onlyFor = owner;
@@ -530,6 +537,28 @@ const member = (served: Served, owner: string, paired: boolean): Handler =>
     }),
   });
 
+/** A turn of Bob's that failed on Ann's agent, whose Worker has recovered since, and his Retry of it. */
+async function failedOnWorker() {
+  const workers = fakeWorkers();
+  const served = await open(workers);
+  const { agents, contexts, tasks } = served.bureau;
+  await agents.create('helper', definition(), { savedBy: 'team:ann' });
+  workers.fail(true);
+  const failed = await tasks.start('helper', 'go', { principal: 'team:bob' });
+  await waitUntil(async () => {
+    const stored = await contexts.get(failed.contextId);
+    return stored?.metadata['lastRunStatus'] === 'error';
+  });
+  workers.fail(false);
+  const retry = () =>
+    callAs(member(served, 'team:bob', true), 'bureau.contexts.resumeturn', {
+      contextId: failed.contextId,
+      commandId: `retry:${failed.id}`,
+      runId: failed.id,
+    });
+  return { workers, served, retry };
+}
+
 describe('a Worker that can’t be used', () => {
   it.each([
     ['worker-not-paired', NOT_PAIRED],
@@ -732,6 +761,45 @@ describe('a Worker that can’t be used', () => {
     workers.set(missing, undefined);
     await served.bureau.agents.refresh();
     expect(await get(served, 'lead')).toMatchObject({ state: 'ready' });
+  });
+
+  // COR-3702: a chat page that reads the chat as missing leaves it, so the refusal names the agent.
+  it.each([
+    [
+      'is no longer paired',
+      (workers: FakeWorkers) => workers.set(INSTALLATION, 'worker-not-paired'),
+    ],
+    [
+      'runs only what somebody else wrote',
+      (workers: FakeWorkers) => workers.runOnlyFor('team:ann'),
+    ],
+  ])('says the agent, not the chat, is missing on a Retry when it %s', async (_label, change) => {
+    const { workers, served, retry } = await failedOnWorker();
+    change(workers);
+    await served.bureau.agents.refresh();
+
+    const { error } = await retry();
+
+    expect(error?.data).toMatchObject({
+      weftCode: 'NotFound',
+      resource: 'agent',
+      identifier: 'helper',
+    });
+    expect(workers.asked).toHaveLength(1);
+  });
+
+  it('answers a Retry while it can be used, as an agent of Bureau’s own', async () => {
+    const { workers, served, retry } = await failedOnWorker();
+
+    const { error, result } = await retry();
+
+    expect(error).toBeUndefined();
+    const runId = String(result!['runId']);
+    await waitUntil(async () => {
+      const task = await served.bureau.tasks.get(runId);
+      return task?.status === 'completed';
+    });
+    expect(workers.asked).toHaveLength(2);
   });
 
   it('is not paired on a Bureau whose host has no Workers', async () => {

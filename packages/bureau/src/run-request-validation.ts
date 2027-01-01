@@ -134,12 +134,6 @@ export type SessionTaskFields = {
   readonly inputParts?: Exclude<SessionInputPayload, string> | undefined;
   readonly onActiveRun?: ((activeRun: ActiveRun) => void) | undefined;
   /**
-   * Internal handoff after the session has durably named this allocated run, before task
-   * admission. A caller which wrote a companion receipt can use this exact identity to undo it
-   * if admission rejects.
-   */
-  readonly onSessionSaved?: ((runId: string, session: AgentSession) => void) | undefined;
-  /**
    * COR-3422 — the run whose interrupted work this one takes up: the new run holds its people, as
    * a run another run started does.
    */
