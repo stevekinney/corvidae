@@ -559,6 +559,7 @@ export {
   RunOverspendingEvent,
   RunRegisteredEvent,
   RunStalledEvent,
+  RunWaitChangedEvent,
   RunTripwireRecordedEvent,
   ToolErrorRecordedEvent,
   ToolPolicyDeniedRecordedEvent,

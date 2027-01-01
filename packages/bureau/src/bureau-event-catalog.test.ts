@@ -106,6 +106,7 @@ import {
   RunRemovedEvent,
   RunSettledEvent,
   RunStalledEvent,
+  RunWaitChangedEvent,
   ScheduleMissedEvent,
   TaskCleanupAcknowledgedEvent,
 } from './events.ts';
@@ -267,6 +268,7 @@ const EVENTS: Record<
         }),
       ),
   },
+  'run.wait-changed': { sparsest: () => new RunWaitChangedEvent('run-1') },
   'run.stalled': {
     sparsest: () => new RunStalledEvent('run-1', '2026-11-19T12:00:00.000Z'),
   },
@@ -904,6 +906,8 @@ describe('the guardrail, budget and tool kinds (COR-2096)', () => {
       ['budget', false],
       ['model', false],
     ],
+    // COR-3671: the event names the run, and never a Worker or what the run waits for.
+    'run.wait-changed': [['runId', false]],
     // COR-2526: a stall and a loop name the run, when the Bureau saw it, and a loop's first report.
     'run.stalled': [
       ['runId', false],

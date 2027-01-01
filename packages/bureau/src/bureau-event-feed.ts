@@ -101,6 +101,7 @@ import {
   RunOverspendingEvent,
   RunSettledEvent,
   RunStalledEvent,
+  RunWaitChangedEvent,
   RunRemovedEvent,
 } from './events.ts';
 import {
@@ -293,6 +294,7 @@ export const BUREAU_EVENT_CLASSIFICATION = {
   'run.tripwire': 'published',
   'run.guardrail': 'published',
   'budget.threshold': 'published',
+  'run.wait-changed': 'published',
   'run.stalled': 'published',
   'run.looping': 'published',
   'run.overspending': 'published',
@@ -524,6 +526,9 @@ const PROJECTIONS: readonly BureauEventProjection[] = [
     }),
   ),
   projection(RunRegisteredEvent.type, isInstance(RunRegisteredEvent), (event) => ({
+    runId: event.runId,
+  })),
+  projection(RunWaitChangedEvent.type, isInstance(RunWaitChangedEvent), (event) => ({
     runId: event.runId,
   })),
   projection(RunStalledEvent.type, isInstance(RunStalledEvent), (event) => ({

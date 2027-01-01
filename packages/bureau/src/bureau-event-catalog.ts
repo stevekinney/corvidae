@@ -255,6 +255,13 @@ export const BUREAU_EVENT_CATALOG: Readonly<
     ],
     EVERY_SCOPE,
   ),
+  'run.wait-changed': entry(
+    'run.wait-changed',
+    'run',
+    'What a run waits for its paired Worker for began, changed or ended, as the host that runs it reports it. It names the run and nothing else: read `waiting` of the run with `bureau.tasks.get`. A change of a Worker that another host on the same storage saw is reported at this host’s next lease renewal.',
+    RUN,
+    EVERY_SCOPE,
+  ),
   'run.stalled': entry(
     'run.stalled',
     'run',
