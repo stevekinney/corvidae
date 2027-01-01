@@ -1,0 +1,39 @@
+{
+  "issue": "COR-3728",
+  "branch": "steve/cor-3728-canceled-approvals",
+  "checkedAt": "4f96fdc6f62ce70ae68c9a776c687db6098dded9",
+  "briefVersion": "6b4be9ea1399",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "canceled-approvals.test.ts, 'closes it for good, by <canceler>, when the run <state>' (9), 'is not reported while the session cannot be written, and the approval still waits', 'is finished by the next one when it stopped a run and the session could not be written', 'is not reported by a host that does not hold the run either', 'ends an A2A task and closes it in one write' (2), 'closes it before the run’s own end is saved, also for a host that boots in between', 'closes a question the run asks after it' (one host and two), 'closes a question its run asks elsewhere after the chat has gone on to a new message'. canceled-approvals.slow.test.ts over SQLite and PostgreSQL, 'is closed for the next host when <canceler> canceled its ended/going run and the host was killed' (6 each), 'says that the call may have run when <canceler> cancels after its host was killed' (2 each), 'is closed by <canceler> again when the host that was charging was killed' (3 each), 'is closed by the next Stop when the write that closes it fails', 'is closed in the write that ends its A2A task, by the next cancel when that write fails', 'is closed beside and after the host when <canceler> cancels and the run <state>' (9 each). All fail on the base except 'closes a question the run asks after it' on one host. canceled-approvals.test.ts, 'is on an A2A task in the write that closes its approval, when the run …' (2) and 'releases what such a question reserved, when another host canceled'; canceled-approvals.slow.test.ts, 'keeps what the call reserved when its host was killed as it ran'. One case can list an approval again: a denial on a host that does not hold the run fails at the moment another host cancels; the next cancel closes it, and nothing can run or be paid meanwhile."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "The 'Stop on the page' cases of both files (3 quick, 8 slow on each store) and 'closes it by Stop on a host that never listed it'. ag-ui-conformance.slow.test.ts, 'closes the approval an ended run waits on, and still takes the cancel of its interrupt'. They post to the page's own cancel route; no browser ran. All fail on the base."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "The same cases: the host that canceled, a second one that had listed the approval, and a third that starts later each answer after the cancel, are refused with 'was canceled, so review … is closed', and no charge is made. 'gives an answer on the page and in Reviews the reason, on every host' covers both routes. The slow file has it on both stores, 'gives a late answer the reason, on the page and in Reviews'. canceled-approvals.test.ts, 'gives the reason on the page to somebody who may read the approval' and its counterpart for somebody who may not; host-a2a-approvals.test.ts, 'a waiting call is canceled' and 'only the administrator is told that a canceled call is closed'."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "canceled-approvals.test.ts, 'a cancel and an answer at the same time' (19): the write that decides is held on either side, on one host and on two. canceled-approvals.slow.test.ts, 'agrees with an answer that another host is given at the same time', eight rounds per store. Seventeen of the nineteen and the slow case fail on the base; the two that pass there are a run still going, answered and canceled on one host."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "canceled-approvals.test.ts, 'leaves a chat that takes a new message', and the nine 'closes it for good' cases, where the host that listed the approval takes the message; the killed-host cases of canceled-approvals.slow.test.ts, which send one on the next host. All fail on the base."
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "canceled-approvals.test.ts, 'keeps the approval of a run that a closing host stopped, and an answer runs it once', 'does not say that such a run was canceled once its approval has run out' and 'keeps a call of such a run waiting when the policy asks about it again'; remote-approval-close.slow.test.ts as it stands; schedule-fire-release-matrix.test.ts, 'keeps the approval when the task of a fire that has ended on it is canceled'. These pass on the base as well: they keep what is there. canceled-approvals.slow.test.ts, 'still waits when the host that took the run over closes', on both stores."
+    }
+  ]
+}

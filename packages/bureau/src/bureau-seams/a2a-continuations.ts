@@ -28,6 +28,7 @@ import {
   type TaskContinuation,
   unplacedOutcomesOf,
   waitingTasksOf,
+  withCanceledTask,
   withContinuation,
   withoutContinuation,
 } from '../a2a-continuation';
@@ -835,13 +836,7 @@ export function createTaskContinuations<D extends AgentDefinitions>(
           return undefined;
         }
       }
-      const { runs = [], neverBegan } = latest ?? {};
-      return withContinuation(current, taskId, {
-        runs,
-        state: 'canceled',
-        // A record that this run still has ends as the task does.
-        ...(neverBegan === undefined ? {} : { neverBegan }),
-      });
+      return withCanceledTask(current, taskId);
     });
     forget(contextId, taskId);
     announce(taskId);

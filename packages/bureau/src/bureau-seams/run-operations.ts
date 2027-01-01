@@ -33,13 +33,25 @@ import { detachBestEffortPromise } from '../bureau-construction-support';
 import { isPlainAuthorityRecord } from '../session-authority';
 import { isTerminalApprovalBindingError } from '../recovered-run-classification';
 import { ownEntry } from '../own-entry';
-import type { TaskRecord } from '../task-registry';
+import {
+  APPROVAL_CANCELED_OUTCOME,
+  type CancelScope,
+  type ClosedApprovals,
+} from '../canceled-approvals';
+import type { ParkedApprovalCancel, TaskRecord } from '../task-registry';
 import { purgeModelWorkflows } from '../model-workflow';
 import { resolveCancelDurableRun, resolveWaitForDurableRun } from '../durable-run-waits';
 import { transferDeletionRelease } from '../deletion-release';
 
 /** The callables run operations reads from elsewhere in `constructBureau`. */
 export interface RunOperationsPeers {
+  /** Closes in its session the tool approvals a canceled run waits on. */
+  readonly closeCanceledApprovals: (
+    sessionId: string,
+    runId: string,
+    listed: readonly ToolApprovalReview[],
+    scope?: CancelScope,
+  ) => Promise<ClosedApprovals>;
   /** Records that the A2A task of a run whose approvals close goes no further. */
   readonly endA2ATaskOf: (runId: string) => Promise<void>;
   /** Lets go of what is kept for an A2A task with the run it began with. */
@@ -90,6 +102,8 @@ export interface RunOperationsPeers {
   readonly settleSessionInputsAfterRunEnd: (sessionId: string, runId: string) => Promise<void>;
 }
 
+type ToolApprovalReview = Extract<PendingReview, { kind: 'tool-approval' }>;
+
 /** Builds the run operations of one Bureau. Synchronous, and registers nothing. */
 export function createRunOperations<D extends AgentDefinitions>(
   core: BureauCore<D>,
@@ -119,7 +133,8 @@ export function createRunOperations<D extends AgentDefinitions>(
     abortingRunIds,
     humanWaitParkBaseline,
   } = core;
-  const parkedToolApprovalCancellations = new Map<string, Promise<boolean>>();
+  /** The cancel of a run's approvals that is going on here, by run: one at a time. */
+  const approvalCancels = new Map<string, Promise<void>>();
 
   function getRun(id: string) {
     const runState = store.getRun(id);
@@ -206,11 +221,9 @@ export function createRunOperations<D extends AgentDefinitions>(
       // AB-46: `abortRun` carries no principal, so every still-pending review
       // (both kinds) scoped to this run is attributed to the synthetic
       // principal `'system:run-abort'`. `abortRun` itself stays synchronous
-      // (its `RunSummary` return predates this record), so this is a
-      // best-effort detached continuation, matching the pattern above.
-      detachBestEffortPromise(
-        revokePendingApprovalsForRun(id, { status: 'canceled', principal: 'system:run-abort' }),
-      );
+      // (its `RunSummary` return predates this record); a cancel that reports
+      // that the approvals are closed waits for `approvalsClosedOf`.
+      detachBestEffortPromise(closeReviewsOfCanceledRun(id));
       // COR-772 — the explicit parent-cancellation policy. A child never
       // shares this run's abort signal; each running child's recorded
       // `parentCancellation` decides whether it is cancelled or detached.
@@ -257,6 +270,53 @@ export function createRunOperations<D extends AgentDefinitions>(
     outcome: { status: 'canceled' | 'revoked'; principal: string },
   ): Promise<void> {
     const approvalToolbox = runToolboxesByRunId.get(runId) ?? runtime.baseToolbox;
+    for (const review of toolApprovalsListedOf(runId)) {
+      const approval = review.approval;
+      if (approval.approvalBinding && approval.approvalToken !== undefined) {
+        if (outcome.status === 'revoked' && outcome.principal === 'system:session-deletion')
+          await transferDeletionRelease(core, approvalToolbox, {
+            ...review,
+            approval: approval as SignedPendingToolApproval,
+          });
+        try {
+          await approvalToolbox.revokeApproval(approval as SignedPendingToolApproval);
+        } catch (error) {
+          if (!isTerminalApprovalBindingError(error)) throw error;
+        }
+      }
+      resolvedReviewIds.add(review.id);
+      // COR-1613: a canceled fire's review is closed once, whichever process or boot gets to it
+      // first; every other transition is written as it always was.
+      if (outcome.status === 'canceled' && scheduledFireApprovalRuns.has(runId)) {
+        await peers.closeCanceledFireReview(review, outcome.principal);
+      } else {
+        await peers.recordReviewStatusTransition(review, outcome.status, outcome.principal);
+      }
+      // COR-1596: a fire's approval is revoked in both homes, or a restart brings it back to run
+      // a tool for a run that was canceled.
+      if (scheduledFireApprovalRuns.has(runId)) {
+        await peers.releaseScheduledFireApproval(runId, review.id, outcome.status);
+      }
+    }
+    await closeHumanWaitsOf(runId, outcome);
+  }
+
+  async function closeHumanWaitsOf(
+    runId: string,
+    outcome: { status: 'canceled' | 'revoked'; principal: string },
+  ): Promise<void> {
+    for (const review of peers.listPendingReviews()) {
+      if (review.kind !== 'human-wait' || review.runId !== runId) continue;
+      resolvedReviewIds.add(review.id);
+      await peers.recordReviewStatusTransition(review, outcome.status, outcome.principal);
+    }
+    // COR-1613: a fire's parked human wait is not in the session list, and is closed with it.
+    if (outcome.status === 'canceled')
+      await peers.closeCanceledFireHumanWaits(runId, outcome.principal);
+  }
+
+  /** The tool approvals of `runId` this process lists, or holds for a run that ended elsewhere. */
+  function toolApprovalsListedOf(runId: string): ToolApprovalReview[] {
     const runState = store.getRun(runId);
     // COR-1596: a fire is not on the store; the session it ran in is the one it registered.
     const firesSession = terminalReviewSessions.get(runId);
@@ -265,10 +325,7 @@ export function createRunOperations<D extends AgentDefinitions>(
       : (firesSession?.sessionId ?? '');
     const agentName = runState ? findRunAgentName(runState) : firesSession?.agentName;
 
-    const toolApprovalReviews = new Map<
-      string,
-      Extract<PendingReview, { kind: 'tool-approval' }>
-    >();
+    const toolApprovalReviews = new Map<string, ToolApprovalReview>();
     for (const review of peers.listPendingReviews()) {
       if (review.kind === 'tool-approval' && review.runId === runId) {
         toolApprovalReviews.set(review.id, review);
@@ -305,95 +362,173 @@ export function createRunOperations<D extends AgentDefinitions>(
       });
     }
 
-    for (const review of toolApprovalReviews.values()) {
-      const approval = review.approval;
-      if (approval.approvalBinding && approval.approvalToken !== undefined) {
-        if (outcome.status === 'revoked' && outcome.principal === 'system:session-deletion')
-          await transferDeletionRelease(core, approvalToolbox, {
-            ...review,
+    return [...toolApprovalReviews.values()];
+  }
+
+  /**
+   * Closes every review of a run that is being canceled: its human waits, and its tool approvals in
+   * the session first ({@link closeApprovalsInSession}). A schedule's fire keeps its own path.
+   */
+  async function closeReviewsOfCanceledRun(runId: string, endsRun = false): Promise<void> {
+    const outcome = { status: 'canceled', principal: 'system:run-abort' } as const;
+    if (scheduledFireApprovalRuns.has(runId)) {
+      await revokePendingApprovalsForRun(runId, outcome);
+      if (!endsRun) return;
+      const durable = await getDurableRun(runId);
+      const sessionId = peers.durableInputSessionId(durable?.input);
+      if (sessionId !== undefined) {
+        await peers.closeCanceledApprovals(sessionId, runId, [], { endsRun });
+      }
+      return;
+    }
+    // The human waits first: a run that is stopping no longer lists them once it has stopped.
+    await Promise.all([
+      closeHumanWaitsOf(runId, outcome),
+      closeApprovalsInSession(runId, { endsRun }),
+    ]);
+  }
+
+  /**
+   * Resolves once the tool approvals of `runId`, whose abort was requested here, are closed.
+   * `undefined` when it waits on none: a question still on its way is closed as it is recorded.
+   */
+  function approvalsClosedOf(runId: string): Promise<unknown> | undefined {
+    if (scheduledFireApprovalRuns.has(runId) || toolApprovalsListedOf(runId).length === 0) {
+      return undefined;
+    }
+    return closeApprovalsInSession(runId, {});
+  }
+
+  /**
+   * Closes the tool approvals `runId` waits on because it is canceled. The update of its session is
+   * what decides between the cancel and an answer, and it ends the A2A task of the run; what this
+   * process holds of either goes after it. Rejects when the session could not be written.
+   */
+  function closeApprovalsInSession(
+    runId: string,
+    scope: Omit<CancelScope, 'a2aTask'>,
+  ): Promise<ParkedApprovalCancel> {
+    return inTurn(runId, async () => {
+      const listed = toolApprovalsListedOf(runId);
+      const sessionId = await sessionIdOf(runId, listed);
+      if (runtime.sessionStore === undefined || sessionId === undefined) {
+        for (const review of listed) await closeLocally(review, true);
+        return listed.length > 0 ? 'closed' : 'none';
+      }
+      const task = await core.tasks.record(runId);
+      const a2aTask = task?.a2aTask;
+      const outcome = await peers.closeCanceledApprovals(sessionId, runId, listed, {
+        ...scope,
+        a2aTask,
+      });
+      const byId = new Map(listed.map((review) => [review.id, review]));
+      for (const { id, approval, round } of outcome.closed) {
+        const review = byId.get(id);
+        byId.delete(id);
+        if (review !== undefined) await closeLocally(review, true);
+        else if (approval !== undefined) {
+          // Another host's, which this process holds nothing of.
+          resolvedReviewIds.add(id);
+          const closed: ToolApprovalReview = {
+            kind: 'tool-approval',
+            id,
+            runId,
             sessionId,
-            approval: approval as SignedPendingToolApproval,
-          });
-        try {
-          await approvalToolbox.revokeApproval(approval as SignedPendingToolApproval);
-        } catch (error) {
-          if (!isTerminalApprovalBindingError(error)) throw error;
+            agentName: outcome.agentName,
+            approval: approval as unknown as ToolApprovalReview['approval'],
+            requestedAt: 0,
+            ageMilliseconds: 0,
+            status: 'pending',
+            round,
+          };
+          await peers.recordReviewStatusTransition(closed, 'canceled', 'system:run-abort');
         }
       }
-      resolvedReviewIds.add(review.id);
-      // COR-1613: a canceled fire's review is closed once, whichever process or boot gets to it
-      // first; every other transition is written as it always was.
-      if (outcome.status === 'canceled' && scheduledFireApprovalRuns.has(runId)) {
-        await peers.closeCanceledFireReview(review, outcome.principal);
-      } else {
-        await peers.recordReviewStatusTransition(review, outcome.status, outcome.principal);
+      if (scope.onlyWaiting === true && !outcome.waited) return 'none';
+      // What another host settled first is stale here, and its end was announced there.
+      for (const review of byId.values()) {
+        if (!outcome.deciding.includes(review.id)) await closeLocally(review, false);
       }
-      // COR-1596: a fire's approval is revoked in both homes, or a restart brings it back to run
-      // a tool for a run that was canceled.
-      if (scheduledFireApprovalRuns.has(runId)) {
-        await peers.releaseScheduledFireApproval(runId, review.id, outcome.status);
-      }
-    }
+      if (outcome.deciding.length === 0 && outcome.closed.length === 0) return 'none';
+      // The session says so by now. This process lets go of the task and tells who follows it.
+      if (a2aTask !== undefined) await peers.endA2ATaskOf(runId);
+      return outcome.deciding.length > 0 ? 'deciding' : 'closed';
+    });
+  }
 
-    for (const review of peers.listPendingReviews()) {
-      if (review.kind !== 'human-wait' || review.runId !== runId) continue;
-      resolvedReviewIds.add(review.id);
-      await peers.recordReviewStatusTransition(review, outcome.status, outcome.principal);
+  /** Lets go of an approval the session holds as closed, and says that it was canceled. */
+  async function closeLocally(review: ToolApprovalReview, announce: boolean): Promise<void> {
+    const approvalToolbox = runToolboxesByRunId.get(review.runId) ?? runtime.baseToolbox;
+    resolvedReviewIds.add(review.id);
+    const { approvalBinding, approvalToken } = review.approval;
+    if (approvalBinding !== undefined && approvalToken !== undefined) {
+      try {
+        await approvalToolbox.revokeApproval(review.approval as SignedPendingToolApproval);
+      } catch (error) {
+        // The session holds it as closed, so no answer reaches the binding.
+        if (!isTerminalApprovalBindingError(error)) {
+          diagnose({
+            level: 'warn',
+            scope: 'approval',
+            message: `[bureau] Could not revoke the binding of canceled approval "${review.id}": ${serializeUnknownError(error)}`,
+          });
+        }
+      }
     }
-    // COR-1613: a fire's parked human wait is not in the session list, and is closed with it.
-    if (outcome.status === 'canceled')
-      await peers.closeCanceledFireHumanWaits(runId, outcome.principal);
+    core.dropPendingApprovalOverride(review.id);
+    if (announce) await peers.recordReviewStatusTransition(review, 'canceled', 'system:run-abort');
+  }
+
+  /** The session a run's approvals are kept in, whichever host ran it. */
+  async function sessionIdOf(
+    runId: string,
+    listed: readonly ToolApprovalReview[],
+  ): Promise<string | undefined> {
+    const known = listed.find((review) => review.sessionId !== '')?.sessionId;
+    if (known !== undefined) return known;
+    const record = await core.tasks.record(runId);
+    if (record !== undefined) return record.contextId;
+    const durable = await getDurableRun(runId);
+    return peers.durableInputSessionId(durable?.input);
+  }
+
+  /** Runs `work` once every earlier cancel of the approvals of `runId` here is done. */
+  function inTurn<T>(runId: string, work: () => Promise<T>): Promise<T> {
+    const queued = (approvalCancels.get(runId) ?? Promise.resolve()).then(work, work);
+    const settled = queued.then(
+      () => undefined,
+      () => undefined,
+    );
+    approvalCancels.set(runId, settled);
+    void settled.finally(() => {
+      if (approvalCancels.get(runId) === settled) approvalCancels.delete(runId);
+    });
+    return queued;
   }
 
   /**
    * Stops a tool approval that outlived the invocation which requested it. Unlike a human wait,
    * that invocation can already be terminal, so `abortRun` and `cancelDurableRun` have nothing
    * left for the workflow engine to cancel. The approval itself is nevertheless the task's live
-   * operation and must be revoked before its task records a cancellation.
+   * operation and must be closed before its task records a cancellation.
    */
-  function cancelParkedToolApproval(runId: string): Promise<boolean> {
-    const previous = parkedToolApprovalCancellations.get(runId);
-    const close = async (): Promise<boolean> => {
+  async function cancelParkedToolApproval(runId: string): Promise<ParkedApprovalCancel> {
+    if (scheduledFireApprovalRuns.has(runId)) return cancelParkedFireApproval(runId);
+    return closeApprovalsInSession(runId, { onlyWaiting: true });
+  }
+
+  function cancelParkedFireApproval(runId: string): Promise<ParkedApprovalCancel> {
+    return inTurn(runId, async () => {
       const approvalToolbox = runToolboxesByRunId.get(runId) ?? runtime.baseToolbox;
-      const runState = store.getRun(runId);
-      const firesSession = terminalReviewSessions.get(runId);
-      const sessionId = runState
-        ? peers.getRunSessionIdentifier(runState)
-        : (firesSession?.sessionId ?? '');
-      const agentName = runState ? findRunAgentName(runState) : firesSession?.agentName;
-      const approvals = new Map<string, Extract<PendingReview, { kind: 'tool-approval' }>>();
-      for (const review of peers.listPendingReviews()) {
-        if (review.kind === 'tool-approval' && review.runId === runId)
-          approvals.set(review.id, review);
-      }
-      for (const [reviewId, approval] of pendingApprovalOverrides) {
-        if (
-          !reviewId.startsWith(`approval:${runId}:`) ||
-          resolvedReviewIds.has(reviewId) ||
-          invalidApprovalReviewIds.has(reviewId)
-        )
-          continue;
-        approvals.set(reviewId, {
-          kind: 'tool-approval',
-          id: reviewId,
-          runId,
-          sessionId,
-          agentName,
-          approval,
-          requestedAt: 0,
-          ageMilliseconds: 0,
-          status: 'pending',
-          round: pendingApprovalRounds.get(reviewId) ?? 0,
-        });
-      }
-      if (approvals.size === 0) return false;
+      const approvals = toolApprovalsListedOf(runId);
+      if (approvals.length === 0) return 'none';
 
       // An approval and Stop race on Armorer's binding. A revocation that wins a reservation keeps
       // the approval from committing; a consumed binding proves approval won, so Stop must not
       // overwrite its later terminal task result with `canceled`.
-      const canceled: Extract<PendingReview, { kind: 'tool-approval' }>[] = [];
+      const canceled: ToolApprovalReview[] = [];
       let approvalWon = false;
-      for (const review of approvals.values()) {
+      for (const review of approvals) {
         if (
           review.approval.approvalBinding === undefined ||
           review.approval.approvalToken === undefined
@@ -422,22 +557,11 @@ export function createRunOperations<D extends AgentDefinitions>(
       for (const review of canceled) {
         await writeCanceledToolApprovalOutcome(review);
         resolvedReviewIds.add(review.id);
-        if (scheduledFireApprovalRuns.has(runId)) {
-          await peers.closeCanceledFireReview(review, 'system:run-abort');
-          await peers.releaseScheduledFireApproval(runId, review.id, 'canceled');
-        } else {
-          await peers.recordReviewStatusTransition(review, 'canceled', 'system:run-abort');
-        }
+        await peers.closeCanceledFireReview(review, 'system:run-abort');
+        await peers.releaseScheduledFireApproval(runId, review.id, 'canceled');
       }
-      return canceled.length > 0 && !approvalWon;
-    };
-    const queued = (previous ?? Promise.resolve()).then(close, close);
-    parkedToolApprovalCancellations.set(runId, queued);
-    void queued.finally(() => {
-      if (parkedToolApprovalCancellations.get(runId) === queued)
-        parkedToolApprovalCancellations.delete(runId);
+      return canceled.length > 0 && !approvalWon ? 'closed' : 'none';
     });
-    return queued;
   }
 
   /**
@@ -470,7 +594,7 @@ export function createRunOperations<D extends AgentDefinitions>(
     const sessionStore = runtime.sessionStore;
     if (!sessionStore || review.sessionId === '') return;
     const callId = review.approval.callId;
-    const content = 'Tool approval was canceled because the run was stopped.';
+    const content = APPROVAL_CANCELED_OUTCOME;
     const outcome: ToolExecutionResult = {
       callId,
       toolCallId: callId,
@@ -655,10 +779,15 @@ export function createRunOperations<D extends AgentDefinitions>(
     if (outcome.status === 'requested') {
       // Read before anything below can end the run's bookkeeping.
       const inputSessionId = sessionInputGates.get(runId)?.sessionId;
-      await revokePendingApprovalsForRun(runId, {
-        status: 'canceled',
-        principal: 'system:run-abort',
-      });
+      // COR-1580: no host saves the end of a run that is canceled here while another one holds it:
+      // that holder sees another engine's terminal commit and writes nothing. So the update that
+      // closes its approvals records the end too, while the session's last run is still this one.
+      let unclosed: { readonly error: unknown } | undefined;
+      try {
+        await closeReviewsOfCanceledRun(runId, store.getRun(runId) === undefined);
+      } catch (error) {
+        unclosed = { error };
+      }
       // COR-625: the third trigger. A run cancelled here may have no live
       // `ActiveRun` in this process at all — no terminal listener will ever
       // fire for it — so the cancellation path owes the step directly.
@@ -678,44 +807,17 @@ export function createRunOperations<D extends AgentDefinitions>(
       if (inputSessionId !== undefined) {
         await peers.settleSessionInputsAfterRunEnd(inputSessionId, runId);
       }
-      if (store.getRun(runId) === undefined) {
-        // The cancellation committed; a session that could not be told stays as it was, and
-        // `cancelDurableRun` still never rejects.
-        await publishPeerCancellation(runId).catch((error: unknown) => {
-          diagnose({
-            level: 'error',
-            scope: 'session-persistence',
-            message: `[bureau] cancelDurableRun("${runId}") could not publish the cancellation to its session: ${serializeUnknownError(error)}`,
-          });
+      if (unclosed !== undefined) {
+        diagnose({
+          level: 'error',
+          scope: 'session-persistence',
+          message: `[bureau] cancelDurableRun("${runId}") could not record the cancellation in its session: ${serializeUnknownError(unclosed.error)}`,
         });
+        // Its approvals may still wait, so the cancel is not reported as done.
+        return { status: 'failed', error: unclosed.error };
       }
     }
     return outcome;
-  }
-
-  /**
-   * COR-1580 — the session's terminal status of a run this call cancelled while another process
-   * holds it. That holder sees another engine's terminal commit and writes nothing, so the canceller
-   * writes it: `lastRunStatus` and `lastFinishReason` `'aborted'`, only while the session's last run
-   * is still this one, and never the conversation. A session-less run has nothing to publish.
-   */
-  async function publishPeerCancellation(runId: string): Promise<void> {
-    if (!runtime.sessionStore) return;
-    const durable = await getDurableRun(runId);
-    const sessionId = peers.durableInputSessionId(durable?.input);
-    if (sessionId === undefined) return;
-    await runtime.sessionStore.update(sessionId, (session) =>
-      session === undefined || session.metadata['lastRunId'] !== runId
-        ? undefined
-        : {
-            ...session,
-            metadata: {
-              ...session.metadata,
-              lastRunStatus: 'aborted',
-              lastFinishReason: 'aborted',
-            },
-          },
-    );
   }
 
   /**
@@ -1134,6 +1236,7 @@ export function createRunOperations<D extends AgentDefinitions>(
     abortRun,
     listAbortingRuns,
     revokePendingApprovalsForRun,
+    approvalsClosedOf,
     cancelParkedToolApproval,
     closeRunApprovals,
     deleteRun,

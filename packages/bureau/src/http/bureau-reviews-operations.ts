@@ -56,6 +56,7 @@ import {
   ReviewRoundChangedError,
 } from '../bureau-errors.ts';
 import { type ApprovalAccess, isApproval } from '../approval-authority.ts';
+import { canceledReason } from '../canceled-approvals.ts';
 import { canonicalJson } from '../canonical-json.ts';
 import { ANONYMOUS_LOCAL_OWNER } from '../owner-of-record.ts';
 import { recordedStarter, type RunStarter, startedByField } from '../run-starter.ts';
@@ -930,8 +931,12 @@ async function isOfChatRun(
   }
 }
 
-async function mayReadPolicy(
-  host: BureauReviewsOperationHost,
+/** Whether the review policy, and the provenance of a reviewed call, let `principal` read `review`. */
+export async function mayReadPolicy(
+  host: {
+    readonly reviewPolicy?: ReviewPolicy | undefined;
+    readonly reviewedProvenance?: BureauReviewsOperationHost['reviewedProvenance'] | undefined;
+  },
   principal: Principal,
   review: PendingReview,
 ): Promise<boolean> {
@@ -1642,6 +1647,10 @@ export const reviewsResolveOperation = defineOperation<
       !(await host.reviewPolicy.mayDecide(review, principal))
     ) {
       throw reviewNotFound(input.id);
+    }
+    if (review.kind === 'tool-approval' && review.status === 'canceled') {
+      const reason = canceledReason(review.runId, review.id);
+      throw reviewFault(new ReviewAlreadyResolvedError(reason), input.id);
     }
     if (
       input.remember === true &&
