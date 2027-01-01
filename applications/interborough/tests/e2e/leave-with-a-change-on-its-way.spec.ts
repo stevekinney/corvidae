@@ -479,6 +479,9 @@ for (const kind of ['a file', 'code'] as const) {
 }
 
 test.describe('the question of the Access tab ends once every change is answered', () => {
+  /** The link to Reviews: in the sidebar, or in the phone's bar, which stays on the screen. */
+  const reviewsLink = (page: Page) => page.getByRole('link', { name: /^Reviews/ }).first();
+
   /** Allows two tools, with the first change held, and asks to go to another page. */
   async function askOverTwoChanges(
     context: BrowserContext,
@@ -582,12 +585,7 @@ test.describe('the question of the Access tab ends once every change is answered
       await page.emulateMedia({ reducedMotion: motion });
       await createAgentFile(request, id, { tools: [] });
       try {
-        const { held, question } = await askOverTwoChanges(
-          context,
-          page,
-          id,
-          page.getByRole('tab', { name: /^Instructions/ }),
-        );
+        const { held, question } = await askOverTwoChanges(context, page, id, reviewsLink(page));
         // Somebody else saves the agent, so the change on its way is made over an earlier revision.
         const { definition, hash } = await readAgent(request, id);
         await bureauCall(request, UPDATE_AGENT, {
@@ -642,21 +640,16 @@ test.describe('the question of the Access tab ends once every change is answered
       await page.emulateMedia({ reducedMotion: motion });
       await createAgentFile(request, id, { tools: [] });
       try {
-        const { held, question } = await askOverTwoChanges(
-          context,
-          page,
-          id,
-          page.getByRole('tab', { name: /^Instructions/ }),
-        );
+        const { held, question } = await askOverTwoChanges(context, page, id, reviewsLink(page));
         const pressed = await pressWhileItGoes(
           page,
           question.getByRole('button', { name: access.leave.confirm }),
         );
         await held.release();
-        await expect(page).toHaveURL(new RegExp(`/agents/${id}/instructions$`));
+        await expect(page).toHaveURL(/\/reviews/);
         const { after } = await pressed();
         expect(after).toBeGreaterThan(0);
-        await expect(page).toHaveURL(new RegExp(`/agents/${id}/instructions$`));
+        await expect(page).toHaveURL(/\/reviews/);
         await held.close();
       } finally {
         await removeAgent(request, id);
