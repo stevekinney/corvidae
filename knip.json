@@ -295,6 +295,7 @@
         "**/*.spec.ts",
         "src/workerd-fixture.ts",
         "src/workerd-d1-consent-fixture.ts",
+        "src/api-keys.workerd-suite.ts",
         "src/passkeys.workerd-suite.ts",
         "src/sessions.workerd-suite.ts",
         "src/sql.workerd-suite.ts"
@@ -307,6 +308,7 @@
         "!src/**/*.fixture.svelte!",
         "!src/**/*.bench.ts!",
         "!src/**/*.test-support.ts!",
+        "!src/api-keys.workerd-suite.ts!",
         "!src/passkeys.workerd-suite.ts!",
         "!src/sessions.workerd-suite.ts!",
         "!src/sql.workerd-suite.ts!",

@@ -307,6 +307,29 @@ describe('Symbol.dispose', () => {
 });
 
 // ---------------------------------------------------------------------------
+// Bulk reads
+// ---------------------------------------------------------------------------
+
+describe('bulk reads', () => {
+  it('decompresses each value of an inner bulk read and keeps the order asked', async () => {
+    using inner = new BunSQLiteStorage(':memory:');
+    const storage = new CompressedStorage(inner, { algorithm: 'gzip', threshold: 8 });
+    const long = new TextEncoder().encode('a value long enough to compress');
+    const short = new Uint8Array([1]);
+    await storage.put('long', long);
+    await storage.put('short', short);
+
+    expect(await storage.getMany(['short', 'absent', 'long', 'short'])).toEqual([
+      short,
+      null,
+      long,
+      short,
+    ]);
+    expect(await storage.getMany([])).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Write times
 // ---------------------------------------------------------------------------
 

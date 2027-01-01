@@ -178,6 +178,53 @@ describe('Combobox hydration', () => {
   });
 });
 
+const pickerProps = { ...chosenProps, presentation: 'picker' as const };
+const pickerHtml = await renderSvelteOnServer(sourcePath, pickerProps);
+
+describe('Combobox picker hydration', () => {
+  test('a named list is served as one group of radios, closed and with no search', () => {
+    document.body.innerHTML = pickerHtml;
+    const radios = [...document.querySelectorAll<HTMLInputElement>('#fruit-panel [name="fruit"]')];
+    expect(radios.map((radio) => [radio.value, radio.checked])).toEqual([
+      ['apple', false],
+      ['apricot', false],
+      ['banana', true],
+    ]);
+    expect(document.querySelector('#fruit')!.getAttribute('popovertarget')).toBe('fruit-panel');
+    expect(document.querySelector('[role="listbox"], [role="option"], #fruit-search')).toBeNull();
+    document.body.innerHTML = '';
+  });
+
+  for (const [chosen, sent, reports] of [
+    [undefined, 'banana', []],
+    ['apple', 'apple', [['apple']]],
+  ] as const) {
+    test(`hydrates without warnings and sends "${sent}" after ${chosen ?? 'no choice'}`, async () => {
+      const onValueChange = mock(() => {});
+      const result = hydrateServerHtml(
+        Combobox,
+        pickerHtml,
+        { ...pickerProps, onValueChange },
+        (container) => {
+          if (chosen === undefined) return;
+          container.querySelector<HTMLInputElement>(`[type="radio"][value="${chosen}"]`)!.checked =
+            true;
+        },
+      );
+      await tick();
+      await tick();
+      try {
+        expect(result.warnings).toEqual([]);
+        expect(onValueChange.mock.calls as unknown[]).toEqual(reports.map((call) => [...call]));
+        const named = [...result.container.querySelectorAll<HTMLInputElement>('[name="fruit"]')];
+        expect(named.map((input) => [input.type, input.value])).toEqual([['hidden', sent]]);
+      } finally {
+        await result.cleanup();
+      }
+    });
+  }
+});
+
 const emptyProps = { ...chosenProps, value: '', options: [] as typeof fruits };
 const emptyHtml = await renderSvelteOnServer(sourcePath, emptyProps);
 // A custom value is refused only where it names a disabled option.

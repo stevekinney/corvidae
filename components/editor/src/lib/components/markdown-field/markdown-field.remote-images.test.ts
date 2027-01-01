@@ -150,7 +150,12 @@ describe('MarkdownField suppressRemoteImages', () => {
       suppressRemoteImages: true,
     });
     expect(held(field.surface())).toEqual([]);
-    expect(field.surface().querySelectorAll('img[alt]')).toHaveLength(2);
+    // ProseMirror draws helper images of its own beside these, with no source.
+    const drawn = [...field.surface().querySelectorAll('img[src]')];
+    expect(drawn.map((image) => image.getAttribute('src'))).toEqual([
+      '/a.png',
+      'data:image/png;base64,AA==',
+    ]);
   });
 
   test('follows the option when it changes after mounting', async () => {

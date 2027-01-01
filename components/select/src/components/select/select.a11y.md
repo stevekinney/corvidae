@@ -14,6 +14,8 @@ The panel is a Popover that does not take focus. Inside it, a `role="listbox"` e
 
 A group `message` and the `footer` are outside the options: they are plain content, never `role="option"`, so the arrow keys and typeahead skip them. A link in either is a keyboard stop of its own, after the last option: Tab from the trigger lands on the first such stop (the list stays open), Tab from the last stop closes the list and hands focus back to the trigger so the next Tab leaves the control, and Shift+Tab from the first stop returns to the trigger. When the list closes while focus is inside the panel, focus returns to the trigger.
 
+In server HTML that no script has hydrated, a trigger with a `name` is a plain button that opens a group named by the field, holding one native radio button per option; each is named by its label, description and note, and the drawn text is hidden so it isn't read twice. When no option holds the value, one more radio button comes first, checked and named with the `placeholder`, or with the field's label when there is none. While it has the focus, the focus ring is around the list. Tab from the trigger reaches the checked radio button, and the arrow keys choose. A disabled option that is the served value can be left but not chosen again: once left, it has no radio button, and only its drawn row stays. At mount the radio buttons leave the accessibility tree and the Tab order, and the roles are those above. A list left open stays open, and focus on one of its radio buttons moves to the trigger, with the cursor on the chosen option.
+
 | Key (list closed) | Behaviour |
 | --- | --- |
 | Enter / Space / Arrow Down or Up | Opens the list with the cursor on the current option. |
