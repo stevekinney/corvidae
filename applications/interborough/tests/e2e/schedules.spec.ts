@@ -127,8 +127,14 @@ test('Skip skips exactly the run it sits beside, crosses its time out, the mark 
   await expect(page.getByTestId('schedule-skipped')).toHaveText('Skipped');
   await expect(page.getByRole('button', { name: /^Skip / })).toHaveCount(2);
   const read = await request.get(`/v1/schedules/${SCHEDULE_ID}`);
-  const schedule = (await read.json()) as { skippedOccurrences?: number[] };
+  const schedule = (await read.json()) as {
+    skippedOccurrences?: number[];
+    skipIdentities?: { occurrence: number; identity: string }[];
+  };
   expect(schedule.skippedOccurrences).toEqual([shown]);
+  // Undo names the skip it takes back, as well as its run.
+  const named = schedule.skipIdentities?.find(({ occurrence }) => occurrence === shown)?.identity;
+  expect(named).toBeDefined();
 
   await page.reload();
   await expect(struck).toHaveCount(1);
@@ -139,7 +145,7 @@ test('Skip skips exactly the run it sits beside, crosses its time out, the mark 
   );
   await page.getByRole('button', { name: /^Undo skipping / }).click();
   const unskipSent = await unskipRequest;
-  expect(unskipSent.postDataJSON()).toEqual({ occurrence: shown });
+  expect(unskipSent.postDataJSON()).toEqual({ occurrence: shown, skipIdentity: named });
   await expect(struck).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Skip / })).toHaveCount(3);
   const after = await request.get(`/v1/schedules/${SCHEDULE_ID}`);
