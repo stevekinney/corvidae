@@ -10,14 +10,22 @@ Each successful `verify`, including one made through `withSession`, records when
 
 `withSession` composes the verifier with an application session authenticator. An explicit `X-API-Key` is authoritative: an invalid key, an empty key, or a simultaneous `Authorization` header returns a 401 without consulting the session. Configure an OAuth-only MCP route separately and do not forward API keys as ambient credentials on nested requests.
 
-`@lostgradient/credentials/browser-sign-in` provides a server-only Fetch service for OpenID Connect sign-in. Supply an HTTPS public origin, an application-specific cookie name and workspace, an OIDC registration, shared storage with atomic conditional batches, and application-owned account and membership resolvers. The storage must provide current reads and atomic conditional writes across every host that uses it. Use a separate storage and cookie namespace for each application.
+`@lostgradient/credentials/browser-sign-in` provides a server-only Fetch service for signing people in with a provider. Supply an HTTPS public origin, an application-specific cookie name and workspace, a provider from `@lostgradient/credentials/providers`, shared storage with atomic conditional batches, and application-owned account and membership resolvers. The storage must provide current reads and atomic conditional writes across every host that uses it. Use a separate storage and cookie namespace for each application.
 
 The package runs on Cloudflare Workers with `nodejs_compat`. A Worker must supply a Web-standard Fetch runtime, Web Crypto, and a storage implementation with current reads and atomic conditional batches; bind those application-owned dependencies when constructing the services.
 
-`oidc` defers discovery until the first sign-in request. Hosts that route outbound requests through an injected Fetch implementation can pass it as `fetch` to `oidc`.
+`@lostgradient/credentials/providers` makes the providers:
+
+- `google`: Google, with the scopes `openid email`. The account is the ID token's `sub`, under the issuer `GOOGLE_ISSUER`, which is `https://accounts.google.com`. A token that names the issuer any other way is refused.
+- `github`: a GitHub OAuth app. The account is the numeric user ID, under the issuer `GITHUB_ISSUER`, which is `https://github.com`.
+- `oidc`: any other OpenID Connect service, by its issuer's address. It asks for the scope `openid`.
+- `oauth2`: a service that speaks OAuth 2 without an ID token. You write the function that reads the account's ID.
+
+Each takes an optional `label`, the name for a button, and `fetch`, for hosts that route outbound requests through a Fetch implementation of their own. `oauth2` requires the `label`. Every provider uses S256 PKCE, and `google` and `oidc` also check a nonce and the ID token's signature. `google` and `oidc` discover the service at the first sign-in. Addresses must be `https:`, or `http:` on `localhost`, `127.0.0.1` or `[::1]`. Register `<publicOrigin>/auth/callback` at the provider as the callback address.
 
 ```ts
-import { createBrowserSignIn, oidc } from '@lostgradient/credentials/browser-sign-in';
+import { createBrowserSignIn } from '@lostgradient/credentials/browser-sign-in';
+import { google } from '@lostgradient/credentials/providers';
 
 declare const publicOrigin: string;
 declare const storage: Parameters<typeof createBrowserSignIn>[0]['storage'];
@@ -29,7 +37,6 @@ declare const accounts: {
     workspaceId: string;
   }): Promise<{ workspaceId: string } | null>;
 };
-declare const issuer: string;
 declare const clientId: string;
 declare const clientSecret: string;
 
@@ -38,16 +45,36 @@ const browser = createBrowserSignIn({
   storage,
   cookieName: 'my_app_session',
   workspaceId,
-  provider: oidc({ issuer, clientId, clientSecret }),
+  provider: google({ clientId, clientSecret }),
+  // The identity is { issuer: 'https://accounts.google.com', subject: '<the token's sub>' }.
   resolveAccount: accounts.forExternalIdentity,
   resolveMembership: accounts.currentMembership,
 });
 ```
 
+For another OpenID Connect service, pass its issuer's address, not the address of its discovery document:
+
+```ts
+import { oidc } from '@lostgradient/credentials/providers';
+
+declare const clientId: string;
+declare const clientSecret: string;
+
+const provider = oidc({
+  issuer: 'https://identity.example.com',
+  clientId,
+  clientSecret,
+  label: 'Work account',
+});
+```
+
+A provider proves an `Identity`, `{ provider, accountId, email?, emailVerified }`. `provider` is the issuer's address, and `createBrowserSignIn` passes it and `accountId` to `resolveAccount` as `issuer` and `subject`. The address is for reaching the person and never identifies them, and `createBrowserSignIn` doesn't use it. It is there only when the provider is trusted for it and the ID token's `email_verified` is exactly `true`. `google` is trusted. `oidc` is with `trustEmail: true`, which also asks for the scope `email`. `github` and `oauth2` never give an identity an address. `normalizeEmail` puts an address in the form an identity has: trimmed and lower-cased, with dots and plus tags kept, or `null` for a text that is no address of at most 254 characters.
+
 To sign in with GitHub, pass `github` as the provider. A GitHub OAuth app issues no ID token, so `github` skips OpenID Connect discovery and identifies the account from the numeric user ID that `GET https://api.github.com/user` returns. It never stores an email address, login, or token, and by default it requests no scope and reads no address. It uses S256 PKCE and fixed `github.com` endpoints; GitHub Enterprise Server is not supported. Register the OAuth app's authorization callback URL as `<publicOrigin>/auth/callback`; the service keeps that path even when it is mounted under a prefix. Pass the optional `fetch` to route GitHub requests through an injected Fetch implementation.
 
 ```ts
-import { createBrowserSignIn, github } from '@lostgradient/credentials/browser-sign-in';
+import { createBrowserSignIn } from '@lostgradient/credentials/browser-sign-in';
+import { github } from '@lostgradient/credentials/providers';
 
 declare const publicOrigin: string;
 declare const storage: Parameters<typeof createBrowserSignIn>[0]['storage'];
@@ -85,6 +112,84 @@ To get the person's email address, pass `email: true` to `github`. GitHub's cons
 - `{ status: 'unreadable' }`: GitHub could not be read within five seconds, or answered something else. Keep the address you already have.
 
 None of them stops the sign-in. Use the address only to reach the person. It can change hands, so never look an account up by it.
+
+For a service without an ID token, `oauth2` takes its two endpoints and an `accountId` function that reads the account's ID with the access token. The `fetch` it receives is the provider's own, or the global one. Return an ID the service never changes and never gives to another person, not a username or an address. The sign-in is refused when the function throws or returns anything but a string of 1 to 255 characters. `issuer` is stored with every account, so never change it. Set `callbackIssuer` when the service sends another value as `iss` in the callback. This signs people in with Facebook:
+
+```ts
+import { oauth2 } from '@lostgradient/credentials/providers';
+
+declare const clientId: string;
+declare const clientSecret: string;
+
+const facebook = oauth2({
+  issuer: 'https://www.facebook.com',
+  authorizationEndpoint: 'https://www.facebook.com/dialog/oauth',
+  tokenEndpoint: 'https://graph.facebook.com/oauth/access_token',
+  clientId,
+  clientSecret,
+  label: 'Facebook',
+  accountId: async ({ accessToken, fetch }) => {
+    const response = await fetch('https://graph.facebook.com/me?fields=id', {
+      headers: { authorization: `Bearer ${accessToken}` },
+    });
+    if (!response.ok) throw new Error(`Facebook answered ${response.status}`);
+    const { id } = (await response.json()) as { id: string };
+    return id;
+  },
+});
+```
+
+The token request sends the client secret in its body. Some services, such as Spotify and X, take it only in an `Authorization` header. Set `clientAuthentication: 'basic'` for those:
+
+```ts
+import { oauth2 } from '@lostgradient/credentials/providers';
+
+declare const clientId: string;
+declare const clientSecret: string;
+
+const spotify = oauth2({
+  issuer: 'https://accounts.spotify.com',
+  authorizationEndpoint: 'https://accounts.spotify.com/authorize',
+  tokenEndpoint: 'https://accounts.spotify.com/api/token',
+  clientId,
+  clientSecret,
+  clientAuthentication: 'basic',
+  label: 'Spotify',
+  accountId: async ({ accessToken, fetch }) => {
+    const response = await fetch('https://api.spotify.com/v1/me', {
+      headers: { authorization: `Bearer ${accessToken}` },
+    });
+    if (!response.ok) throw new Error(`Spotify answered ${response.status}`);
+    const { id } = (await response.json()) as { id: string };
+    return id;
+  },
+});
+```
+
+A sign-in service of your own can sign people in through Google or GitHub for several applications. By default its accounts are its own, whatever its ID tokens say about where a person came from. With `upstream`, the identity holds the original issuer and account ID instead, so an application that later registers at Google itself finds the same accounts:
+
+```ts
+import { GITHUB_ISSUER, GOOGLE_ISSUER, oidc } from '@lostgradient/credentials/providers';
+
+declare const clientId: string;
+declare const clientSecret: string;
+
+const shared = oidc({
+  issuer: 'https://sign-in.example.com',
+  clientId,
+  clientSecret,
+  upstream: {
+    issuers: [GOOGLE_ISSUER, GITHUB_ISSUER],
+    // The names of the claims are your service's own.
+    read: (claims) => ({
+      issuer: claims['original_issuer'],
+      accountId: claims['original_account_id'],
+    }),
+  },
+});
+```
+
+List only the issuers the service may speak for. They are compared exactly, and a sign-in that names any other, or no usable account ID, is refused. Set `upstream` before the first sign-in: it changes the identity of every account, so an account stored without it isn't found with it. It works for Google and GitHub, whose account IDs are the same for every application. It doesn't work for Microsoft and Facebook, which give each application its own ID for a person. `upstream` carries no address unless `trustEmail` is set too.
 
 A verified identity can still be refused: `resolveAccount` returns `null`, or `resolveMembership` finds no membership. By default that ends in the generic 400 `Invalid sign-in`. Pass `onRefused(request, reason)` to answer with your own page instead, such as a 403 that says the account is not invited. `reason` is `'account'` or `'membership'`, and the function returns a `Response` or a promise of one. The service still clears the transaction cookie on that response and creates no session. Every other failure, such as a bad state, a missing cookie, a replayed or expired attempt, or a token error, keeps the generic 400 and never calls `onRefused`.
 

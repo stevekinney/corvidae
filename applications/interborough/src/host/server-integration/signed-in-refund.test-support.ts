@@ -1,5 +1,6 @@
 import { openBungalow } from '@lostgradient/bungalow';
 import type { WorkspaceMembership } from '@lostgradient/bureau';
+import { oidc } from '@lostgradient/credentials/providers';
 import {
   createAdmittedRefundTool,
   createFakeProcessor,
@@ -12,7 +13,6 @@ import { createProcessLocalApprovalStateStore, createToolbox } from 'armorer';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import * as client from 'openid-client';
 import { startHost } from '../host.ts';
 import { reviewedRefundContribution } from '../refund-operations.ts';
 import { createSyntheticIssuer } from './synthetic-issuer.test-support.ts';
@@ -53,13 +53,6 @@ export async function startSignedInRefundFixture(
       membershipRevision: 'revision-1',
       capabilities: actorId === 'admin' ? ['workspace:use', 'workspace:manage'] : ['workspace:use'],
     });
-  const configuration = await client.discovery(
-    new URL(issuer),
-    'interborough',
-    { client_secret: 'secret' },
-    undefined,
-    { execute: [client.allowInsecureRequests, client.enableNonRepudiationChecks] },
-  );
   const refundStorage = new MemoryStorage();
   const ledger = createRefundLedger(refundStorage);
   await ledger.addCharge({
@@ -167,7 +160,7 @@ export async function startSignedInRefundFixture(
     },
     sharedBrowserSignIn: {
       origin: 'https://settings.example',
-      provider: Promise.resolve(configuration),
+      provider: oidc({ issuer, clientId: 'interborough', clientSecret: 'secret' }),
       resolveAccount: async (identity) => (identity.issuer === issuer ? identity.subject : null),
       scopes: async () => ['system:read', 'reviews:read'],
       oauth: {

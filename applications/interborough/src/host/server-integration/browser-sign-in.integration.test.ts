@@ -1,5 +1,6 @@
 import { openBungalow } from '@lostgradient/bungalow';
 import { createBureauCatalogSnapshot, type WorkspaceMembership } from '@lostgradient/bureau';
+import { oidc } from '@lostgradient/credentials/providers';
 import { createAgent } from '@lostgradient/operative';
 import {
   createAdmittedRefundTool,
@@ -67,13 +68,6 @@ test('listener binds verified browser identities, revokes private access and res
       membershipRevision: 'revision-1',
       capabilities: actorId === 'admin' ? ['workspace:use', 'workspace:manage'] : ['workspace:use'],
     });
-  const configuration = await client.discovery(
-    new URL(issuer),
-    'interborough',
-    { client_secret: 'secret' },
-    undefined,
-    { execute: [client.allowInsecureRequests, client.enableNonRepudiationChecks] },
-  );
   const streamStarted = Promise.withResolvers<void>();
   const releaseStream = Promise.withResolvers<void>();
   const loadStarted = Promise.withResolvers<void>();
@@ -227,7 +221,7 @@ test('listener binds verified browser identities, revokes private access and res
     },
     sharedBrowserSignIn: {
       origin: 'https://settings.example',
-      provider: Promise.resolve(configuration),
+      provider: oidc({ issuer, clientId: 'interborough', clientSecret: 'secret' }),
       resolveAccount: async (identity) =>
         identity.issuer === acceptedIssuer &&
         ['admin', 'member', 'removed'].includes(identity.subject)

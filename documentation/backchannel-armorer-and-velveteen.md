@@ -262,7 +262,8 @@ Ship `@lostgradient/credentials/browser-sign-in` as an optional server-side Fetc
 This is the proposed Equipment server entry. `equipmentCatalog` contains the application's host and operations. `equipmentGrants` contains the MCP issuer’s stores, scope descriptions and defaults from the next section. The optional Backchannel adapter projects a live browser session into a catalog principal and enforces cookie-authenticated API write policy. An app that only needs web sign-in mounts just `/auth`.
 
 ```ts
-import { createBrowserSignIn, oidc } from '@lostgradient/credentials/browser-sign-in';
+import { createBrowserSignIn } from '@lostgradient/credentials/browser-sign-in';
+import { oidc } from '@lostgradient/credentials/providers';
 import { browserSessionAuthenticator } from '@lostgradient/credentials/browser-sign-in/backchannel';
 import { hostedOAuth } from '@lostgradient/mcp/oauth';
 import { mountCatalog } from '@lostgradient/backchannel-mcp/velveteen';

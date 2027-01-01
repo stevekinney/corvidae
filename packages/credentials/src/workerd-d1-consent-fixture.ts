@@ -1,7 +1,8 @@
 import { hostedOAuth, OAuthStore } from '@lostgradient/mcp/oauth';
 import { D1Storage, migrate, type D1Database } from '@lostgradient/storage-d1';
 import { createApiKeys } from './api-keys.ts';
-import { createBrowserSignIn, github } from './browser-sign-in.ts';
+import { createBrowserSignIn } from './browser-sign-in.ts';
+import { github } from './providers.ts';
 
 type Environment = { DB: D1Database };
 

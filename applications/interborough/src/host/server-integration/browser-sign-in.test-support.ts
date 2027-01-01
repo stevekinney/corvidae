@@ -2,8 +2,8 @@
  * Browser sign-in for the people of a host with members, through an issuer that runs in the test's
  * own process and signs in whomever the test names.
  */
+import { oidc } from '@lostgradient/credentials/providers';
 import { expect } from 'bun:test';
-import * as client from 'openid-client';
 
 import type { HostOptions } from '../host.ts';
 import { createSyntheticIssuer } from './synthetic-issuer.test-support.ts';
@@ -18,13 +18,7 @@ export async function createBrowserSignIn(scopes: Awaited<ReturnType<SignInOptio
   const { issuer, provider, setSubject } = await createSyntheticIssuer();
   const options: SignInOptions = {
     origin: SHARED_ORIGIN,
-    provider: client.discovery(
-      new URL(issuer),
-      'interborough',
-      { client_secret: 'secret' },
-      undefined,
-      { execute: [client.allowInsecureRequests, client.enableNonRepudiationChecks] },
-    ),
+    provider: oidc({ issuer, clientId: 'interborough', clientSecret: 'secret' }),
     resolveAccount: async (identity) => (identity.issuer === issuer ? identity.subject : null),
     scopes: async () => scopes,
     oauth: {

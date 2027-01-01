@@ -1,5 +1,5 @@
 import { principalFromApiKey, type Principal } from '@lostgradient/backchannel';
-import type { BrowserSignInOptions } from '@lostgradient/credentials/browser-sign-in';
+import { oidc } from '@lostgradient/credentials/providers';
 import { MemoryStorage } from '@lostgradient/storage';
 import { expect, test } from 'bun:test';
 import {
@@ -17,9 +17,11 @@ import {
 
 const options: SharedBrowserSignInOptions = {
   origin: 'https://settings.example',
-  provider: new Promise<Awaited<Extract<BrowserSignInOptions['provider'], Promise<unknown>>>>(
-    () => {},
-  ),
+  provider: oidc({
+    issuer: 'https://identity.example',
+    clientId: 'interborough',
+    clientSecret: 'secret',
+  }),
   resolveAccount: async () => null,
   scopes: async () => [],
   oauth: {

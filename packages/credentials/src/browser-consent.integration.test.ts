@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as client from 'openid-client';
 import { createBrowserSignIn } from './browser-sign-in.ts';
+import { oidc } from './providers.ts';
 
 const base64 = (value: Uint8Array) => Buffer.from(value).toString('base64url');
 const json = (value: unknown) => base64(new TextEncoder().encode(JSON.stringify(value)));
@@ -113,13 +114,11 @@ test('browser login resumes consent and connector authority stays separate', asy
   using providerCleanup = { [Symbol.dispose]: () => provider.stop(true) };
   void providerCleanup;
   providerOrigin = `http://127.0.0.1:${provider.port}`;
-  const configuration = await client.discovery(
-    new URL(providerOrigin),
-    'application',
-    { client_secret: 'secret' },
-    undefined,
-    { execute: [client.allowInsecureRequests, client.enableNonRepudiationChecks] },
-  );
+  const signInProvider = oidc({
+    issuer: providerOrigin,
+    clientId: 'application',
+    clientSecret: 'secret',
+  });
   const directory = mkdtempSync(join(tmpdir(), 'browser-consent-'));
   using cleanup = { [Symbol.dispose]: () => rmSync(directory, { recursive: true, force: true }) };
   void cleanup;
@@ -179,7 +178,7 @@ test('browser login resumes consent and connector authority stays separate', asy
     storage,
     workspaceId: 'workspace',
     cookieName: 'session',
-    provider: Promise.resolve(configuration),
+    provider: signInProvider,
     resolveAccount: async () => 'person',
     resolveMembership: async ({ workspaceId }) => (active ? { workspaceId } : null),
   });
@@ -226,7 +225,7 @@ test('browser login resumes consent and connector authority stays separate', asy
     storage: secondDatabase,
     workspaceId: 'workspace',
     cookieName: 'session',
-    provider: Promise.resolve(configuration),
+    provider: signInProvider,
     resolveAccount: async () => 'person',
     resolveMembership: async ({ workspaceId }) => (active ? { workspaceId } : null),
   });

@@ -1,6 +1,7 @@
 import { defineOperation, principalFromApiKey } from '@lostgradient/backchannel';
 import { openBungalow } from '@lostgradient/bungalow';
 import { BUREAU_SCOPES, type WorkspaceMembership } from '@lostgradient/bureau';
+import { oidc } from '@lostgradient/credentials/providers';
 import { createAgent } from '@lostgradient/operative';
 import * as weft from '@lostgradient/weft';
 import { AUTHORIZATION_SCOPES, MCP_LEGACY_PROTOCOL_VERSION } from '@lostgradient/weft';
@@ -29,7 +30,11 @@ import { provisionA2aKey } from './workspace-home.test-support.ts';
 
 const sharedSignIn: SharedBrowserSignInOptions = {
   origin: 'https://settings.example',
-  provider: new Promise<never>(() => {}),
+  provider: oidc({
+    issuer: 'https://identity.example',
+    clientId: 'interborough',
+    clientSecret: 'secret',
+  }),
   resolveAccount: async () => null,
   scopes: async () => [],
   oauth: {
