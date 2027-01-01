@@ -8,15 +8,18 @@
  */
 import type { Storage } from '@lostgradient/storage';
 import type { GenerateFunction } from '@lostgradient/operative';
+import { throwingRejectionOf } from '@lostgradient/testing/promise-outcome';
 import { quietFor, waitUntil } from '@lostgradient/testing/wait-until';
 import { describe, expect, it } from 'bun:test';
 
 import type { BureauDiagnostic } from '../bureau-types/options.ts';
 import { seamStorage, textOf as writtenText } from '../test/session-input-fixtures.ts';
 import {
+  approvalOf,
   type ApprovalWorldOptions,
   CANCELED,
   chargesThenReports,
+  chargesTimes,
   cleanups,
   COMPLETED,
   FAILED,
@@ -442,6 +445,43 @@ export function describeLostLaunch(
       expect(task.first.world.charges).toEqual([4242]);
     });
 
+    it('closes what another host asks for after it is canceled through the one that lost its launch', async () => {
+      const seen: Seen = [];
+      const host = await firstHost(chargesTimes(2, seen));
+      const { id, contextId, review } = await heldTask(host.first);
+      host.store.leave(launchesTheRun, 'landed');
+      await settle(host.first, review, 'approved');
+      await waitUntil(() => host.store.away(), { message: 'the store to go' });
+      const seam = seamStorage(host.shared);
+      const other = await host.other(LEASE_OVER, {}, seam.storage);
+      const asking = seam.holdWrite((operations) =>
+        operations.some(
+          (operation) =>
+            writtenText(operation).includes('"pendingApprovalOverrides"') &&
+            writtenText(operation).includes(':charge-2"'),
+        ),
+      );
+      cleanups.push(() => asking.release());
+      await takesUp(other, () => seen.length === 1);
+      await asking.reached;
+      await host.store.comeBack();
+      await leftBy(host.first);
+      const answer = await host.first.rpc('CancelTask', { id });
+      expect(answer.result.status.state).toBe(CANCELED);
+      asking.release();
+      await maintain([other, host.first]);
+      for (const reader of [host.first, other]) {
+        await endsCanceled(host.first, await readTask(reader, id));
+        expect(reader.bureau.reviews.list()).toEqual([]);
+      }
+      const session = await host.first.bureau.internals.sessionStore!.load(contextId);
+      expect(session!.metadata['pendingApprovalOverrides'] ?? {}).toEqual({});
+      // The first call was approved and ran once. The second ran nowhere, and nothing says it did.
+      expect([...host.first.world.charges, ...other.world.charges]).toEqual([4242]);
+      expect(seen.map(({ outcome }) => outcome)).toEqual(['success']);
+      expect(await everythingIn(host.shared)).not.toContain(TOOL_RAN);
+    });
+
     it('is left to the host that stalled when that launches it before the cancel of one that was open', async () => {
       const turn = gate();
       let other: Host | undefined;
@@ -660,12 +700,13 @@ export function describeLostLaunch(
     async function sent(
       prepare: (host: Awaited<ReturnType<typeof firstHost>>) => Promise<unknown>,
       answering: Promise<void> = Promise.resolve(),
+      answer: GenerateFunction = async () => ({ content: 'Hello back.', toolCalls: [] }),
     ) {
       let calls = 0;
-      const host = await firstHost(async ({ signal }) => {
+      const host = await firstHost(async (context) => {
         calls += 1;
-        await unlessStopped(answering, signal);
-        return { content: 'Hello back.', toolCalls: [] };
+        await unlessStopped(answering, context.signal);
+        return answer(context);
       });
       await prepare(host);
       void host.first.start('Hello').catch(() => undefined);
@@ -688,11 +729,13 @@ export function describeLostLaunch(
       how: Loss,
       before?: (host: Awaited<ReturnType<typeof firstHost>>) => Promise<void>,
       answering?: Promise<void>,
+      answer?: GenerateFunction,
     ) {
-      const task = await sent(async (host) => {
+      const prepare = async (host: Awaited<ReturnType<typeof firstHost>>): Promise<void> => {
         await before?.(host);
         host.store.leave(launchesTheRun, how);
-      }, answering);
+      };
+      const task = await sent(prepare, answering, answer);
       await waitUntil(() => task.store.away(), { message: 'the store to go' });
       return task;
     }
@@ -886,9 +929,51 @@ export function describeLostLaunch(
       await task.first.bureau.tasks.cancel(task.id);
       turn.open();
       await endOf(task.first, task.id, [other, task.first]);
-      for (const host of [task.first, other]) expect(await stateOf(host, task.id)).toBe(CANCELED);
+      for (const host of [task.first, other]) {
+        await endsCanceled(task.first, await readTask(host, task.id));
+      }
       expect(task.calls()).toBe(1);
     });
+
+    it.each(['back', 'still away'] as const)(
+      'is canceled while it waits for an approval that another host asked for, its first host %s',
+      async (first) => {
+        const seen: Seen = [];
+        const task = await cutOff('landed', undefined, undefined, chargesThenReports(seen));
+        const other = await task.other();
+        await takesUp(other, () => task.calls() === 1);
+        const review = await approvalOf(other.bureau, task.id);
+        // The caller cannot answer it, so the task reads `WORKING` to it.
+        await waitUntil(
+          async () => (await other.bureau.tasks.get(task.id))?.status === 'input-required',
+          { message: 'the task to wait for the approval' },
+        );
+        expect(await stateOf(other, task.id)).toBe(WORKING);
+        if (first === 'back') {
+          await task.store.comeBack();
+          await leftBy(task.first);
+        }
+        const through = first === 'back' ? task.first : other;
+        const answer = await through.rpc('CancelTask', { id: task.id });
+        expect(answer.result.status.state).toBe(CANCELED);
+        if (first === 'still away') {
+          await task.store.comeBack();
+          await leftBy(task.first);
+        }
+        for (const host of [task.first, other]) {
+          const refused = await throwingRejectionOf(settle(host, review.id, 'approved'));
+          expect(refused).toThrow('was canceled');
+        }
+        await maintain([other, task.first]);
+        for (const host of [task.first, other]) {
+          expect(await stateOf(host, task.id)).toBe(CANCELED);
+          expect(host.world.charges).toEqual([]);
+        }
+        const record = await other.bureau.internals.taskRegistry.record(task.id);
+        expect(record!.launchFailed).toBeUndefined();
+        expect([task.calls(), seen.length]).toEqual([1, 0]);
+      },
+    );
 
     it.each(['started', 'open'] as const)(
       'fails the task on both hosts when it was refused and another host has %s',
