@@ -801,7 +801,8 @@ for (const width of [320, 390, 1280]) {
       await page.getByRole('button', { name: words.notSaved.showDocument }).click();
       const reason = page.locator('#agent-reference-documents .cinder-alert');
       await expect(reason).toBeInViewport({ ratio: 1 });
-      expect((await readAgent(request, id)).definition?.description).not.toBe('Changed meanwhile.');
+      const { definition } = await readAgent(request, id);
+      expect(definition?.description).not.toBe('Changed meanwhile.');
       await held.close();
     } finally {
       await removeAgent(request, id);
