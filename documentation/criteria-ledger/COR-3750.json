@@ -1,14 +1,14 @@
 {
   "issue": "COR-3750",
   "branch": "steve/cor-3750-harness-hang",
-  "checkedAt": "849fc64179a5b93674a3ca83ab9849145e4ec679",
+  "checkedAt": "df5d254893833290ab00df7489a9f7ba3dec3c25",
   "briefVersion": "ba5fc4eed686",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "Caught once in 628 unforced rounds on main's helper and product code: the click on the tool group returned success while the transcript moved between press and release, the group stayed closed, and the click on its row waited on 'element is not visible' until the limit. The page answered, drew frames and had no open requests. The wait is in the test, not in Chat or Cinder, so no product test applies; the harness now reports the pending call and its log."
+      "evidence": "Caught once in 628 unforced rounds on main's helper and product code: the click on the tool group returned success, the group stayed closed, and the click on its row waited on 'element is not visible' until the limit. The page answered, drew frames and had no open requests. The cause is that the transcript moves between press and release: observed in the forced and probe runs, inferred for the unforced hang from its trace. A person can meet it as well: 1 of 10 presses right after scrolling to the end, 20 of 20 when a message arrives during the press. The test no longer depends on it, and the harness now reports the pending call and its log. The repair in Chat and its deterministic failing test are COR-3770, not this branch."
     },
     {
       "id": "AC2",
