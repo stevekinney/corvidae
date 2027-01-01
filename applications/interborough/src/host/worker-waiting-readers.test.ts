@@ -270,6 +270,29 @@ describe('a file agent on a Worker, which an API key starts', () => {
     expect(held.calls).toEqual([]);
     expect(world.hostAsked).toHaveLength(before);
   });
+
+  test('and which the person retries, asks nobody anything either', async () => {
+    const own = await pairedPeer(world, world.me, LABEL);
+    const held = await modelWorker(world, own, undefined, { models: [MODEL] });
+    cleanups.push(() => held.worker[Symbol.dispose]());
+    const agent = fresh('agent');
+    await world.create(world.me, agent, onWorker(own.installationId));
+    const contextId = fresh('chat');
+    expect(await world.chat('key:admin', agent, contextId)).toContain(KEY_RUN);
+    const listed = await world.call(world.me, 'bureau.tasks.list', { contextId });
+    const [{ id: runId }] = listed.result.tasks;
+
+    const again = await world.call(world.me, 'bureau.contexts.resumeturn', {
+      contextId,
+      runId,
+      commandId: `retry:${runId}`,
+    });
+
+    // The words are still the key's, whoever asks for the answer.
+    await world.host().bureau.tasks.wait(again.result.runId);
+    expect(JSON.stringify(await taskAs(world.me, again.result.runId))).toContain(KEY_RUN);
+    expect(held.calls).toEqual([]);
+  });
 });
 
 /** The file of an agent on an installation nobody can choose, which only a hand can write. */

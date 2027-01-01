@@ -3,7 +3,7 @@
  * after ten minutes of the Worker's absence, and nothing of it is sent after that. A test lets the
  * ten minutes pass turn by turn, and counts every call the Worker is given.
  */
-import { modelWorkflowId } from '@lostgradient/bureau';
+import { ANONYMOUS_LOCAL_OWNER, modelWorkflowId } from '@lostgradient/bureau';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { taskLedgerKey } from '@lostgradient/weft';
 import { afterAll, afterEach, beforeAll, describe, expect, spyOn, test } from 'bun:test';
@@ -20,7 +20,7 @@ import {
   type ModelWorld,
 } from './worker-model-step.test-support.ts';
 import { pairedPeer } from './worker-presence.test-support.ts';
-import { createTurns, MOST, shown, TURNS, waitingFor } from './worker-waiting.test-support.ts';
+import { ask, createTurns, MOST, shown, TURNS, waitingFor } from './worker-waiting.test-support.ts';
 import { failureText, type WorkerFailureCode } from './worker-words.ts';
 
 const LABEL = 'Studio desktop';
@@ -596,6 +596,91 @@ describe('a person cancels the run', () => {
     answer.release();
     expect(await world.ending(first)).toMatchObject({ content: 'Four.' });
     expect(calls).toHaveLength(1);
+  });
+});
+
+describe('Retry (COR-3702)', () => {
+  /** Answers the message that `failed` didn't, and returns the run that does. */
+  async function retried(failed: string): Promise<string> {
+    const { bureau } = world.host();
+    const { contextId } = (await bureau.tasks.get(failed))!;
+    await waitUntil(async () => {
+      const chat = await bureau.contexts.get(contextId);
+      return chat?.metadata['lastRunStatus'] === 'error';
+    });
+    const { runId } = await bureau.contexts.resumeTurn(contextId, {
+      owner: ANONYMOUS_LOCAL_OWNER,
+      commandId: `retry:${failed}`,
+      runId: failed,
+    });
+    cleanups.push(() => bureau.tasks.cancel(runId));
+    return runId;
+  }
+
+  test('of a step that was never sent waits again, and is sent once', async () => {
+    const own = await paired();
+    const failed = await asked();
+    await turns.pass(TURNS);
+    expect(await world.ending(failed)).toEqual({ status: 'completed', error: EXPIRED });
+
+    const run = await retried(failed);
+    expect(await waitingFor(world, run, 'worker-offline')).toBe(OFFLINE);
+    const { calls } = await connected(own);
+    expect(await world.ending(run)).toEqual({ status: 'completed', content: 'Four.' });
+    expect(calls).toHaveLength(1);
+  });
+
+  test('of a step that may have been sent is a second request, and the run said that it may be', async () => {
+    const { own, calls, run: failed } = await givenBack();
+    await turns.pass(TURNS);
+    expect(await world.ending(failed)).toEqual({ status: 'completed', error: LOST });
+    expect(calls).toHaveLength(1);
+
+    const again = await connected(own);
+    const run = await retried(failed);
+    expect(await world.ending(run)).toEqual({ status: 'completed', content: 'Four.' });
+    expect(again.calls).toHaveLength(1);
+  });
+
+  test('of a workflow’s run, whose step was withdrawn, sends it once', async () => {
+    const { own, worker, calls, answer, first } = await busy();
+    await ask(world, 'bureau.workflows.create', {
+      id: 'saved',
+      definition: {
+        trigger: { kind: 'manual' },
+        steps: [
+          {
+            kind: 'activity',
+            handler: 'agent',
+            input: { agent: 'personal', message: 'Write the digest' },
+          },
+        ],
+      },
+    });
+    const { runId } = await ask(world, 'bureau.workflows.start', { id: 'saved' });
+    const stands = async (status: string) =>
+      waitUntil(
+        async () => {
+          const run = await world.host().engine.get(runId);
+          return run?.status === status;
+        },
+        { message: `the run of the workflow to be ${status}` },
+      );
+    const { tasks } = await ask(world, 'bureau.tasks.list', { parentRunId: runId });
+    const [child] = tasks as { id: string }[];
+    await taskIn(world, child!.id, 'queued');
+    drain(own);
+    await turns.pass(TURNS);
+    await stands('failed');
+    drain(own, 'resume');
+
+    await ask(world, 'bureau.workflows.runs.retry', { runId });
+    answer.release();
+    await stands('completed');
+    expect(await world.ending(first)).toMatchObject({ content: 'Four.' });
+    worker[Symbol.dispose]();
+    // One for the run that kept the Worker busy, and one for the retry.
+    expect(calls).toHaveLength(2);
   });
 });
 
