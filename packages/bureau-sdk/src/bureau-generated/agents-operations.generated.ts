@@ -165,7 +165,7 @@ export type AgentsOperationTypes = {
         readonly size: number;
       }> | null;
       readonly runtime?: 'codex';
-      readonly savedRevision: number | null;
+      readonly savedRevision?: number | null;
       readonly source: 'code' | 'file';
       readonly state: 'ready' | 'invalid' | 'unavailable' | 'disabled';
       readonly text: string | null;
