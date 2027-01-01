@@ -134,6 +134,8 @@ export function describeLostStoreAtRetry(
   async function failedTurn(slowly: (storage: Storage) => Storage = (storage) => storage) {
     const store = await open();
     let calls = 0;
+    let modelHeld: PromiseWithResolvers<void> | undefined;
+    cleanups.push(() => modelHeld?.resolve());
     const host = async (storage: Storage, offset = 0) => {
       const opened = await createBureau({
         id: 'lost-store-retry',
@@ -142,6 +144,7 @@ export function describeLostStoreAtRetry(
             generate: async () => {
               calls += 1;
               if (calls === 1) throw new Error('the model failed');
+              await modelHeld?.promise;
               return { content: 'Hi.', toolCalls: [] };
             },
             stopWhen: stopWhen.noToolCalls(),
@@ -219,6 +222,24 @@ export function describeLostStoreAtRetry(
       newest,
       ended,
       press,
+      /** Has the model take its time from its next call on, until the returned function is called. */
+      holdModel() {
+        modelHeld = Promise.withResolvers<void>();
+        return modelHeld.resolve;
+      },
+      /** What the page's Stop is answered for the run `runId`, by the mount it asks. */
+      async stop(runId: string) {
+        const handler = createBureauHandler(bureau, {
+          unauthenticatedAccess: 'allow',
+          agUi: {},
+        });
+        const answer = await handler(
+          new Request(`http://localhost/ag-ui/runs/${encodeURIComponent(runId)}/cancel`, {
+            method: 'POST',
+          }),
+        );
+        return answer.status;
+      },
       sendAgain,
       /** The records as they lie in the store, for this test's own hand. */
       kv: textValueStore(store.elsewhere()),
@@ -551,6 +572,38 @@ export function describeLostStoreAtRetry(
       await expectOneAnswer(turn, [1]);
     });
   });
+
+  // The page has the run's ID from the answer to Retry, before it has read anything of the run.
+  it.each([
+    ['once', 1],
+    ['twice at once', 2],
+  ])(
+    `a Retry on ${name} that is stopped as soon as it is answered, %s, ends and says nothing`,
+    async (_label, presses) => {
+      const turn = await failedTurn();
+      const release = turn.holdModel();
+      const { runId } = await turn.press(turn.first);
+
+      const answers = await Promise.all(Array.from({ length: presses }, () => turn.stop(runId)));
+
+      expect(answers).toEqual(Array.from({ length: presses }, () => 200));
+      await turn.ended('canceled');
+      expect((await turn.newest()).id).toBe(runId);
+      // A model that was asked already answers nobody, and the same Retry starts no other run.
+      release();
+      await quietFor(50);
+      expect((await turn.press(turn.first)).runId).toBe(runId);
+      const said = (await turn.rows()).filter((row) => !row.hidden).map((row) => row.content);
+      expect(said).not.toContain('Hi.');
+      expect(turn.calls()).toBeLessThanOrEqual(2);
+      expect(await turn.activity()).toBe('idle');
+
+      // The chat goes on: a message typed next is answered.
+      expect(await turn.sendAgain(runId)).toBe('started');
+      await turn.ended('completed');
+      expect((await turn.rows()).at(-1)?.content).toBe('Hi.');
+    },
+  );
 
   describe(`a message sent again on ${name} after a Retry whose start was taken back`, () => {
     it('is refused to a second tab, though the host of the first has a clock 2 s behind', async () => {

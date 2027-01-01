@@ -385,8 +385,12 @@ export type ChatRunWiring = {
    * server while the page reconnects: a Stop while reconnecting, through the same route a Stop on
    * the live stream takes. Resolves once the run has ended, with whether the Bureau accepted the
    * cancellation, or `undefined` when no stream left a run going.
+   *
+   * `unread` names a run the page knows was started and has not read, which is then the one to
+   * cancel. A cancellation the Bureau did not take, or whose answer was lost, resolves at once: the
+   * run may go on for long, and the person is to hear of it while Stop can still be pressed again.
    */
-  cancelDroppedRun(): Promise<boolean | undefined>;
+  cancelDroppedRun(unread?: string): Promise<boolean | undefined>;
   /**
    * Leaves the run it is reading going when the page's own signal ends, as it does when the person
    * leaves the chat. Without it the end of the signal is a Stop, which cancels the Bureau's run.
@@ -1316,9 +1320,13 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
   /**
    * Stops the Bureau's run: a stop on this page ends this page's stream, and the run goes on
    * unless it is told to stop. Resolves once the run has ended, so a turn sent next finds the
-   * thread free.
+   * thread free; with `tellsAtOnce`, a cancellation that was not accepted resolves without waiting
+   * for that.
    */
-  async function cancelRun(nativeRunId: string): Promise<boolean> {
+  async function cancelRun(
+    nativeRunId: string,
+    { tellsAtOnce = false }: { readonly tellsAtOnce?: boolean } = {},
+  ): Promise<boolean> {
     const encoded = encodeURIComponent(nativeRunId);
     const announcements = unstamped;
     const replay = assetRun?.id === nativeRunId ? assetRun.announcements : [];
@@ -1334,6 +1342,7 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
       () => false,
     );
     if (unendedRunId === nativeRunId) unendedRunId = undefined;
+    if (!accepted && tellsAtOnce) return false;
     // The run's own stream ends when the run does.
     const ended = readEvents(() =>
       send(`${AG_UI_PATH}/runs/${encoded}`, { headers: { accept: 'text/event-stream' } }),
@@ -2130,9 +2139,9 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
     detach() {
       detached = true;
     },
-    async cancelDroppedRun() {
-      const runId = unendedRunId;
-      return runId === undefined ? undefined : cancelRun(runId);
+    async cancelDroppedRun(unread?: string) {
+      const runId = unread ?? unendedRunId;
+      return runId === undefined ? undefined : cancelRun(runId, { tellsAtOnce: true });
     },
     holdAnswer,
     holdValue,

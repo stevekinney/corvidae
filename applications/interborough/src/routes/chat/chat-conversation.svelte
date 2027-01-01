@@ -2221,17 +2221,27 @@
   }
   // A call with no answer that nothing is working on any more was interrupted.
   // A failure the transcript already says, on the row it belongs to, is not said again above it: a
-  // message that never got an answer is marked "Not sent". A Retry that sent nothing is a failure of
-  // its own, which the failed turn's line does not say. A chat that is gone says why by itself.
+  // message that never got an answer is marked "Not sent". A Retry that sent nothing, or a
+  // Stop that stopped nothing, is a failure of its own, which the failed turn's line does not say. A
+  // chat that is gone says why by itself.
   const failureShownInTranscript = $derived(
-    (session.failureOfRetry ? gone : retryNoteId !== undefined) ||
-      reconnectOnTurn() ||
+    (session.failureOfRetry || session.failureOfStop ? gone : retryNoteId !== undefined) ||
+      (!session.failureOfStop && reconnectOnTurn()) ||
       session.failureSaidByRow ||
       (session.failureOnLine && lastStop?.state.kind === 'failed') ||
       (session.failureWasTransport &&
         Object.values(session.conversation.messages).some(
           (row) => row.metadata['_deliveryStatus'] === 'failed',
         )),
+  );
+  /** Whether the alert of a Stop that failed is on screen and carries the chat's Reconnect. */
+  const stopFailureReconnects = $derived(
+    session.failureOfStop &&
+      session.approvalNotice === undefined &&
+      !failureShownInTranscript &&
+      !choosing &&
+      session.disconnected &&
+      !connection.unreachable,
   );
   // Something other than the stream holds the last turn, so it has not finished: a run the Bureau
   // still reports going, an approval or a question waiting, or a failure shown above the chat.
@@ -3419,21 +3429,20 @@
             {session.failureHeading ?? CHAT_COPY.failureTitle}
           </p>
           <p class="weft-chat-approval__message">{session.failure}</p>
+          {#if stopFailureReconnects}
+            {@render reconnectButton()}
+          {/if}
         </Alert>
       {/if}
 
       <!-- While Interborough cannot be reached the shell's banner is the one account of it: a dropped
-       stream gets no banner of its own (design row 18e). -->
-      {#if session.disconnected && !connection.unreachable}
+       stream gets no banner of its own (design row 18e). A Stop that failed has the Reconnect in its
+       own alert, so the two never cover the conversation together (COR-3702). -->
+      {#if session.disconnected && !connection.unreachable && !stopFailureReconnects}
         <Alert variant="warning">
           <p class="weft-chat-approval__title">{CHAT_COPY.disconnected.title}</p>
           <p class="weft-chat-approval__message">{CHAT_COPY.disconnected.description}</p>
-          <Button
-            size="sm"
-            variant="secondary"
-            label={CHAT_COPY.disconnected.reconnect}
-            onclick={() => void session.reconnect()}
-          />
+          {@render reconnectButton()}
         </Alert>
       {/if}
 
@@ -3454,6 +3463,14 @@
     <VisuallyHidden role="status" aria-live="polite" data-testid="chat-decision-announcement">
       {announcement}
     </VisuallyHidden>
+    {#snippet reconnectButton()}
+      <Button
+        size="sm"
+        variant="secondary"
+        label={CHAT_COPY.disconnected.reconnect}
+        onclick={() => void session.reconnect()}
+      />
+    {/snippet}
     {#snippet stoppedCodexTurn()}
       <div class="weft-chat-codex-stop">
         <span class="weft-chat-codex-stop__status">

@@ -78,8 +78,10 @@ function bureau(rows: readonly Row[], ...script: ('answers' | 'fails' | 'goes' |
     refuses: undefined as Response | undefined,
     /** Answers a Retry in the Bureau's place, once the test lets it. */
     held: undefined as (() => Promise<Response>) | undefined,
-    /** Holds the forgetting of a grant until the test lets it. */
-    forgetting: undefined as (() => Promise<void>) | undefined,
+    /** Holds the forgetting of a grant until the test lets it, or answers it. */
+    forgetting: undefined as (() => Promise<Response | void>) | undefined,
+    /** What a read of the chat says after a not-found: that it is there, that it is gone, or nothing. */
+    stillThere: undefined as boolean | undefined,
     /** The door finds the thread's lease held by another start. */
     busy: false,
     tasksUnreadable: false,
@@ -120,7 +122,8 @@ function bureau(rows: readonly Row[], ...script: ('answers' | 'fails' | 'goes' |
       params: { runId: string; commandId: string };
     };
     if (body.method === 'bureau.contexts.forgetgrants') {
-      await state.forgetting?.();
+      const answer = await state.forgetting?.();
+      if (answer !== undefined) return answer;
       return Response.json({ jsonrpc: '2.0', id: 1, result: { forgotten: [] } });
     }
     if (body.method !== 'bureau.contexts.resumeturn') {
@@ -236,6 +239,7 @@ function bureau(rows: readonly Row[], ...script: ('answers' | 'fails' | 'goes' |
       sessionId: THREAD,
       agentName: () => 'assistant',
       fetch: fetchAgUi,
+      stillThere: async () => state.stillThere,
     });
     sessions.push(session);
     await session.attach();
@@ -861,6 +865,39 @@ describe('a turn the Bureau does not go on with', () => {
     expect(state.sent).toEqual([]);
   });
 
+  test.each([
+    ['still there', true, CHAT_COPY.stopLine.retryFailed],
+    ['deleted', false, CHAT_COPY.gone.description],
+    ['not to be read', undefined, CHAT_COPY.stopLine.retryMaybeDeleted],
+  ])(
+    'is not sent when the Bureau finds no chat to forget a grant in, which is %s',
+    async (_label, stillThere, said) => {
+      const CALL = {
+        id: 'run-1:step:0',
+        role: 'assistant',
+        content: '',
+        toolCalls: [
+          { id: 'call-1', type: 'function', function: { name: 'issue-refund', arguments: '{}' } },
+        ],
+      };
+      const { state, open } = bureau([QUESTION, CALL]);
+      const session = await open();
+      state.refuses = refusal('run-not-resumable');
+      state.forgetting = async () => fault('NotFound', 404, { resource: 'context' });
+      state.stillThere = stillThere;
+      const tools = new Map([
+        ['issue-refund', { name: 'issue-refund', tier: 'external' as const }],
+      ]);
+
+      await session.retryTurn({ tools: tools as never });
+
+      expect(session.failure).toBe(said);
+      expect(session.failureOfRetry).toBe(true);
+      expect(state.sent).toEqual([]);
+      expect(state.runs).toHaveLength(1);
+    },
+  );
+
   // The composer stays open while Retry asks, so the chat may go on before the answer comes.
   test.each([
     ['refuses to go on with the turn', () => refusal('run-not-resumable')],
@@ -943,7 +980,7 @@ describe('a turn the Bureau does not go on with', () => {
     [
       'the chat is gone',
       fault('NotFound', 404, { resource: 'context' }),
-      CHAT_COPY.gone.description,
+      CHAT_COPY.stopLine.retryMaybeDeleted,
     ],
     [
       'its agent is deleted',

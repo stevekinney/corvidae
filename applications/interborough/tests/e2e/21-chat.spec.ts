@@ -334,6 +334,67 @@ test.describe('Retry on a turn whose run failed (COR-3702)', () => {
       await expectAnsweredOnce(page, message);
     }
   });
+
+  test('ends the run when Stop is pressed before the page has read it, and says when it could not', async ({
+    page,
+    request,
+    pageErrors,
+  }) => {
+    pageErrors.expect({
+      pattern: loggedFailedResponse(503, /\/cancel/),
+      reason: 'the test refuses the first Stop of the turns where it fails',
+      count: 2,
+    });
+    const field = page.getByRole('textbox', { name: 'Message' });
+    const stop = page.getByRole('button', { name: 'Stop generating' });
+    for (const [message, refuses] of [
+      ['Fail 2 times slowly, then refund.', false],
+      ['Fail partway slowly, then refund.', false],
+      ['Fail 2 times slowly, then refund.', true],
+      ['Fail partway slowly, then refund.', true],
+    ] as const) {
+      const threadId = newThreadId('retry-stopped-unread');
+      await runToEnd(request, FAILING_AGENT_NAME, threadId, message);
+      await page.goto(`/chats/${threadId}`);
+      await expect(retryButton(page)).toBeEnabled();
+      // The first read of the run gets no answer, as on a slow link.
+      const reads = '**/ag-ui/threads/*/run';
+      const held = Promise.withResolvers<void>();
+      await page.route(reads, async (route) => {
+        await held.promise;
+        await route.abort().catch(() => undefined);
+      });
+      const cancels: string[] = [];
+      let refused = refuses;
+      await page.route('**/ag-ui/runs/*/cancel', (route) => {
+        cancels.push(route.request().url());
+        if (!refused) return route.fallback();
+        refused = false;
+        return route.fulfill({ status: 503, body: '' });
+      });
+      await retryButton(page).click();
+      await expect(stop).toBeVisible();
+
+      await stop.click();
+
+      if (refuses) {
+        const alerts = page.getByTestId('chat-alerts').locator('.cinder-alert');
+        await expect(alerts).toHaveCount(1);
+        await expect(alerts).toContainText(CHAT_COPY.stopLine.stopFailed);
+        await expect(field).toBeFocused();
+        await stop.click();
+        await expect(alerts).toHaveCount(0);
+      }
+      await expect(stop).toHaveCount(0);
+      await expect(field).toBeFocused();
+      expect(cancels).toHaveLength(refuses ? 2 : 1);
+      expect(new Set(cancels).size).toBe(1);
+      if (!refuses) await expect(page.getByTestId('chat-header')).toContainText('Stopped');
+      held.resolve();
+      await page.unroute(reads);
+      await page.unroute('**/ag-ui/runs/*/cancel');
+    }
+  });
 });
 
 test.describe('a session', () => {

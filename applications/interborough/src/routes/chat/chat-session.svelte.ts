@@ -279,6 +279,7 @@ export class ChatSessionState {
   /** Whether the failure is the reason of the run's own line, which a transcript may draw. */
   #failureOnLine = $state(false);
   #failureOfRetry = $state(false);
+  #failureOfStop = $state(false);
   #failureHeading = $state<string | undefined>(undefined);
   /** Whether nothing but the alert tells the failure, so the turn that starts next leaves it. */
   #failureOutlivesTurn = false;
@@ -304,6 +305,7 @@ export class ChatSessionState {
     this.#busyRefusal = false;
     this.#failureOnLine = false;
     this.#failureOfRetry = false;
+    this.#failureOfStop = false;
     this.#failureHeading = undefined;
     this.#failureOutlivesTurn = false;
     this.#failure = failure;
@@ -312,6 +314,11 @@ export class ChatSessionState {
   /** Whether the failure is of a Retry that sent nothing, which no line in the transcript says. */
   get failureOfRetry(): boolean {
     return this.#failureOfRetry && this.failure !== undefined;
+  }
+
+  /** Whether the failure is of a Stop that stopped no run, which no line in the transcript says. */
+  get failureOfStop(): boolean {
+    return this.#failureOfStop && this.failure !== undefined;
   }
 
   /** Says why a Retry sent nothing, apart from the failed turn's own line, which stays (COR-3702). */
@@ -327,14 +334,15 @@ export class ChatSessionState {
   }
 
   /**
-   * Says why a Retry the Bureau answered not-found sent nothing: that the chat was deleted, unless a
-   * read shows it is still there, and then `reason`. A page that learned of the deletion says it in
-   * the chat's place and hides this.
+   * Says why a Retry the Bureau answered not-found sent nothing: `reason` when a read shows the chat
+   * is still there, and that it was deleted when a read says so, which the page then says in the
+   * chat's place, hiding this. With no read to tell, it may be either.
    */
   async #tellRetryNotFound(reason: string): Promise<void> {
     const stillThere = await this.#stillThere?.();
     if (this.#abort.signal.aborted) return;
     if (stillThere === true) this.#tellRetryFailure(reason);
+    else if (stillThere === undefined) this.#tellRetryFailure(CHAT_COPY.stopLine.retryMaybeDeleted);
     else this.#tellRetryFailure(CHAT_COPY.gone.description, CHAT_COPY.gone.title);
   }
 
@@ -361,6 +369,10 @@ export class ChatSessionState {
   #retryUnread = $state(false);
   /** The failed run that Retry goes on from, whose line stays until then. */
   #acceptedRun: string | undefined;
+  /** The run the Bureau started for it, which Stop cancels while the page has not read it. */
+  #startedRun: string | undefined;
+  /** How often Stop was pressed with no stream to stop, which ends the read under way each time. */
+  #stopsWithoutStream = 0;
   /** The last run of the thread as it was last read, when it failed. */
   #lastFailure = $state.raw<
     { readonly runId: string; readonly finishReason: string | null } | undefined
@@ -1688,12 +1700,13 @@ export class ChatSessionState {
     let accepted = false;
     let reason: string | undefined;
     try {
-      await resumeContextTurn(
+      const taken = await resumeContextTurn(
         { contextId: this.sessionId, commandId: `retry:${runId}`, runId },
         { signal: this.#abort.signal },
       );
       this.#noteRetried(runId);
       this.#acceptedRun = runId;
+      this.#startedRun = taken.runId;
       accepted = true;
     } catch (error) {
       if (this.#abort.signal.aborted) return false;
@@ -1728,21 +1741,25 @@ export class ChatSessionState {
   /**
    * Reads the chat for what became of the failed run `runId`: whether it `went-on`, still ends in
    * that failure (`same`), or could not be read, its last run's record included (`unread`). `left`
-   * when the page is gone. `atOnce` when the first read said it. That it went on is noted, unless
-   * the Retry was `accepted`, which noted it, or the run found going may be the failed one itself.
+   * when the page is gone, or when Stop was pressed meanwhile: a read it cut short says nothing, and
+   * Stop tells what became of the run. `atOnce` when the first read said it. That it went on is
+   * noted, unless the Retry was `accepted`, which noted it, or the run found going may be the failed
+   * one itself.
    */
   async #readAfterRetry(
     runId: string,
     { accepted = false, itsOwn = false }: { accepted?: boolean; itsOwn?: boolean } = {},
   ): Promise<{ readonly found: 'left' | 'went-on' | 'same' | 'unread'; readonly atOnce: boolean }> {
+    const stops = this.#stopsWithoutStream;
+    const left = () => this.#abort.signal.aborted || stops !== this.#stopsWithoutStream;
     const atOnce = await this.refresh().catch(() => false);
-    if (this.#abort.signal.aborted) return { found: 'left', atOnce };
+    if (left()) return { found: 'left', atOnce };
     let read = atOnce;
     if (!atOnce && !this.streaming && !this.attaching) {
       // A run may exist, so a read that failed is tried again like any other that finds a run going.
       const generation = this.#retryGeneration + 1;
       await this.attach({ rereading: true });
-      if (this.#abort.signal.aborted) return { found: 'left', atOnce };
+      if (left()) return { found: 'left', atOnce };
       read = !this.#attachFailed && this.#retryGeneration === generation;
     }
     if (read) this.#retryUnread = false;
@@ -2390,22 +2407,37 @@ export class ChatSessionState {
    * controller has no turn to stop: the reconnect is retired (the scheduled one, and a read already
    * opening), so the page does not join the run again, and the run is cancelled through the route a
    * Stop on the live stream takes. The thread is then read as it is, which says why the run
-   * stopped. When the Bureau did not take the cancellation, or the page knows no run to cancel
-   * because it never read one, the failure says so, and Reconnect shows what is going.
+   * stopped. So it is for the run a Retry started, which `resumeturn` named, while the page has not
+   * read it (COR-3702). When the Bureau did not take the cancellation, or the page knows no run to
+   * cancel because it never read one, the failure says so, and Reconnect shows what is going. A
+   * press while another is being handled is the same Stop.
    */
-  async #stopWhileReconnecting(): Promise<void> {
+  #stopWhileReconnecting(): Promise<void> {
+    this.#stopPending ??= this.#stopWithoutStream().finally(() => {
+      this.#stopPending = undefined;
+    });
+    return this.#stopPending;
+  }
+
+  #stopPending: Promise<void> | undefined;
+
+  async #stopWithoutStream(): Promise<void> {
     const generation = ++this.#retryGeneration;
+    this.#stopsWithoutStream += 1;
+    const unread = this.#retryUnread ? this.#startedRun : undefined;
     this.#readerAbort?.abort();
     if (this.#retryTimer !== undefined) clearTimeout(this.#retryTimer);
     this.#retryTimer = undefined;
     this.#setRetryFailures(0);
     this.stopping = true;
     try {
-      const cancelled = await this.#wiring.cancelDroppedRun();
+      const cancelled = await this.#wiring.cancelDroppedRun(unread);
       if (generation !== this.#retryGeneration || this.#abort.signal.aborted) return;
       // No run known to cancel (the page never read one before the reads failed) is no stop either.
       if (cancelled !== true) {
         this.failure = CHAT_COPY.stopLine.stopFailed;
+        this.#failureOfStop = true;
+        this.#failureHeading = CHAT_COPY.stopLine.stopFailedTitle;
         this.disconnected = true;
         return;
       }
@@ -2418,12 +2450,18 @@ export class ChatSessionState {
       const history = await this.#wiring
         .history(this.sessionId, this.#abort.signal)
         .catch(() => undefined);
-      if (
-        history !== undefined &&
-        generation === this.#retryGeneration &&
-        !this.#abort.signal.aborted
-      )
-        this.#restoreHistory(history, historyToken, historyGeneration, true);
+      if (generation !== this.#retryGeneration || this.#abort.signal.aborted) return;
+      this.#retryUnread = false;
+      if (history === undefined) {
+        // The run is stopped, and the chat still shows the failure before it: Reconnect reads it.
+        if (unread !== undefined) this.disconnected = true;
+        return;
+      }
+      if (unread !== undefined) {
+        this.#endAcceptedRun();
+        this.disconnected = false;
+      }
+      this.#restoreHistory(history, historyToken, historyGeneration, true);
     } finally {
       this.stopping = false;
     }

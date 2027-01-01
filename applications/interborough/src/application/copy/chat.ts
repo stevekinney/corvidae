@@ -289,6 +289,8 @@ export const CHAT_COPY = {
     retryNotStartedTitle: 'Retry didn’t start',
     /** Said when no new run is on the chat. The same run is asked for again. */
     retryNotStarted: 'Your message is still in the chat. Press Retry again.',
+    /** Said when the Bureau found no such chat for Retry, and the chat could not be read to check. */
+    retryMaybeDeleted: 'This chat may have been deleted. Press Retry to check again.',
     /** Said when the Bureau may still go on with the run itself: its process stopped while it was going. */
     retryWaits: 'The earlier try may still finish. If it doesn’t, press Retry again.',
     /** Said when Retry got no clear answer and the chat could not be read, so whether it started is not known. */
@@ -301,9 +303,10 @@ export const CHAT_COPY = {
     /** Added where Retry sends the message again, since the Bureau cannot go on with the turn. */
     retrySendsAgain: 'Retry sends your message again.',
     retryKeeps: 'Retry keeps what was written so far.',
+    /** The heading over `stopFailed`, which carries the chat's Reconnect. */
+    stopFailedTitle: 'Stop didn’t work',
     /**
-     * Said when Stop, pressed while the page was reconnecting, could not reach the run to cancel
-     * it: the run may still be going, and Reconnect shows what it is doing.
+     * Said when Stop, pressed while the page was not reading the run, could not cancel it: the run may still be going, and Reconnect shows what it is doing.
      */
     stopFailed: 'The run could not be stopped, and it may still be going. Reconnect to check.',
   },
