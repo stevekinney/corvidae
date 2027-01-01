@@ -1,0 +1,74 @@
+{
+  "issue": "COR-3671",
+  "branch": "steve/cor-3671-worker-waiting",
+  "checkedAt": "4407b1ac7656cff08ab01123b321d546b34bc92d",
+  "briefVersion": "2284a61c0047",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "worker-waiting.test.ts, \"what a run says while it waits\": bureau.tasks.get and bureau.tasks.list carry waiting while the run waits and stop carrying it once the Worker has the step. Exit 0."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "The same four tests read each row of \"Waiting\": offline, draining, busy, and a step a Worker had, each in both forms. Exit 0."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "worker-waiting.test.ts, \"ten minutes without the Worker\", on a moved clock: the limit ends the step, each absence is a new ten minutes, each step has its own, and an agent that asks its model three times waits ten minutes in all. 0 requests. Exit 0."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "worker-waiting.integration.test.ts with the shipped Worker as a process, started after the run stopped waiting: 0 requests for a step that had no workflow and 0 for one left in the queue, its task is terminal, and weft.workflows.bulk.retryfailed matches 0 workflows. Exit 0 on a Sprite."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "worker-waiting.test.ts, \"the Worker comes as the ten minutes pass\": taken before the write, 1 request and the run completes; asked for after the write, 0 requests and worker-wait-expired. Exit 0."
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "worker-waiting.test.ts: a step a Worker had reads waiting-lost and ends ambiguous, and so do a retried task and a task given back before the write. At most 1 request each. Exit 0."
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "packages/weft/src/server/runtime/task-dispatch-conditional-cancel.test.ts covers each answer of cancelQueuedTask, and task-dispatch.characterization.test.ts passes unchanged for cancelTask: 119 pass, exit 0. worker-waiting.test.ts \"each answer of the cancel is taken for what it says\" covers the dispatcher."
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "worker-waiting.test.ts and task-registry.test.ts: worker is on the waiting, refused, failed and completed run, and the stored record holds no name. Exit 0."
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "worker-waiting.test.ts \"a run that ended as %s\" for each code, and worker-run-view.test.ts: the stored text names nobody, whoever paired the Worker reads the second form, and a new name shows on old runs. Exit 0."
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "worker-waiting-readers.test.ts and packages/bureau/src/http/run-worker-readers.test.ts: no name, identifier or connection for an API key in get, list, inspect, explain, timeline, step, chats, notifications, A2A, the command line, the AG-UI stream, bureau.tasks.events, a hook's delivery, or the stored record. Exit 0. MCP has no test of its own."
+    },
+    {
+      "id": "AC11",
+      "status": "met-on-branch",
+      "evidence": "run-detail-worker.test.ts: Worker directly after Reported location, and the wait under the run's status. chat-conversation-worker-wait.test.ts: the same text under the message being answered. Exit 0."
+    },
+    {
+      "id": "AC12",
+      "status": "met-on-branch",
+      "evidence": "504 captures of the real pages in Chromium on a Sprite at 320, 390 and 1280 pixels, light and dark: scrollWidth minus clientWidth is 0 in each, 72 of them with a 128-character name. Exit 0."
+    },
+    {
+      "id": "AC13",
+      "status": "needs-decision",
+      "evidence": "Met for the step: worker-waiting.test.ts \"a run of an API key says one thing of a Worker that is paired, removed or unknown\", worker-key-run, 0 requests, exit 0. Not met for an agent that lives in a file: its start for a removed or unknown Worker is refused before a run exists (\"This Worker isn't paired.\", 404 over A2A), while a paired one gives a run that fails, so a key can tell them apart. The refusal is in agent-file-catalog.ts and agent-catalog.ts, which stevekinney/corvidae#2191 and #2196 hold. Recommendation: start a run in all three cases, as its own change after those two."
+    }
+  ]
+}
