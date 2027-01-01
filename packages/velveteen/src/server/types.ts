@@ -86,6 +86,11 @@ export type ServerHooks = {
     event: RequestEvent;
     resolve: (event?: RequestEvent) => Promise<Response>;
   }): Response | Promise<Response>;
+  /**
+   * Answers each `event.fetch` call. `request` holds the headers the call set. The person's
+   * `cookie` and `authorization` headers are on `event.request`, and `fetch` adds them to a request
+   * for one of the application's own addresses when it sends it.
+   */
   handleFetch?(input: {
     event: RequestEvent;
     request: Request;
