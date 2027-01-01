@@ -448,7 +448,9 @@ export type World = {
   /** Why a Bureau schedule will not start, by schedule id, and the status the Bureau reads it as then. */
   scheduleBlockers: Record<
     string,
-    { workflow: string; message: string; status: 'active' | 'paused' }
+    | { workflow: string; message: string; status: 'active' | 'paused' }
+    /** The schedule's chat is what stops it; the schedule goes on once an update gives it another. */
+    | { chat: string; status: 'active' | 'paused' }
   >;
   /** The steps of the newest saved version of a workflow's file, by identifier, as `bureau.workflows.history` lists them. */
   savedSteps: Record<string, Array<Record<string, unknown>>>;
@@ -520,6 +522,16 @@ export type WorkflowStub = {
   client: HttpClient;
   restore(): void;
 };
+
+/** A schedule's blocker as the Bureau serves it. */
+function blockerView(
+  blocker: World['scheduleBlockers'][string] | undefined,
+): Record<string, string> | null {
+  if (blocker === undefined) return null;
+  return 'chat' in blocker
+    ? { kind: blocker.chat }
+    : { kind: 'workflow-cannot-load', workflow: blocker.workflow, message: blocker.message };
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -603,14 +615,7 @@ export function installWorkflowWorld(world: World = emptyWorld()): WorkflowStub 
     skippedCount: schedule.skippedCount,
     createdAt: iso(schedule.createdAt),
     updatedAt: iso(schedule.updatedAt),
-    blocker:
-      world.scheduleBlockers[schedule.id] === undefined
-        ? null
-        : {
-            kind: 'workflow-cannot-load',
-            workflow: world.scheduleBlockers[schedule.id]?.workflow,
-            message: world.scheduleBlockers[schedule.id]?.message,
-          },
+    blocker: blockerView(world.scheduleBlockers[schedule.id]),
   });
   const receipt = (schedule: ScheduleFixture) => ({
     id: schedule.id,
@@ -819,6 +824,11 @@ export function installWorkflowWorld(world: World = emptyWorld()): WorkflowStub 
       }
       if (typeof params['input'] === 'string') world.scheduleInputs[schedule.id] = params['input'];
       if (params['continueChat'] === true) {
+        const blocker = world.scheduleBlockers[schedule.id];
+        if (blocker !== undefined && 'chat' in blocker) {
+          schedule.status = blocker.status;
+          delete world.scheduleBlockers[schedule.id];
+        }
         if (!world.scheduleContinuing.includes(schedule.id)) {
           world.scheduleContinuing.push(schedule.id);
         }

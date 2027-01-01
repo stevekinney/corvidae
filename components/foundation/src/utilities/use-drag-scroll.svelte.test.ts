@@ -300,19 +300,133 @@ describe('useDragScroll', () => {
     const cleanup = useDragScroll({ getSnapPositions: () => [0, 300, 600] })(node);
 
     node.dispatchEvent(pointerEvent('pointerdown', { clientX: 0 }));
-    // A single synthetic move (unlike many small real pointermove events)
-    // concentrates the whole 250px delta into one frame's velocity, so the
-    // decay-projected coast distance (velocity * friction / (1 - friction),
-    // ~19x at this engine's friction) lands far past all three candidates —
-    // 300 is 250 units away from the drag's raw endpoint, 600 only 350
-    // further beyond a projection multiple times that size, so 600 is
-    // unambiguously nearest.
+    // One quick move, which thrown by its speed would land far past all three.
     node.dispatchEvent(pointerEvent('pointermove', { clientX: -250, movementX: -250 }));
     node.dispatchEvent(pointerEvent('pointerup', { clientX: -250 }));
 
     flushUntilSettled();
 
-    expect(node.scrollLeft).toBeCloseTo(600, 0);
+    expect(node.scrollLeft).toBe(300);
+    cleanup?.();
+  });
+
+  // Places 300 apart, from the one at 300. `scrolling` is where the caller was scrolling to.
+  test.each([
+    ['of 9 pixels goes back', [-9], null, 300],
+    ['of 9 pixels goes on to where the caller was scrolling', [-9], 900, 900],
+    ['of 10 pixels goes one on', [-10], null, 600],
+    ['of 10 pixels the other way goes one back', [10], null, 0],
+    ['out and back again goes back', [-200, -4], null, 300],
+    ['out and back again goes on to where the caller was scrolling', [-200, -4], 900, 900],
+    ['past the end stays at the end', [-5000], null, 900],
+    ['past the start stays at the start', [5000], null, 0],
+    ['that turns counts its net distance', [-500, -20], null, 600],
+  ] as const)('a drag %s', (_name, moves, scrolling, landing) => {
+    const node = createNode();
+    node.scrollLeft = 300;
+    const attachment = useDragScroll({
+      getSnapPositions: () => [0, 300, 600, 900],
+      onPress: () => scrolling,
+    });
+    const cleanup = attachment(node);
+    node.dispatchEvent(pointerEvent('pointerdown', { clientX: 0 }));
+    for (const clientX of moves) node.dispatchEvent(pointerEvent('pointermove', { clientX }));
+    node.dispatchEvent(pointerEvent('pointerup', { clientX: moves.at(-1) ?? 0 }));
+    flushUntilSettled();
+
+    expect(node.scrollLeft).toBe(landing);
+    expect(node.hasAttribute('data-cinder-dragging')).toBe(false);
+    cleanup?.();
+  });
+
+  // A drag counts from the press, however small the steps it arrives in.
+  test.each([
+    [1, 9, 300],
+    [1, 10, 600],
+    [1, 11, 600],
+    [1, 18, 600],
+    [2, 18, 600],
+    [3, 15, 600],
+    [5, 15, 600],
+  ])('in steps of %i pixels, a drag of %i lands on %i', (step, distance, landing) => {
+    for (const direction of [-1, 1]) {
+      const node = createNode();
+      node.scrollLeft = 300;
+      const onLand = jest.fn();
+      const cleanup = useDragScroll({ getSnapPositions: () => [0, 300, 600, 900], onLand })(node);
+      node.dispatchEvent(pointerEvent('pointerdown', { clientX: 0 }));
+      for (let moved = step; moved <= distance; moved += step) {
+        node.dispatchEvent(pointerEvent('pointermove', { clientX: moved * direction }));
+      }
+      node.dispatchEvent(pointerEvent('pointerup', { clientX: distance * direction }));
+      const place = 300 - (landing - 300) * direction;
+      // Told at the release, before the row sets off. A press that was no drag sets nothing off.
+      expect(onLand.mock.calls).toEqual(landing === 300 ? [] : [[place]]);
+      flushUntilSettled();
+      expect(node.scrollLeft).toBe(place);
+      cleanup?.();
+    }
+  });
+
+  test('two quick drags go two places on, and one against the glide goes back one', () => {
+    for (const [second, landing] of [
+      [-60, 600],
+      [60, 0],
+    ] as const) {
+      const node = createNode();
+      const cleanup = useDragScroll({ getSnapPositions: () => [0, 300, 600, 900] })(node);
+      const drag = (by: number) => {
+        node.dispatchEvent(pointerEvent('pointerdown', { clientX: 0 }));
+        node.dispatchEvent(pointerEvent('pointermove', { clientX: by }));
+        node.dispatchEvent(pointerEvent('pointerup', { clientX: by }));
+      };
+      drag(-60);
+      for (let frame = 0; frame < 10; frame += 1) flushOneFrame();
+      expect(node.scrollLeft).toBeGreaterThan(0);
+      expect(node.scrollLeft).toBeLessThan(290);
+      drag(second);
+      flushUntilSettled();
+      expect(node.scrollLeft).toBe(landing);
+      cleanup?.();
+    }
+  });
+
+  test('without places a drag still begins where it was recognized', () => {
+    const node = createNode();
+    const cleanup = useDragScroll()(node);
+    node.dispatchEvent(pointerEvent('pointerdown', { clientX: 0 }));
+    for (const clientX of [-5, -10, -15]) {
+      node.dispatchEvent(pointerEvent('pointermove', { clientX }));
+    }
+    for (let frame = 0; frame < 60; frame += 1) flushOneFrame();
+    expect(node.scrollLeft).toBeCloseTo(5, 0);
+    cleanup?.();
+  });
+
+  test('a caller that starts its own scroll ends a held drag, and the release clicks nothing', () => {
+    const node = createNode();
+    node.style.scrollSnapType = 'x mandatory';
+    const link = node.appendChild(document.createElement('a'));
+    const onSettle = jest.fn();
+    const attachment = useDragScroll({ getSnapPositions: () => [0, 300, 600], onSettle });
+    const cleanup = attachment(node);
+    link.dispatchEvent(pointerEvent('pointerdown', { clientX: 0 }));
+    node.dispatchEvent(pointerEvent('pointermove', { clientX: -50 }));
+    flushOneFrame();
+    attachment.stop();
+    const stoppedAt = node.scrollLeft;
+    expect(node.style.scrollSnapType).toBe('x mandatory');
+    expect(node.hasAttribute('data-cinder-dragging')).toBe(false);
+
+    node.dispatchEvent(pointerEvent('pointermove', { clientX: -250 }));
+    node.dispatchEvent(pointerEvent('pointerup', { clientX: -250 }));
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+    link.dispatchEvent(click);
+    flushUntilSettled();
+
+    expect(node.scrollLeft).toBe(stoppedAt);
+    expect(click.defaultPrevented).toBe(true);
+    expect(onSettle).not.toHaveBeenCalled();
     cleanup?.();
   });
 

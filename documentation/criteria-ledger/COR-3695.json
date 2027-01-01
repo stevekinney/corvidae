@@ -1,0 +1,44 @@
+{
+  "issue": "COR-3695",
+  "branch": "steve/cor-3695-credentials-release",
+  "checkedAt": "3a3bac8314641cffbdcca5dcac03f9731f41457b",
+  "briefVersion": "f7b1315f247e",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-main",
+      "evidence": "The issue has the comment headed \"Security review\", by an agent that did not write the code. Every finding in it names its commit."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-main",
+      "evidence": "That comment has the line \"Tables and columns in both dialects match the README\"."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-main",
+      "evidence": "The issue has the comment headed \"Tables\", which names the commit and lists five tables and 24 columns in both dialects."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-main",
+      "evidence": "With publish off and source-sha 3a3bac8314641cffbdcca5dcac03f9731f41457b: run 53057261931 for credentials and run 53057265055 for mcp, both success."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-main",
+      "evidence": "npm serves @lostgradient/credentials 0.7.0 (run 53057560554) and @lostgradient/mcp 0.11.0 (run 53058499287), both with the same source-sha."
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-main",
+      "evidence": "`bun packages/credentials/scripts/verify-installed.ts --registry --credentials 0.7.0 --mcp 0.11.0 --backchannel 0.6.0` exits 0: \"Installed from npm, with one copy of Credentials and 6 entries imported.\" Without --registry it exits 2. typecheck:root passed in the pull request's run."
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "The entry in scripts/published-exports.json equals `npm view @lostgradient/credentials exports --json` at 0.7.0, all ten keys and their files."
+    }
+  ]
+}

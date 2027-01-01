@@ -27,6 +27,7 @@ import { COMMAND_RECEIPTS_EXTENSION_URI } from './a2a-command-receipts.ts';
 import { inclusiveBoundary, LISTED_HISTORY_BYTES } from './a2a-request-handler.ts';
 import { CLEANUP_EXTENSION_URI } from './a2a-task-projection.ts';
 import { TaskListingTokenError } from '../task-list-snapshots.ts';
+import { deleteUnrecorded } from '../testing/unrecorded-deletion.test-support.ts';
 
 describe('the A2A Agent Card', () => {
   it('serves each opted-in agent’s card without credentials, projected from its definition', async () => {
@@ -1125,7 +1126,7 @@ describe('a context deleted and created again', () => {
       const old = await sendForTask(opened, 'asker', {
         message: message('first life', { contextId: 'ctx-reused' }),
       });
-      await opened.bureau.contexts.delete('ctx-reused');
+      await deleteUnrecorded(opened.bureau, 'ctx-reused');
       const fresh = await sendForTask(opened, 'asker', {
         message: message('second life', { contextId: 'ctx-reused' }),
       });

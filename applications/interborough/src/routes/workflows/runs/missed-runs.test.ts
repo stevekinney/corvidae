@@ -171,6 +171,12 @@ describe('readRunSchedules', () => {
               message: 'steps.0.agent is required',
             },
           },
+          {
+            ...DAILY_SUMMARY,
+            id: 'in-a-deleted-chat',
+            missedFireCount: 0,
+            blocker: { kind: 'chat-deleted' },
+          },
         ],
         nextOffset: null,
       }),
@@ -180,6 +186,7 @@ describe('readRunSchedules', () => {
 
     expect([...(read.blockers ?? new Map())]).toEqual([
       ['weekly-audit', 'Order refund can’t load'],
+      ['in-a-deleted-chat', 'Its chat was deleted'],
     ]);
   });
 });

@@ -1152,6 +1152,7 @@ async function constructBureau<const D extends AgentDefinitions>(
           'workspace-schedule-pause',
         );
       },
+      onScheduleChatRefused: (scheduleId) => scheduleChatRefused(scheduleId),
       configureDurableRun: (_runId, services, principal) => {
         configureChildWaitServices(services, principal);
       },
@@ -2331,6 +2332,9 @@ async function constructBureau<const D extends AgentDefinitions>(
     get drainOutbox() {
       return drainOutbox;
     },
+    get scheduleChatChanged() {
+      return scheduleChatChanged;
+    },
     get isChildRun() {
       return isChildRun;
     },
@@ -2770,6 +2774,8 @@ async function constructBureau<const D extends AgentDefinitions>(
     reassignSchedule,
     pauseInvalidSchedule,
     pauseInvalidSchedules,
+    scheduleChatRefused,
+    scheduleChatChanged,
     pauseSchedule,
     pauseScheduleOfHold,
     resumeSchedule,

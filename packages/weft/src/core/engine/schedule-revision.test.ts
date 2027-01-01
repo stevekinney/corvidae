@@ -83,12 +83,31 @@ describe('the schedule revision counts changes to the schedule itself', () => {
     try {
       await engine.resumeSchedule(id);
       expect(await revisionOf(engine, id)).toBe(1);
-      await engine.pauseSchedule(id);
+      await engine.cancelSchedule(id);
+      await engine.cancelSchedule(id);
       await engine.pauseSchedule(id);
       expect(await revisionOf(engine, id)).toBe(2);
-      await engine.cancelSchedule(id);
-      await engine.cancelSchedule(id);
-      expect(await revisionOf(engine, id)).toBe(3);
+      expect(await engine.getSchedule(id)).toMatchObject({ status: 'cancelled' });
+    } finally {
+      engine[Symbol.dispose]();
+    }
+  });
+
+  it('goes up by one for a pause of a paused schedule, which changes nothing else of it', async () => {
+    const { clock, engine, id } = await openSchedule();
+    try {
+      await engine.pauseSchedule(id);
+      const first = await engine.getSchedule(id);
+      clock.now += 10 * MINUTE;
+
+      await engine.pauseSchedule(id);
+
+      const { updatedAt } = (await engine.getSchedule(id))!;
+      expect(updatedAt).toBeGreaterThan(first!.updatedAt);
+      expect(await engine.getSchedule(id)).toEqual({ ...first!, revision: 3, updatedAt });
+      expect(await throwingRejectionOf(engine.pauseSchedule(id, { expectedRevision: 2 }))).toThrow(
+        ScheduleStaleRevisionError,
+      );
     } finally {
       engine[Symbol.dispose]();
     }
@@ -229,8 +248,8 @@ describe('expectedRevision', () => {
   it('is compared before a no-op decides it has nothing to do', async () => {
     const { engine, id } = await openSchedule();
     try {
-      await engine.pauseSchedule(id);
-      expect(await throwingRejectionOf(engine.pauseSchedule(id, { expectedRevision: 1 }))).toThrow(
+      await engine.updateSchedule(id, '*/5 * * * *');
+      expect(await throwingRejectionOf(engine.resumeSchedule(id, { expectedRevision: 1 }))).toThrow(
         ScheduleStaleRevisionError,
       );
     } finally {

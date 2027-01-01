@@ -12,6 +12,7 @@ import { createBureau } from './create-bureau';
 import { waitForCondition } from './test';
 import type { AgentDefinitions } from './agent-catalog';
 import { storageOverTextStore } from './testing/text-store-storage.test-support';
+import { dropDeletionRecord } from './testing/unrecorded-deletion.test-support';
 
 const generate: GenerateFunction = async () => ({ content: 'Done.', toolCalls: [] });
 const SIDE_RECORD_PREFIX = 'session-deletion-owner:v1:';
@@ -169,7 +170,9 @@ describe('a session deletion replayed after a restart (COR-718)', () => {
     await settled(first, 'api-key:alice', 'reused');
     blocked.value = true;
     await first.contexts.delete('reused').catch(() => undefined);
-    // The drain stays blocked, so Alice's deletion is still pending when Bob recreates the id.
+    // The drain stays blocked, so Alice's deletion is still pending when Bob recreates the id, as a
+    // store without a record of the deletion allows.
+    await dropDeletionRecord(first, 'reused');
     await settled(first, 'api-key:bob', 'reused');
     await first.contexts.delete('reused').catch(() => undefined);
     expect(await base.list(SIDE_RECORD_PREFIX)).toHaveLength(2);

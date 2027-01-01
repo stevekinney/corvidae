@@ -15,7 +15,10 @@
   import { SvelteSet } from 'svelte/reactivity';
   import Tooltip from '@lostgradient/tooltip/components/tooltip/tooltip.svelte';
 
-  import { observeTextDirection } from '@lostgradient/foundation/_internal/text-direction.ts';
+  import {
+    isRightToLeftElement,
+    observeTextDirection,
+  } from '@lostgradient/foundation/_internal/text-direction.ts';
   import { UNHYDRATED_ATTRIBUTE } from '@lostgradient/foundation/_internal/unhydrated-element.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { devWarn } from '@lostgradient/foundation/utilities/dev-warn.ts';
@@ -24,6 +27,8 @@
   import { useReducedMotion } from '@lostgradient/foundation/utilities/use-reduced-motion.svelte.ts';
   import { useResizeObserver } from '@lostgradient/foundation/utilities/use-resize-observer.svelte.ts';
   import type { CarouselProps, CarouselSlide } from './carousel.types.ts';
+  import { isAtSlide, nearestSlide, readSlideRow, slidesInView } from './slide-places.ts';
+  import type { SlideRow } from './slide-places.ts';
   import './carousel.css';
 
   const reducedMotion = useReducedMotion();
@@ -61,7 +66,8 @@
   // touch/wheel input that's actually moving the track (not merely a pointer
   // held down); 'programmatic' covers a scroll this component initiated itself.
   type CarouselMotionSource = 'touch' | 'wheel' | 'drag';
-  type CarouselProgrammaticSource = 'keyboard' | 'control' | 'autoplay' | 'external';
+  // A programmatic 'drag' is the glide after one, to the slide it landed on.
+  type CarouselProgrammaticSource = 'keyboard' | 'control' | 'autoplay' | 'external' | 'drag';
   type CarouselMotion =
     | { kind: 'idle' }
     | { kind: 'user'; source: CarouselMotionSource }
@@ -84,6 +90,8 @@
       (motion.kind !== 'user' || (next.kind === 'user' && motion.source === next.source));
     if (!unchanged) motion = next;
   }
+  /** The row is gliding to a slide after a drag, moved by `dragScroll` and not by the browser. */
+  const isGliding = $derived(motion.kind === 'programmatic' && motion.source === 'drag');
   let settledIndex = $state(
     untrack(() => (slides.length < 1 ? 0 : Math.max(0, Math.min(slides.length - 1, activeIndex)))),
   );
@@ -94,6 +102,24 @@
   let viewportElement = $state<HTMLElement | null>(null);
   /** False in the server HTML and until mount, where every slide is served to be scrolled to. */
   let mounted = $state(false);
+  /**
+   * The slides in view at rest, and on each frame of a mouse drag. Through any other move it stays
+   * as it was when the move began. `null` until the row has been laid out.
+   */
+  let seenSlides = $state.raw<readonly number[] | null>(null);
+  /** The slides fully in view where the row rests, or will at the end of a move of its own. */
+  let wholeSlides = $state.raw<readonly number[]>([]);
+  /** Whether the move the row is making by itself has begun to show, and where it set off from. */
+  let moving = false;
+  let setOffFrom = 0;
+  /** The row has just come to rest, and its last scroll event may still be on its way. */
+  let arrived = false;
+  /** Where a finger, a pen or a press on a slide's own control is holding a move of the row's. */
+  let heldAt: number | null = null;
+  let holdFrame: number | null = null;
+  let stillFrame: number | null = null;
+  /** The row came to rest while a finger was still on it, so nothing has settled it. */
+  let endedUnderFinger = false;
   const activePointerIds = new SvelteSet<number>();
   let nativeScrollEndTimer: ReturnType<typeof setTimeout> | null = null;
   let scrollFrame: number | null = null;
@@ -144,9 +170,10 @@
       !userPaused,
   );
   // `slidesPerView` above 1 makes more than one slide active/interactive at
-  // once. The range is index-derived (currentIndex .. currentIndex + n - 1),
-  // not measured from real layout — `'auto'` can't be sized in advance, so it
-  // behaves like a range of 1 (a single primary slide, e.g. for peek layouts).
+  // once: a range counted from the current slide (currentIndex .. currentIndex
+  // + n - 1), which needs no layout, and once laid out every slide fully in view
+  // (`wholeSlides`), so the one beside the last is usable too. `'auto'` can't be
+  // counted in advance, so its range is the current slide alone.
   const isMultiView = $derived(slidesPerView !== 1);
   const visibleRangeSize = $derived(
     typeof slidesPerView === 'number' ? Math.max(1, Math.ceil(slidesPerView)) : 1,
@@ -158,8 +185,11 @@
   // With `'auto'` the number of slides in view is the row's to decide, so none is put away: every
   // slide stays drawn and usable, and the row keeps the height of its tallest.
   const collapses = $derived(mounted && slidesPerView !== 'auto');
+  function isSlideActive(index: number): boolean {
+    return isSlideInRange(index) || (isMultiView && wholeSlides.includes(index));
+  }
   function isSlideHidden(index: number): boolean {
-    return collapses && !isSlideInRange(index);
+    return collapses && !isSlideActive(index);
   }
   // slidesPerView > 1 rotates a partial-width slide across the wrap boundary,
   // leaving a visible gap — unsupported in v1 (see the devWarn effect below).
@@ -220,7 +250,7 @@
       ? ((index % clampedLength) + clampedLength) % clampedLength
       : Math.max(0, Math.min(clampedLength - 1, index));
     if (motion.kind === 'programmatic' && viewportElement !== null) {
-      settledIndex = nearestVisibleSlideIndex(viewportElement);
+      settledIndex = nearestSlide(readSlideRow(viewportElement, align), currentIndex);
     }
     const changed = nextIndex !== activeIndex;
     activeIndex = nextIndex;
@@ -254,25 +284,25 @@
     if (!shouldHandleCarouselShortcut(event)) return;
     if (event.key === 'ArrowLeft') {
       event.preventDefault();
-      focusCarouselRoot(event);
+      focusCarouselRoot(event, Math.max(0, currentIndex - 1));
       goPrevious('keyboard');
       return;
     }
     if (event.key === 'ArrowRight') {
       event.preventDefault();
-      focusCarouselRoot(event);
+      focusCarouselRoot(event, Math.min(clampedLength - 1, currentIndex + 1));
       goNext('keyboard');
       return;
     }
     if (event.key === 'Home') {
       event.preventDefault();
-      focusCarouselRoot(event);
+      focusCarouselRoot(event, 0);
       goTo(0, undefined, 'keyboard');
       return;
     }
     if (event.key === 'End') {
       event.preventDefault();
-      focusCarouselRoot(event);
+      focusCarouselRoot(event, clampedLength - 1);
       goTo(clampedLength - 1, undefined, 'keyboard');
     }
   }
@@ -313,20 +343,26 @@
     return widget !== null && widget !== viewportElement;
   }
 
-  function focusCarouselRoot(event: KeyboardEvent): void {
+  /** The slide that holds `target`, by index, or -1. */
+  function slideHolding(target: EventTarget | null): number {
+    if (viewportElement === null || !(target instanceof Node)) return -1;
+    return [...viewportElement.children].findIndex((slide) => slide.contains(target));
+  }
+
+  /** Whether a slide can still be used once the row rests on the one at `anchor`. */
+  function staysActive(index: number, anchor: number): boolean {
+    if (isInRangeOfAnchor(index, anchor)) return true;
+    if (!isMultiView || viewportElement === null) return false;
+    const view = slidesInView(readSlideRow(viewportElement, align), anchor);
+    return view?.whole.includes(index) ?? false;
+  }
+
+  /** Takes the focus out of the current slide, and out of one that the row going to `next` puts away. */
+  function focusCarouselRoot(event: KeyboardEvent, next: number): void {
     const root = event.currentTarget;
-    const target = event.target;
-    const activeSlide = viewportElement?.children[currentIndex];
-    if (
-      root instanceof HTMLElement &&
-      target !== root &&
-      target instanceof Node &&
-      root.contains(target) &&
-      activeSlide instanceof HTMLElement &&
-      activeSlide.contains(target)
-    ) {
-      root.focus();
-    }
+    const holding = slideHolding(event.target);
+    if (!(root instanceof HTMLElement) || holding < 0) return;
+    if (holding === currentIndex || !staysActive(holding, next)) root.focus();
   }
 
   function onMouseEnter(event: MouseEvent) {
@@ -376,12 +412,28 @@
     return (index - initialSlideIndex + slides.length) % slides.length;
   }
 
+  /**
+   * The place in the served row, counted from one, of a slide after the second in the first view.
+   * The styles leave it out of the row's height where the row is too narrow to show it. From the
+   * seventh on, which takes a row 1600 pixels wide, they share one limit.
+   */
+  function servedPlace(index: number): number | undefined {
+    const place = initialSlideOrder(index) + 1;
+    return !mounted && place > 2 && place <= visibleRangeSize ? Math.min(7, place) : undefined;
+  }
+
   function isInRangeOfAnchor(index: number, anchor: number): boolean {
     const end = Math.min(clampedLength - 1, anchor + visibleRangeSize - 1);
     return index >= anchor && index <= end;
   }
 
   function isInteractionLayoutSlide(index: number): boolean {
+    if (seenSlides !== null) {
+      if (seenSlides.includes(index)) return true;
+      // At rest, through a mouse drag and through its glide the slides in view, and no others, set
+      // the row's height.
+      if (motion.kind === 'idle' || motion.source === 'drag') return false;
+    }
     if (isInRangeOfAnchor(index, currentIndex) || isInRangeOfAnchor(index, settledIndex))
       return true;
     // Widen the layout window only once a pan or programmatic transition is
@@ -390,12 +442,6 @@
     // including tapping the active slide's own link — must not pop a taller
     // neighbor's height in and back out.
     if (motion.kind === 'idle') return false;
-    // A mouse drag can be pulled past any slide. Those in view are drawn and those beside them,
-    // following the row, so a slide far away does not change the height.
-    if (motion.kind === 'user' && motion.source === 'drag') {
-      const distance = initialSlideOrder(index) - initialSlideOrder(visualIndex);
-      return distance >= -1 && distance <= visibleRangeSize;
-    }
     const currentOrder = initialSlideOrder(currentIndex);
     const settledOrder = initialSlideOrder(settledIndex);
     const lowerBound = Math.max(0, Math.min(currentOrder, settledOrder) - 1);
@@ -404,14 +450,30 @@
     return slideOrder >= lowerBound && slideOrder <= upperBound;
   }
 
-  /** The point of a box that a slide lines up by: its starting edge, or its middle. */
-  function slideAnchor(rect: DOMRect, rightToLeft: boolean): number {
-    if (align === 'center') return rect.left + rect.width / 2;
-    return rightToLeft ? rect.right : rect.left;
+  /** Notes what is in view where the row is now. */
+  function noteSeenSlides(row: SlideRow): void {
+    const seen = slidesInView(row)?.seen ?? null;
+    if (String(seen) !== String(seenSlides)) seenSlides = seen;
   }
 
-  function isRightToLeft(viewport: HTMLElement): boolean {
-    return typeof window !== 'undefined' && window.getComputedStyle(viewport).direction === 'rtl';
+  /** Notes what can be used where the row is at rest, or will be, on the slide at `index`. */
+  function noteWholeSlides(row: SlideRow, index: number): void {
+    const whole = slidesInView(row, index)?.whole ?? [];
+    if (String(whole) !== String(wholeSlides)) wholeSlides = whole;
+  }
+
+  /** Keeps focus out of a slide that turns inert with the row on, or going to, the one at `index`. */
+  function keepFocusInRow(index: number): void {
+    const holding = collapses ? slideHolding(document.activeElement) : -1;
+    if (holding >= 0 && !staysActive(holding, index)) viewportElement?.focus();
+  }
+
+  /** The row is at rest on the slide at `index`, the current one. */
+  function restAt(row: SlideRow, index: number): void {
+    keepFocusInRow(index);
+    settledIndex = index;
+    noteSeenSlides(row);
+    noteWholeSlides(row, index);
   }
 
   function scrollToActiveSlide(
@@ -420,60 +482,92 @@
   ): void {
     const viewport = viewportElement;
     if (viewport === null) return;
-    const slide = viewport?.children[currentIndex];
-    if (!(slide instanceof HTMLElement)) return;
-    const viewportRect = viewport.getBoundingClientRect();
-    const slideRect = slide.getBoundingClientRect();
-    if (viewportRect.width === 0 || slideRect.width === 0) return;
-    const rightToLeft = isRightToLeft(viewport);
-    const offset = slideAnchor(slideRect, rightToLeft) - slideAnchor(viewportRect, rightToLeft);
-    if (Math.abs(offset) <= 1) {
+    const row = readSlideRow(viewport, align);
+    const slide = row.slides[currentIndex];
+    if (slide === undefined || row.size === 0 || slide.size === 0) return;
+    if (isAtSlide(row, currentIndex)) {
+      // A move to another slide has begun and not shown yet, as when a key is followed at once by
+      // its opposite.
+      if (motion.kind === 'programmatic' && motion.target !== currentIndex) {
+        cancelScroll(viewport, slide.place, row.slides[motion.target]?.place ?? slide.place);
+        // The scroll event of that is not a person's.
+        arrived = true;
+      }
+      dragScroll.stop();
       setMotion({ kind: 'idle' });
-      settledIndex = currentIndex;
+      untrack(() => restAt(row, currentIndex));
       return;
     }
+    moving = false;
+    setOffFrom = viewport.scrollLeft;
+    arrived = false;
+    untrack(() => {
+      noteSeenSlides(row);
+      noteWholeSlides(row, currentIndex);
+    });
     setMotion({ kind: 'programmatic', target: currentIndex, source });
-    const centeringOffset = align === 'center' ? (viewportRect.width - slideRect.width) / 2 : 0;
-    // Right to left, the row scrolls through negative positions, so the distance is added.
-    const destination = rightToLeft
-      ? viewport.scrollLeft + offset
-      : slide.offsetLeft - centeringOffset;
     if (typeof viewport.scrollTo === 'function') {
       viewport.scrollTo({
-        left: destination,
+        left: slide.place,
         behavior: behavior ?? (reducedMotion.current ? 'auto' : 'smooth'),
       });
     } else {
-      viewport.scrollLeft = destination;
+      viewport.scrollLeft = slide.place;
     }
+    // After the scroll has begun: `stop` lets the browser snap again, and Chromium jumps a row that
+    // is between places to the nearest one unless a scroll is under way.
+    dragScroll.stop();
   }
 
-  function nearestVisibleSlideIndex(viewport: HTMLElement): number {
-    // The comparison point is the snapport's leading edge (or, with
-    // `align: 'center'`, the viewport's center) — not the border-box edge —
-    // since a consumer-set `scroll-padding-inline-start` shrinks where a
-    // slide reads as "nearest". RTL reads from the border-box edge — no
-    // existing consumer sets scroll-padding, and there's no test coverage to
-    // validate a physical-side mapping for it yet.
-    const viewportRect = viewport.getBoundingClientRect();
-    const computed = typeof window !== 'undefined' ? window.getComputedStyle(viewport) : null;
-    const scrollPaddingInlineStart = computed
-      ? Number.parseFloat(computed.scrollPaddingInlineStart)
-      : Number.NaN;
-    const rightToLeft = computed?.direction === 'rtl';
-    const referencePoint =
-      align !== 'center' && !rightToLeft && Number.isFinite(scrollPaddingInlineStart)
-        ? viewportRect.left + scrollPaddingInlineStart
-        : slideAnchor(viewportRect, rightToLeft);
-    return [...viewport.children].reduce((nearestIndex, slide, index) => {
-      const nearest = viewport.children[nearestIndex];
-      if (!nearest) return index;
-      const slidePoint = slideAnchor(slide.getBoundingClientRect(), rightToLeft);
-      const nearestPoint = slideAnchor(nearest.getBoundingClientRect(), rightToLeft);
-      return Math.abs(slidePoint - referencePoint) < Math.abs(nearestPoint - referencePoint)
-        ? index
-        : nearestIndex;
-    }, 0);
+  /**
+   * Ends a smooth scroll to `toward` at `place`, where the row still is. Told only to be there, the
+   * row goes on, so it is first moved by a pixel, the way it was going: there it has room.
+   */
+  function cancelScroll(viewport: HTMLElement, place: number, toward: number): void {
+    const { scrollSnapType } = viewport.style;
+    viewport.style.scrollSnapType = 'none';
+    viewport.scrollLeft = place + Math.sign(toward - place);
+    viewport.scrollLeft = place;
+    viewport.style.scrollSnapType = scrollSnapType;
+  }
+
+  /**
+   * Holds a move of the row's own where it is, while a finger or a pen rests on it. On every frame:
+   * told once, Firefox goes on with its smooth scroll and Chromium may still take a last step of it.
+   */
+  function hold(viewport: HTMLElement): void {
+    const at = viewport.scrollLeft;
+    // The glide after a drag is a move of the row's own too.
+    dragScroll.stop();
+    const keep = () => {
+      if (viewport.scrollLeft !== at) viewport.scrollLeft = at;
+      holdFrame = requestAnimationFrame(keep);
+    };
+    stopHolding();
+    heldAt = at;
+    viewport.style.scrollSnapType = 'none';
+    viewport.scrollLeft = at + (at > 0 ? -1 : 1);
+    keep();
+    noteSeenSlides(readSlideRow(viewport, align));
+  }
+
+  /** Leaves the row to the finger, which the browser has taken for a pan or a scroll of the page. */
+  function stopHolding(): void {
+    if (holdFrame !== null) cancelAnimationFrame(holdFrame);
+    holdFrame = null;
+  }
+
+  /** Lets the browser snap the row again, as it does through a pan. */
+  function endHold(): void {
+    stopHolding();
+    heldAt = null;
+    if (viewportElement !== null) viewportElement.style.scrollSnapType = '';
+  }
+
+  /** The finger that held the row left without moving it, so the row goes on to its slide. */
+  function resumeHeldMove(): void {
+    scrollToActiveSlide();
+    endHold();
   }
 
   const observeViewport = useResizeObserver((entries) => {
@@ -494,25 +588,84 @@
     }
   });
 
-  function getSlideSnapPositions(): number[] {
-    const viewport = viewportElement;
-    if (viewport === null) return [];
-    return [...viewport.children].map((child) => {
-      const slide = child as HTMLElement;
-      if (align !== 'center') return slide.offsetLeft;
-      return slide.offsetLeft - (viewport.clientWidth - slide.offsetWidth) / 2;
-    });
+  function getSlidePlaces(): number[] {
+    if (viewportElement === null) return [];
+    return readSlideRow(viewportElement, align).slides.map((slide) => slide.place);
+  }
+
+  /**
+   * A mouse press takes hold of the row. A move it was making by itself ends here, and becomes the
+   * person's: let go without a drag, it goes on to the place returned.
+   */
+  function onMousePress(): number | null {
+    arrived = false;
+    // A drag may be let go before a frame is drawn. Only what the page chooses from here on wins.
+    if (motion.kind !== 'user') observedActiveIndex = currentIndex;
+    if (motion.kind !== 'programmatic' || viewportElement === null) return null;
+    const row = readSlideRow(viewportElement, align);
+    const place = row.slides[motion.target]?.place ?? null;
+    beginMouseDrag();
+    noteSeenSlides(row);
+    return place;
+  }
+
+  function beginMouseDrag(): void {
+    if (motion.kind !== 'user') observedActiveIndex = currentIndex;
+    setMotion({ kind: 'user', source: 'drag' });
+    visualIndex = currentIndex;
+  }
+
+  /** Runs in the frame that moves the row, so what comes into view is drawn in that same frame. */
+  function onMouseDragMove(): void {
+    if (viewportElement === null) return;
+    const row = readSlideRow(viewportElement, align);
+    noteSeenSlides(row);
+    if (isGliding) return;
+    if (motion.kind !== 'user' || motion.source !== 'drag') beginMouseDrag();
+    visualIndex = nearestSlide(row, currentIndex);
+  }
+
+  /**
+   * The row was let go and glides to `place`. The slide there is the current one from here on, as
+   * after Next, so it can be used on the way.
+   */
+  function onMouseDragLand(place: number): void {
+    if (viewportElement === null) return;
+    // The page chose a slide while the mouse held the row. That is the later wish, so it wins.
+    if (currentIndex !== observedActiveIndex) {
+      scrollToActiveSlide();
+      return;
+    }
+    const row = readSlideRow(viewportElement, align);
+    const landed = row.slides.map((slide) => ({ ...slide, away: slide.place - place }));
+    const index = nearestSlide({ ...row, slides: landed }, currentIndex);
+    arrived = false;
+    moving = true;
+    setMotion({ kind: 'programmatic', target: index, source: 'drag' });
+    keepFocusInRow(index);
+    noteWholeSlides(row, index);
+    makeCurrent(index);
+    observedActiveIndex = index;
+  }
+
+  function onMouseDragSettle(): void {
+    arrived = true;
+    handleSettle(true);
   }
 
   // Fine-pointer (mouse) drag-to-scroll. Touch/pen are unaffected — they
   // already pan the native scroller directly (see `onPointerDown` below).
   // Reduced motion disables the engine entirely rather than just shortening
-  // durations: momentum and rubber-band are exactly the inertial motion that
+  // durations: the glide to a slide is exactly the inertial motion that
   // preference is about, and native scrolling with CSS snap stays fully
   // usable without it.
   const dragScroll = useDragScroll({
     enabled: () => finePointer.current && !reducedMotion.current,
-    getSnapPositions: getSlideSnapPositions,
+    getSnapPositions: getSlidePlaces,
+    onPress: onMousePress,
+    onLand: onMouseDragLand,
+    onMove: onMouseDragMove,
+    onSettle: onMouseDragSettle,
   });
 
   function removePointerEndListeners(): void {
@@ -521,29 +674,79 @@
     window.removeEventListener('pointercancel', finishPointerInteraction);
   }
 
+  /**
+   * The browser took a finger, to pan the row or to scroll the page. No time says which, or when the
+   * finger leaves, so nothing settles before that. Listened for on what was touched: the event does
+   * not reach the window from an element that has gone.
+   */
+  function awaitLift(touched: EventTarget): void {
+    const from = viewportElement?.scrollLeft;
+    const lifted = () => {
+      touched.removeEventListener('touchend', lifted);
+      touched.removeEventListener('touchcancel', lifted);
+      // A row that was panned settles as its scroll ends.
+      if (heldAt !== null || viewportElement?.scrollLeft === from) scheduleFallbackSettle();
+    };
+    touched.addEventListener('touchend', lifted);
+    touched.addEventListener('touchcancel', lifted);
+  }
+
   function finishPointerInteraction(event: PointerEvent): void {
     if (event.type === 'pointercancel') {
+      stopHolding();
       // A cancelled gesture still needs a settle grace period before autoplay
       // resumes, even if no scroll event ever fired — which also means no
       // `scrollend` will ever fire, so this can't defer to the native path
       // the way a real scroll can.
       if (motion.kind !== 'user') observedActiveIndex = currentIndex;
       setMotion({ kind: 'user', source: 'touch' });
-      scheduleFallbackSettle();
+      // A pen sends no touch events, so it is given the grace period alone.
+      if (event.pointerType === 'touch' && event.target !== null) awaitLift(event.target);
+      else scheduleFallbackSettle();
     }
     activePointerIds.delete(event.pointerId);
     if (activePointerIds.size > 0) return;
     removePointerEndListeners();
-    if (motion.kind === 'user') scheduleNativeScrollEnd();
+    if (event.type === 'pointercancel') return;
+    if (heldAt !== null) {
+      resumeHeldMove();
+      return;
+    }
+    if (motion.kind !== 'user') return;
+    if (endedUnderFinger) scheduleFallbackSettle();
+    else scheduleNativeScrollEnd();
+  }
+
+  function clearFallbackSettle(): void {
+    if (nativeScrollEndTimer !== null) clearTimeout(nativeScrollEndTimer);
+    nativeScrollEndTimer = null;
+  }
+
+  /** Makes the slide the person moved the row to the current one. */
+  function makeCurrent(index: number): void {
+    visualIndex = index;
+    if (index === currentIndex || index >= clampedLength) return;
+    if (slidesPerView !== 'auto') transferFocusFromOutgoingSlide();
+    activeIndex = index;
+    const slide = slides[index];
+    if (slide) onActiveIndexChange?.(index, slide);
   }
 
   function handleSettle(force = false): void {
-    if (nativeScrollEndTimer !== null) {
-      clearTimeout(nativeScrollEndTimer);
-      nativeScrollEndTimer = null;
+    clearFallbackSettle();
+    if (activePointerIds.size > 0) {
+      endedUnderFinger = true;
+      return;
     }
-    if (activePointerIds.size > 0) return;
+    // A mouse drag moves the row by setting its position, and each step ends a scroll of its own.
+    // Nothing is settled until the drag is, which says so itself.
+    if (viewportElement?.hasAttribute('data-cinder-dragging')) return;
     if (!force && motion.kind !== 'user') return;
+    if (heldAt !== null) {
+      // The browser took the touch for something else, such as scrolling the page.
+      resumeHeldMove();
+      return;
+    }
     setMotion({ kind: 'idle' });
     if (viewportElement === null) return;
 
@@ -557,15 +760,59 @@
       return;
     }
 
-    const nextIndex = nearestVisibleSlideIndex(viewportElement);
-    settledIndex = nextIndex;
-    visualIndex = nextIndex;
-    if (nextIndex !== currentIndex && nextIndex >= 0 && nextIndex < clampedLength) {
-      if (slidesPerView !== 'auto') transferFocusFromOutgoingSlide();
-      activeIndex = nextIndex;
-      const slide = slides[nextIndex];
-      if (slide) onActiveIndexChange?.(nextIndex, slide);
+    const row = readSlideRow(viewportElement, align);
+    const nextIndex = nearestSlide(row, currentIndex);
+    restAt(row, nextIndex);
+    makeCurrent(nextIndex);
+  }
+
+  /**
+   * A native `scrollend`. A move of the row's own ends at its slide. One that ended elsewhere was
+   * taken over, by a script that scrolls the row, and settles like any other scroll. The event may
+   * also belong to the scroll before the move, such as the last step of a drag's glide, and come late
+   * enough for the move to have begun, so the row must hold still first. Counted in frames and not in
+   * time: a busy page may paint nothing for a quarter of a second in the middle of a move, but a
+   * moving row holds still for two painted frames at most.
+   */
+  function onScrollEnd(viewport: HTMLElement): void {
+    if (motion.kind !== 'programmatic') {
+      handleSettle();
+      return;
     }
+    // Each step of a glide ends a scroll of its own. The glide says itself when it has arrived.
+    if (isGliding) return;
+    const { target } = motion;
+    if (arriveAt(viewport, target) || !moving) return;
+    const stoppedAt = viewport.scrollLeft;
+    let frames = 0;
+    const look = () => {
+      stillFrame = null;
+      if (motion.kind !== 'programmatic' || motion.target !== target) return;
+      if (viewport.scrollLeft !== stoppedAt) return;
+      frames += 1;
+      if (frames < 10) {
+        stillFrame = requestAnimationFrame(look);
+        return;
+      }
+      observedActiveIndex = currentIndex;
+      handleSettle(true);
+    };
+    if (stillFrame !== null) cancelAnimationFrame(stillFrame);
+    stillFrame = requestAnimationFrame(look);
+  }
+
+  /** Ends the row's own move when it has come to its slide, and answers whether it has. */
+  function arriveAt(viewport: HTMLElement, target: number): boolean {
+    const row = readSlideRow(viewport, align);
+    const nearest = nearestSlide(row, target);
+    visualIndex = nearest;
+    // From halfway on, what the move left behind no longer sets the row's height.
+    if (nearest === target) settledIndex = target;
+    if (!isAtSlide(row, target)) return false;
+    arrived = true;
+    setMotion({ kind: 'idle' });
+    restAt(row, target);
+    return true;
   }
 
   // Tier 2 (PLATFORM-POLICY.md): native `scrollend` owns settle detection when
@@ -581,21 +828,27 @@
   // guarantee a resulting scroll (and therefore can't rely on `scrollend`
   // ever firing) — a cancelled gesture with no scroll delta is the case.
   function scheduleFallbackSettle(force = false): void {
-    if (nativeScrollEndTimer !== null) clearTimeout(nativeScrollEndTimer);
+    clearFallbackSettle();
     nativeScrollEndTimer = setTimeout(() => handleSettle(force), 100);
   }
 
   function onPointerDown(event: PointerEvent): void {
     // Only touch and pen pointers can pan the native scroller. A mouse press
-    // on slide content (e.g. a link) has no drag recognizer behind it, so
-    // treating it as an interaction would needlessly widen the
-    // interaction-layout window and jump the viewport to a neighbor's
-    // height for the duration of an ordinary click.
-    if (event.pointerType !== 'touch' && event.pointerType !== 'pen') return;
+    // on slide content (e.g. a link) must not widen the interaction-layout
+    // window and jump the viewport to a neighbor's height for the duration of
+    // an ordinary click. `useDragScroll` has already taken a mouse press that
+    // stops a move of the row's own, so one still under way here was on a
+    // control that is dragged itself, and is held like a touch.
+    const isPan = event.pointerType === 'touch' || event.pointerType === 'pen';
+    if (!isPan && motion.kind !== 'programmatic') return;
 
     // A pointer taking over always cancels any in-flight programmatic scroll.
-    if (motion.kind === 'programmatic') setMotion({ kind: 'idle' });
+    if (motion.kind === 'programmatic') {
+      if (moving && viewportElement !== null) hold(viewportElement);
+      setMotion({ kind: 'idle' });
+    }
     activePointerIds.add(event.pointerId);
+    endedUnderFinger = false;
     removePointerEndListeners();
     window.addEventListener('pointerup', finishPointerInteraction);
     window.addEventListener('pointercancel', finishPointerInteraction);
@@ -638,48 +891,54 @@
 
   onDestroy(() => {
     removePointerEndListeners();
-    if (nativeScrollEndTimer !== null) clearTimeout(nativeScrollEndTimer);
+    stopHolding();
+    if (stillFrame !== null) cancelAnimationFrame(stillFrame);
+    clearFallbackSettle();
     if (scrollFrame !== null) cancelAnimationFrame(scrollFrame);
   });
 
   function onViewportScroll(): void {
     const viewport = viewportElement;
     if (clampedLength < 2 || viewport === null) return;
+    // A mouse drag reads the row itself, in the frame that moves it.
+    if (viewport.hasAttribute('data-cinder-dragging')) return;
+    if (heldAt !== null) {
+      if (holdFrame !== null || Math.abs(viewport.scrollLeft - heldAt) <= 1) return;
+      endHold();
+    }
+    // The wait for a gesture that scrolls nothing ends here: the end of this scroll settles the row.
+    clearFallbackSettle();
+    endedUnderFinger = false;
 
     if (motion.kind === 'programmatic') {
-      // Detect early arrival at the destination — the layout window and
-      // motion state can clear as soon as the geometry shows we're there,
-      // without waiting for the settle debounce/scrollend.
+      // Detect arrival at the destination — the layout window and motion
+      // state can clear as soon as the geometry shows we're there, without
+      // waiting for the settle debounce/scrollend.
+      if (Math.abs(viewport.scrollLeft - setOffFrom) > 1) moving = true;
       if (scrollFrame !== null) return;
       scrollFrame = requestAnimationFrame(() => {
         scrollFrame = null;
-        const nextIndex = nearestVisibleSlideIndex(viewport);
-        visualIndex = nextIndex;
-        if (motion.kind === 'programmatic' && nextIndex === motion.target) {
-          settledIndex = nextIndex;
-          setMotion({ kind: 'idle' });
-        }
+        if (motion.kind === 'programmatic') arriveAt(viewport, motion.target);
       });
       return;
     }
 
     if (motion.kind !== 'user') {
-      // A native `scroll` event carries no pointer-type info of its own —
-      // `useDragScroll` flags an active mouse drag on the node it's attached
-      // to, so that's the one case distinguishable from a touch pan here.
-      const source: CarouselMotionSource = viewport.hasAttribute('data-cinder-dragging')
-        ? 'drag'
-        : 'touch';
-      setMotion({ kind: 'user', source });
+      if (arrived) {
+        // The last step of the move that has just ended is not a new one.
+        if (isAtSlide(readSlideRow(viewport, align), currentIndex)) return;
+        arrived = false;
+      }
+      setMotion({ kind: 'user', source: 'touch' });
       observedActiveIndex = currentIndex;
-      // Until the next frame reads the row, what is drawn follows the slide it starts at.
+      // Until the next frame reads the row, the dot stays with the slide it starts at.
       visualIndex = currentIndex;
     }
     scheduleNativeScrollEnd();
     if (scrollFrame !== null) return;
     scrollFrame = requestAnimationFrame(() => {
       scrollFrame = null;
-      visualIndex = nearestVisibleSlideIndex(viewport);
+      visualIndex = nearestSlide(readSlideRow(viewport, align), currentIndex);
     });
   }
 
@@ -704,13 +963,10 @@
   function adoptPositionBeforeMount(): void {
     const viewport = viewportElement;
     if (viewport === null || clampedLength < 2) return;
-    const focused = [...viewport.children].findIndex((child) =>
-      child.contains(document.activeElement),
-    );
-    let index =
-      Math.abs(viewport.scrollLeft) >= 1 ? nearestVisibleSlideIndex(viewport) : currentIndex;
+    const focused = slideHolding(document.activeElement);
+    let index = nearestSlide(readSlideRow(viewport, align), currentIndex);
     // A slide that stays usable keeps its focus without becoming current.
-    if (focused >= 0 && slidesPerView !== 'auto' && !isInRangeOfAnchor(focused, index)) {
+    if (focused >= 0 && slidesPerView !== 'auto' && !staysActive(focused, index)) {
       index = focused;
     }
     // A slide is focused only while it scrolls on its own, which ends here, so the row takes over.
@@ -743,17 +999,33 @@
       // physically visible before the reorder, so re-anchor from the DOM
       // instead of trusting the stale numeric index, and jump immediately
       // rather than animating from a now-meaningless "settled" position.
-      settledIndex = nearestVisibleSlideIndex(viewportElement);
+      settledIndex = nearestSlide(readSlideRow(viewportElement, align), currentIndex);
       scrollToActiveSlide('auto');
       return;
     }
+    // The glide after a drag is already on its way there.
+    if (
+      motion.kind === 'programmatic' &&
+      motion.source === 'drag' &&
+      motion.target === currentIndex
+    )
+      return;
     scrollToActiveSlide();
+  });
+
+  // A new slide size or gap moves the places without changing the row's own width.
+  $effect(() => {
+    void resolvedSlideSize;
+    void gap;
+    untrack(() => {
+      if (motion.kind === 'idle' && activePointerIds.size === 0) scrollToActiveSlide('auto');
+    });
   });
 
   $effect(() => {
     const viewport = viewportElement;
     if (viewport === null || !('onscrollend' in viewport)) return;
-    const handleScrollEnd = () => handleSettle();
+    const handleScrollEnd = () => onScrollEnd(viewport);
     viewport.addEventListener('scrollend', handleScrollEnd);
     return () => viewport.removeEventListener('scrollend', handleScrollEnd);
   });
@@ -761,7 +1033,12 @@
   $effect(() => {
     const viewport = viewportElement;
     if (viewport === null) return;
+    let rightToLeft = isRightToLeftElement(viewport);
     return observeTextDirection(viewport, () => {
+      // Told of every attribute that changes on the row, those a drag sets on it included.
+      const before = rightToLeft;
+      rightToLeft = isRightToLeftElement(viewport);
+      if (rightToLeft === before) return;
       if (motion.kind === 'user' || activePointerIds.size > 0) return;
       scrollToActiveSlide('auto');
     });
@@ -825,6 +1102,7 @@
       aria-label={`${label} slides`}
       tabindex="0"
       {...{ [UNHYDRATED_ATTRIBUTE]: mounted ? undefined : '' }}
+      data-cinder-gliding={isGliding ? '' : undefined}
       bind:this={viewportElement}
       style:gap={isMultiView ? 'var(--cinder-carousel-gap, var(--cinder-space-3))' : undefined}
       {@attach observeViewport}
@@ -843,13 +1121,16 @@
             aria-hidden={isSlideHidden(index) ? 'true' : undefined}
             inert={isSlideHidden(index)}
             data-cinder-collapsed={collapses && !isInteractionLayoutSlide(index) ? '' : undefined}
-            data-cinder-outside-view={!mounted && slidesPerView !== 'auto' && !isSlideInRange(index)
+            data-cinder-outside-view={!mounted &&
+            slidesPerView !== 'auto' &&
+            initialSlideOrder(index) >= visibleRangeSize
               ? ''
               : undefined}
+            data-cinder-served-place={servedPlace(index)}
             style:order={initialSlideOrder(index)}
           >
             {#if slideSnippet}
-              {@render slideSnippet(slide, { index, active: isSlideInRange(index) })}
+              {@render slideSnippet(slide, { index, active: isSlideActive(index) })}
             {:else if slide.href}
               <a class="cinder-carousel__link" href={slide.href}>
                 {#if slide.imageSrc}
@@ -857,7 +1138,7 @@
                     class="cinder-carousel__image"
                     src={slide.imageSrc}
                     alt={slide.imageAlt ?? slide.title ?? slide.label}
-                    loading={isSlideInRange(index) ? 'eager' : 'lazy'}
+                    loading={isSlideActive(index) ? 'eager' : 'lazy'}
                   />
                 {/if}
                 {#if slide.title}
@@ -876,7 +1157,7 @@
                   class="cinder-carousel__image"
                   src={slide.imageSrc}
                   alt={slide.imageAlt ?? slide.title ?? slide.label}
-                  loading={isSlideInRange(index) ? 'eager' : 'lazy'}
+                  loading={isSlideActive(index) ? 'eager' : 'lazy'}
                 />
               {/if}
               {#if slide.title}

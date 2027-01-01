@@ -5,9 +5,9 @@
  * the last run ended. A reason it will not start is a line of its own under them, in a tone, so it
  * is never one clause of a grey sentence (owner, 2026-12-23).
  *
- * Three things keep a schedule from starting, and the row says the first that applies: its
- * workflow's file cannot load, its workflow was deleted, or no model provider is connected and an
- * agent it runs needs a model. Assistant and Echo are scripted and need none, so a schedule that
+ * Four things keep a schedule from starting, and the row says the first that applies: its
+ * workflow's file cannot load, its workflow was deleted, it can't go on in its chat, or no model
+ * provider is connected and an agent it runs needs a model. Assistant and Echo are scripted and need none, so a schedule that
  * runs only them is never blocked by a provider. A schedule's status is one word: Can't find
  * workflow (it cannot run at all), Paused, Missed runs with a count N (it missed occurrences and has not fired
  * since), or Active.
@@ -22,10 +22,12 @@ import {
 
 import type { ScheduleSummary } from '@lostgradient/weft';
 
+import { SCHEDULE_COPY } from '~/src/application/copy/schedules.ts';
 import { agentNeedsProvider } from '~/src/application/first-run.ts';
 import { agentLabel } from '~/src/lib/agent-label.ts';
 import type { ScheduleAttention } from '~/src/lib/bureau-attention.ts';
 import type { AgentSummary } from '~/src/lib/bureau-client.ts';
+import type { ScheduleChatCause } from '~/src/lib/bureau-schedules.ts';
 import {
   AGENT_RUN_TYPE,
   kindOf,
@@ -49,6 +51,8 @@ export type RowBlocker =
   | { readonly kind: 'cannot-load'; readonly workflowType: string; readonly label: string }
   /** The workflow's file is gone, and nothing else defines it. */
   | { readonly kind: 'deleted'; readonly workflowType: string }
+  /** It can't go on in its chat, and runs again once it is given a new one. */
+  | { readonly kind: 'chat'; readonly cause: ScheduleChatCause }
   /** An agent it runs needs a model and none is connected. */
   | { readonly kind: 'provider' };
 
@@ -83,6 +87,8 @@ export type ScheduleRow = {
    * the missing provider are both said on the schedule's own page, in that order.
    */
   readonly allBlockers: readonly RowBlocker[];
+  /** Whether it can't go on in its chat, so it has no run coming until a person acts (COR-3729). */
+  readonly stoppedForChat: boolean;
   /** The agents the schedule runs, by identifier. */
   readonly agentIds: readonly string[];
   /** The workflow type it starts, which the Workflow filter reads. */
@@ -233,9 +239,9 @@ export function scheduleRowOf(schedule: ScheduleSummary, context: ScheduleRowCon
   const file = context.overlay?.files?.get(type);
   const deleted = isDeleted(type, context);
   const status = context.overlay?.statuses?.get(schedule.id) ?? schedule.status;
+  const served = context.overlay?.blockers?.get(schedule.id);
   const cannotLoad =
-    !isAgentRun &&
-    (context.overlay?.blockers?.has(schedule.id) === true || file?.state === 'invalid');
+    !isAgentRun && (served?.kind === 'workflow-cannot-load' || file?.state === 'invalid');
 
   const agentIds = isAgentRun
     ? kind.kind === 'agent-run' && kind.agentName !== null
@@ -249,7 +255,10 @@ export function scheduleRowOf(schedule: ScheduleSummary, context: ScheduleRowCon
     blockers.push({ kind: 'cannot-load', workflowType: type, label: workflowLabel });
   } else if (deleted) {
     blockers.push({ kind: 'deleted', workflowType: type });
+  } else if (served !== undefined && served.kind !== 'workflow-cannot-load') {
+    blockers.push({ kind: 'chat', cause: served.kind });
   }
+  const stoppedForChat = blockers.some((blocker) => blocker.kind === 'chat');
   const modelAgent = agentIds.some((id) => needsModel(id, context));
   if (context.attention?.noProvider === true && modelAgent && blockers.length === 0) {
     blockers.push({ kind: 'provider' });
@@ -269,7 +278,8 @@ export function scheduleRowOf(schedule: ScheduleSummary, context: ScheduleRowCon
     ? 'cannot-find'
     : status === 'paused'
       ? 'paused'
-      : missed.count > 0
+      : // A schedule held for its chat runs nothing until a person acts, which outranks what it missed.
+        missed.count > 0 && !stoppedForChat
         ? 'missed'
         : 'active';
   const statusWord: StatusDotWordLabel =
@@ -308,13 +318,17 @@ export function scheduleRowOf(schedule: ScheduleSummary, context: ScheduleRowCon
         return { text: `${blocker.label} can’t load`, tone: 'warning' };
       case 'deleted':
         return { text: `${blocker.workflowType} was deleted`, tone: 'danger' };
+      case 'chat':
+        return { text: SCHEDULE_COPY.chatCauses[blocker.cause], tone: 'warning' };
       case 'provider':
         return { text: 'Won’t run until a provider is connected', tone: 'warning' };
     }
   });
 
   const blocked = blockers.length > 0;
-  const next = nextText(schedule, status, blocked, context.now);
+  // The engine keeps the time of the run the hold came before, which is no run to come.
+  const coming = stoppedForChat ? { ...schedule, nextFireAt: null } : schedule;
+  const next = nextText(coming, status, blocked, context.now);
   return {
     id: schedule.id,
     schedule,
@@ -327,6 +341,7 @@ export function scheduleRowOf(schedule: ScheduleSummary, context: ScheduleRowCon
     missedSince: missed.since,
     blockers,
     allBlockers: phoneBlockers,
+    stoppedForChat,
     agentIds,
     workflowType: type,
     workflowLabel,

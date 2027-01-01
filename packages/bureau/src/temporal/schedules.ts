@@ -38,6 +38,7 @@ import type { DurableScheduleDefinition, DurableScheduleUpdate } from '../bureau
 import { canonicalJson } from '../canonical-json';
 import { ownerFromPrincipal, ownerOrLocal } from '../owner-of-record';
 import { rejectReservedIdentifier, replaceInputText } from '../run-request-validation';
+import { type ScheduleChatCause, ScheduleChatUnavailableError } from '../schedule-chat';
 import { scheduleInputPreview } from '../schedule-input-preview';
 import { isAdmittedScheduleRename } from '../schedule-rename-capability';
 import { serializeUnknownError } from '../serialization';
@@ -67,10 +68,11 @@ function digest(value: unknown): string {
   return createHash('sha256').update(canonicalJson(value)).digest('hex');
 }
 
-/** What the driver knows of a context a schedule names: its owner and the agent it runs. */
+/** What the driver knows of a context a schedule names. */
 interface ScheduledContext {
   readonly principal: string;
   readonly agentName: string | undefined;
+  readonly archived: boolean;
 }
 
 export interface TemporalSchedulesOptions {
@@ -81,6 +83,8 @@ export interface TemporalSchedulesOptions {
   readonly definitionOf: (agentName: string) => Promise<TemporalAgentDefinition | undefined>;
   /** The Temporal context `contextId`, or `undefined` when this Bureau holds no such context. */
   readonly context: (contextId: string) => Promise<ScheduledContext | undefined>;
+  /** The owner of the Temporal context `contextId` when it was deleted, or `undefined`. */
+  readonly deletedContextOwner: (contextId: string) => Promise<string | undefined>;
   /** The poll interval Weft's late limit is read from (`schedulerPollIntervalMs`). */
   readonly pollIntervalMilliseconds: number;
   /** The session ID of the chat a schedule's first Run makes under `chatCommandId`. */
@@ -281,9 +285,35 @@ export function createTemporalSchedules(
   async function contextFor(sessionId: string, owner: string): Promise<ScheduledContext> {
     const held = await context(sessionId);
     if (held === undefined || held.principal !== owner) {
-      throw new BureauError('Session not found', 'NOT_FOUND');
+      throw new BureauError(`Session "${sessionId}" not found`, 'NOT_FOUND');
     }
     return held;
+  }
+
+  /**
+   * Why a Run now of the schedule can't go on in its chat (COR-3729), as a Weft-backed Bureau
+   * decides it, or `undefined`. A Temporal context is never made under a name a schedule gives, so
+   * one that isn't there is not found.
+   */
+  async function chatCauseOf({
+    identity,
+    record,
+  }: FoundSchedule): Promise<ScheduleChatCause | undefined> {
+    const { sessionId, agentName, renamedSessionAgentName } = record.schedule.input;
+    if (sessionId === undefined || record.schedule.status === 'cancelled') return undefined;
+    const held = await context(sessionId);
+    if (held === undefined) {
+      return (await options.deletedContextOwner(sessionId)) === identity.principal
+        ? 'chat-deleted'
+        : 'chat-not-found';
+    }
+    if (held.principal !== identity.principal) return 'chat-not-found';
+    if (held.archived) return 'chat-archived';
+    return held.agentName === undefined ||
+      held.agentName === agentName ||
+      held.agentName === renamedSessionAgentName
+      ? undefined
+      : 'chat-of-another-agent';
   }
 
   async function pinned(agentName: string): Promise<TemporalAgentDefinition> {
@@ -679,6 +709,9 @@ export function createTemporalSchedules(
       return true;
     },
     async runNow(scheduleId) {
+      const found = await find(scheduleId);
+      const cause = found === undefined ? undefined : await chatCauseOf(found);
+      if (cause !== undefined) throw new ScheduleChatUnavailableError(cause);
       const outcome = await apply(scheduleId, { kind: 'run-now' });
       if (outcome.status !== 'applied' || outcome.trigger === undefined) {
         throw new Error(`Schedule "${scheduleId}" could not start its run`);

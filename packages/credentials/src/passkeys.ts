@@ -14,6 +14,7 @@ import {
   claimRecoveryCode,
   createCode,
   createInvite,
+  deleteRecoveryCode,
   hashCode,
   inviteRefusal,
   putRecoveryCode,
@@ -88,7 +89,10 @@ export type SignInError =
   | 'recent-sign-in-required'
   | 'last-way-in';
 
-/** What a function did: `Done` and `status: 'ok'`, or why not. Nothing was changed on an error. */
+/**
+ * What a function did: `Done` and `status: 'ok'`, or why not. Nothing was changed on an error, except
+ * that `makeRecoveryCode` may have removed the old code.
+ */
 export type PasskeyOutcome<Done extends object = object> =
   ({ status: 'ok' } & Done) | { error: SignInError };
 
@@ -222,9 +226,12 @@ export interface Passkeys {
   deleteAll(personId: string): Promise<void>;
   /**
    * Gives the session's person a new recovery code, which replaces the old one. They must have
-   * signed in recently. Nothing returns the code again.
+   * signed in recently. Nothing returns the code again. A session that has ended gets no code and
+   * leaves the old one. When it ends during the call, the new code is deleted and the old one is
+   * gone too. After a rejection or `wait` the old one may be gone, and the new one was given to
+   * nobody.
    */
-  makeRecoveryCode(session: ProvenSession): Promise<PasskeyOutcome<{ recoveryCode: string }>>;
+  makeRecoveryCode(session: LiveSession): Promise<PasskeyOutcome<{ recoveryCode: string }>>;
   /** When a person's recovery code was made and used, as ISO 8601 times. `null` without a code. */
   recoveryCodeStatus(
     personId: string,
@@ -450,6 +457,12 @@ async function answerJoin(
 
 // Adding and removing
 
+/** Whether the session has not ended since the caller looked it up. */
+async function isStillThere(service: Service, { personId, id }: LiveSession): Promise<boolean> {
+  const live = await service.sessions.list(personId);
+  return live.some((session) => session.id === id);
+}
+
 async function addPasskey(
   service: Service,
   session: LiveSession,
@@ -457,7 +470,7 @@ async function addPasskey(
   answered: { credential: RegistrationCredential; challenge: string },
 ): Promise<PasskeyOutcome> {
   if (!isRecent(service, session)) return { error: 'recent-sign-in-required' };
-  const { personId, id: sessionId } = session;
+  const { personId } = session;
   const { credential, challenge } = answered;
   const begun = await takeChallenge(service, request, challenge, 'add');
   if (!begun?.userHandle || begun.personId !== personId) return { error: 'expired' };
@@ -486,8 +499,7 @@ async function addPasskey(
   if (!(await recordPasskey(service, personId, passkey))) return failed;
   // The session may have ended since it was read, because the person was deleted or signed out
   // elsewhere. Then the passkey goes too, or it would let the session's holder back in.
-  const live = await service.sessions.list(personId);
-  if (live.some(({ id }) => id === sessionId)) return done;
+  if (await isStillThere(service, session)) return done;
   // It stays when another way in was removed meanwhile because this one counted.
   if (!(await withdrawPasskeyEntry(storage, personId, passkey.credentialId))) return done;
   await deletePasskey(database, personId, passkey.credentialId);
@@ -515,19 +527,27 @@ async function removePasskey(
   return done;
 }
 
+/**
+ * The session is looked for twice. Before the write, so that one that has ended leaves the old code
+ * alone. After it, because it may have ended in between, and then the new code is deleted. The code
+ * itself is returned only after the second look, so whatever fails before that, nobody was given it.
+ */
 async function makeRecoveryCode(
   service: Service,
-  session: ProvenSession,
+  session: LiveSession,
 ): Promise<PasskeyOutcome<{ recoveryCode: string }>> {
-  if (!isRecent(service, session)) return { error: 'recent-sign-in-required' };
+  const refused = { error: 'recent-sign-in-required' } as const;
+  if (!isRecent(service, session)) return refused;
   const { personId } = session;
   requirePersonId(personId);
+  if (!(await isStillThere(service, session))) return refused;
+  const { database } = service;
   const recoveryCode = createCode();
   const hash = (await hashCode(recoveryCode))!;
-  await runBatch(service.database, [
-    putRecoveryCode(service.database.dialect, personId, hash, service.now()),
-  ]);
-  return { ...done, recoveryCode };
+  await runBatch(database, [putRecoveryCode(database.dialect, personId, hash, service.now())]);
+  if (await isStillThere(service, session)) return { ...done, recoveryCode };
+  await deleteRecoveryCode(database, personId, hash);
+  return refused;
 }
 
 // Getting back in
@@ -788,7 +808,7 @@ export function passkeys(options: PasskeysOptions): Passkeys {
       await erasePasskeyEntries(storage, personId);
     },
     async makeRecoveryCode(session) {
-      const copy = copySession(session);
+      const copy = { ...copySession(session), id: session.id };
       return unlessConflict('wait', () => makeRecoveryCode(service, copy));
     },
     async recoveryCodeStatus(personId) {

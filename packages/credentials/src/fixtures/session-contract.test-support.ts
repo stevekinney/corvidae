@@ -254,8 +254,11 @@ const rejection = (promise: Promise<unknown>) =>
 
 // Cookies and the origin rule, which no store takes part in
 
-/** Cases for `originCookie` and `isSameOriginWrite`. */
-export function describeCookieContract(api: Api): void {
+/**
+ * Cases for `originCookie` and `isSameOriginWrite`. `characters` are the ones beside a cookie's
+ * name to try: workerd's headers take any, and Bun's only those of Latin-1.
+ */
+export function describeCookieContract(api: Api, characters: readonly string[]): void {
   describe('the cookie follows the public origin', () => {
     test('an https origin gives a __Host- cookie with these exact flags', () => {
       const cookie = api.originCookie(origin, 'app');
@@ -314,6 +317,23 @@ export function describeCookieContract(api: Api): void {
       const request = new Request(origin, { headers: { cookie: '__Host-app=a; __Host-app=b' } });
       expect(api.originCookie(origin, 'app').read(request)).toBeNull();
     });
+
+    const read = (cookie: string) =>
+      api.originCookie(origin, 'app').read(new Request(origin, { headers: { cookie } }));
+
+    test('a space or a tab around a cookie is ignored', () => {
+      expect(read('__Host-app=value')).toBe('value');
+      expect(read('other=1;  \t__Host-app=value \t; more=1')).toBe('value');
+    });
+
+    for (const character of characters)
+      test(`the character ${character.charCodeAt(0).toString(16)} belongs to the name beside it`, () => {
+        expect(read(`${character}__Host-app=other`)).toBeNull();
+        expect(read(`a=1; ${character}__Host-app=other`)).toBeNull();
+        expect(read(`__Host-app${character}=other`)).toBeNull();
+        expect(read(`${character}__Host-app=other; __Host-app=value`)).toBe('value');
+        expect(read(`__Host-app=value; ${character}__Host-app=other`)).toBe('value');
+      });
   });
 
   describe('isSameOriginWrite', () => {

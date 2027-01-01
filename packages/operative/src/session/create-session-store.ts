@@ -698,6 +698,24 @@ export interface CreateSessionStoreOptions {
    * attempt's own selection.
    */
   beforeCleanup?: ((sessions: readonly AgentSession[]) => Promise<void>) | undefined;
+  /**
+   * Keeps an ID from being used for a new session while a record of the caller's holds it. See
+   * {@link SessionCreationFence}.
+   */
+  creationFence?: SessionCreationFence | undefined;
+}
+
+/**
+ * COR-3729 — which IDs a session store may not create a session under, for a caller that keeps a
+ * record of the IDs it deleted. The record's key is a condition of the batch that creates the
+ * session, so no creation commits beside a record, whichever is written first. It decides nothing
+ * about a session that is there.
+ */
+export interface SessionCreationFence {
+  /** The key, in the store's own key space, whose presence keeps session `id` from being created. */
+  keyOf(id: string): string;
+  /** What `save()` or `update()` throws for `session`, given the record `stored` under its key. */
+  refusal(session: AgentSession, stored: string): Error;
 }
 
 export function createSessionStore(
@@ -708,7 +726,7 @@ export function createSessionStore(
     throw new TypeError('createSessionStore requires a ConditionalTextValueStore.');
   }
   const runtime = options.runtime ?? createDefaultRuntimeServices();
-  const { displayClock } = options;
+  const { displayClock, creationFence } = options;
   // AB-384, re-scoped by AB-389 — this store's own drain-trigger target. A
   // caller with no interest in draining the outbox never has to touch this;
   // Bureau (`runtime-composition.ts`) forwards `SessionOutboxAppendedEvent`
@@ -902,8 +920,10 @@ export function createSessionStore(
       committedAtMs: outboxEntry.committedAtMs,
     }));
     const finalOrdinal = nextOrdinal + attachmentEntries.length;
+    const fenceKey = wasCreate ? creationFence?.keyOf(next.id) : undefined;
     const committed = await store.conditionalBatch(
       [
+        ...(fenceKey === undefined ? [] : [{ key: fenceKey, expectedValue: null }]),
         { key: bodyKey, expectedValue },
         { key: SUMMARY_INDEX_KEY, expectedValue: expectedSummaryValue },
         { key: OUTBOX_ORDINAL_KEY, expectedValue: expectedOrdinalValue },
@@ -926,7 +946,12 @@ export function createSessionStore(
         })),
       ],
     );
-    if (!committed) return undefined;
+    if (!committed) {
+      // The record stands, so another attempt would lose to it as well.
+      const stored = fenceKey === undefined ? null : await store.get(fenceKey);
+      if (stored !== null) throw creationFence!.refusal(next, stored);
+      return undefined;
+    }
     // Best-effort drain trigger (see `SessionOutboxAppendedEvent`'s own doc
     // comment) — dispatched AFTER the batch above has already durably
     // committed the outbox entry it names, never before. One dispatch is

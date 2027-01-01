@@ -1,6 +1,8 @@
 import { storageConditionalBatch, type Storage } from '@lostgradient/storage';
 import * as client from 'openid-client';
 
+import { readCookie } from './cookie-header.ts';
+
 type Identity = { issuer: string; subject: string };
 type Membership = { workspaceId: string; [key: string]: unknown };
 type Transaction = {
@@ -207,11 +209,7 @@ const digest = async (value: string) => {
   const hash = await crypto.subtle.digest('SHA-256', encoder.encode(value));
   return Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, '0')).join('');
 };
-const cookie = (request: Request, name: string) => {
-  const parts = (request.headers.get('cookie') ?? '').split(';');
-  const matches = parts.map((part) => part.trim()).filter((part) => part.startsWith(`${name}=`));
-  return matches.length === 1 ? matches[0]!.slice(name.length + 1) : null;
-};
+const cookie = (request: Request, name: string) => readCookie(request.headers.get('cookie'), name);
 const header = (name: string, value: string, maxAge: number, secure: boolean) =>
   `${name}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure ? '; Secure' : ''}`;
 const redirect = (location: string, cookies: string[]) => {

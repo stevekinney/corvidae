@@ -34,7 +34,7 @@ test('continues the context a schedule names, or the chat its first run made, an
   rethrow(contexts);
 });
 
-test('fails an occurrence into an archived context as Weft does', () => {
+test('refuses a run now into an archived or a deleted context as Weft does, and makes none when an occurrence comes due', () => {
   rethrow(unstartable);
 });
 

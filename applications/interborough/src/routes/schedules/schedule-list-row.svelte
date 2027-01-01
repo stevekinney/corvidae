@@ -37,7 +37,7 @@
     return [
       statusText,
       ...row.reasons.map((reason) => reason.text),
-      phone ? (next?.text ?? '') : '',
+      phone ? (next?.text ?? (row.stoppedForChat ? row.next.text : '')) : '',
       phone ? row.phoneCadence : row.cadence,
       row.runs.join(', '),
       phone && !showLastRan ? '' : lastRunText,
@@ -75,6 +75,11 @@
             class="ib-schedule-fact ib-schedule-next"
             data-tone={next.tone}
             data-testid="schedule-next">{next.text}</span
+          >
+        {:else if row.stoppedForChat}
+          <!-- Its reason says what is wrong with its chat; this says what that means. -->
+          <span class="ib-schedule-fact ib-schedule-next" data-testid="schedule-next"
+            >{row.next.text}</span
           >
         {/if}
         {#if showLastRan}<span class="ib-schedule-fact">{@render lastRun()}</span>{/if}

@@ -183,7 +183,7 @@ const sessions = createSessions({
 
 ### The cookie
 
-The public origin alone decides it. For an `https:` origin it is `__Host-<name>` with `Path=/; HttpOnly; SameSite=Lax; Secure`. For an `http:` origin on `localhost`, `127.0.0.1` or `[::1]` it is `<name>` without `Secure`, because WebKit drops a `__Host-` cookie there. Any other origin throws. Browsers share `localhost` cookies across ports, so choose a name of your own. `originCookie(publicOrigin, name)` applies the same rule to any other cookie.
+The public origin alone decides it. For an `https:` origin it is `__Host-<name>` with `Path=/; HttpOnly; SameSite=Lax; Secure`. For an `http:` origin on `localhost`, `127.0.0.1` or `[::1]` it is `<name>` without `Secure`, because WebKit drops a `__Host-` cookie there. Any other origin throws. Browsers share `localhost` cookies across ports, so choose a name of your own. `originCookie(publicOrigin, name)` applies the same rule to any other cookie. In a request, only a space or a tab around a cookie is ignored; every other character belongs to its name or its value.
 
 The value is `<person>.<session id>.<secret>`: the person's id as base64url of its UTF-8, 16 random bytes and 32 random bytes, each as base64url. The stores keep only the SHA-256 of the secret, taken over its 43 ASCII characters and not over the 32 bytes they encode: the secret `A` repeated 43 times hashes to `0f007385b6f9d4b7eeb2748605afe1a984a0a3bfa3f014d09e2a784ce9e5cd1a`. A person's id is any non-empty, well-formed string of at most 256 bytes of UTF-8.
 
@@ -473,11 +473,11 @@ A passkey belongs to one domain. One made for a `relyingParty.id` never works fo
 
 ### What the application does itself
 
-- **Limits**: limit how often one address may try, before the handler, on every route.
+- **Limits**: limit how often one address may try, before the handler, on every route. Count an IPv6 `/64` as one address.
 - **Codes**: send an invite code privately, because whoever has it can join. Show a recovery code once, only to its person, and never log either.
 - **Transport**: serve every page and route over HTTPS. Browsers offer passkeys only there, and on `localhost`.
 - **Framing**: forbid other sites to frame the pages with these forms, with `Content-Security-Policy: frame-ancestors 'none'`.
-- **Other sessions**: removing a passkey or using a recovery code leaves the person's other sessions signed in. Call `sessions.endOthers` when the person wants them ended, for example because a device was lost.
+- **Other sessions**: removing a passkey or using a recovery code leaves the person's other sessions signed in. Call `sessions.endOthers` when the person wants them ended, for example because a device was lost. It keeps the current session, so if that session's own cookie was copied, call `sessions.endAll` and let them sign in again. After a theft, the person also makes a new recovery code and looks through their passkeys for one they don't know.
 - **A lost answer**: when the answer to a join never arrives, the person has joined but never saw their recovery code. Tell them to sign in with the new passkey and make a new code.
 - **Kinds of authenticator**: `authenticator_id` is what the device says about itself, and nothing proves it. Use it for a name and never for a decision.
 - **Shared storage**: two applications that share the storage and use the same person ids also share `ways-in:<person>`. Give each application a storage of its own.
@@ -500,7 +500,7 @@ A JSON route answers 200 with `status: 'ok'`, or 400 with `error`. A form route 
 - `expired`: the invite expired, or the attempt took over five minutes, was already used, or began in another browser.
 - `passkey-failed`: the passkey didn't verify, or was removed. On Postgres it also covers a database too busy to finish, so ask the person to try again or to choose another way.
 - `wait`: another request is using the recovery code, or Postgres was too busy to finish. The code may still be good, so ask the person to try again in a minute, and never tell them that it is wrong. A code that was replaced while it was in use, or whose person was deleted, answers this once, too. The next try says `invalid-code`.
-- `recent-sign-in-required`: adding, removing and making a recovery code need a sign-in in the last ten minutes. Send the person through `/passkey/verify` with the `purpose` `confirm`. An addition answers this, too, when the session ended before it was done.
+- `recent-sign-in-required`: adding, removing and making a recovery code need a sign-in in the last ten minutes. Send the person through `/passkey/verify` with the `purpose` `confirm`. An addition and a new recovery code answer this, too, when the session ended before they were done.
 - `last-way-in`: nothing else would let the person in.
 - `refused`: the request was malformed, or `startSession` refused.
 
@@ -523,7 +523,9 @@ for (const { id, name, lastUsedAt } of await service.listPasskeys(session.person
 
 Show the person their `recoveryCode` when they join, because nothing returns it again. When the person joined but no session could be started, the answer carries the code with `signedIn: false`.
 
-A recovery code signs a person in once. It is held while the session starts, marked used once it has, and given back when it didn't. If the process stops in between, the code works again after a minute. `makeRecoveryCode` replaces it and `recoveryCodeStatus` says when it was made and used.
+A recovery code signs a person in once. It is held while the session starts, marked used once it has, and given back when it didn't. If the process stops in between, the code works again after a minute. The one exception to once is a database that fails twice while the code is being marked used: the person stays signed in, and the code works once more after a minute. `recoveryCodeStatus` says when it was made and used.
+
+`makeRecoveryCode(session)` replaces the code. It takes the session as `sessions.lookup` returned it, and only a session that hasn't ended gets a code. One that ended before the call leaves the old code as it is. When the session ends during the call, the new code is deleted and the old one is gone too, so the person has no recovery code until they sign in and make one. After a rejection or a `wait` the old code may be gone as well, and nobody was given the new one, so the person makes another. If two sessions make a code at the same moment, at most one of the codes works. Check `recoveryCodeStatus`: `null` means that neither does, and the person makes another.
 
 `startSession` decides who gets a session, for all four ways of proving oneself. An application that deletes people needs one that refuses them, as both examples show: check first, then call `startVerifiedSession(sessions)`. Only an application that never deletes anyone can leave it out.
 
@@ -534,12 +536,12 @@ Run `purge()` now and then to clear out attempts that nobody finished.
 `deleteAll(personId)` deletes a person's passkeys, codes and used invite. That alone doesn't keep someone out who is signed in and sending requests at that moment. These five steps do, in this order, as `deleteMember` above shows:
 
 1. Record in the application's own table that the person is deleted. `startSession` refuses them from then on, for good, so keep that record.
-2. `sessions.endAll(personId)` ends the sessions they have.
+2. `sessions.endAll(personId)` ends the sessions they have, which only signs them out sooner, because step 4 would end them too.
 3. `deleteAll(personId)` deletes what they could sign in with. A route that starts a session at that moment looks for the passkey or the code again, and sends no cookie without it.
 4. `sessions.endAll(personId)` again ends a session that started since the first time.
 5. `deleteAll(personId)` again deletes a passkey that such a session added.
 
-If a step fails, run all of them again. `deleteAll` can fail with "changed too often at once" when the person sends many requests. A request that was still on its way can leave a row behind even then, most often a recovery code. It lets nobody in: the refusal in `startSession` is what keeps the person out. Calling `deleteAll` once more later deletes the row.
+If a step fails, run all of them again. `deleteAll` can fail with "changed too often at once" when the person sends many requests. A request that was still on its way can leave a row behind even then. It lets nobody in: the refusal in `startSession` is what keeps the person out. Calling `deleteAll` once more later deletes the row.
 
 ### Ways in
 

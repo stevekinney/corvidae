@@ -21,6 +21,10 @@ import {
   type EditorWorld,
   openEditorWorld,
 } from './testing/definition-editor-bureau.test-support.ts';
+import {
+  deleteUnrecorded,
+  dropDeletionRecord,
+} from './testing/unrecorded-deletion.test-support.ts';
 import { createVendorCatalog } from './testing/vendor-catalog.test-support.ts';
 
 const CAROL = 'api-key:carol';
@@ -155,6 +159,8 @@ describe('who shaped a chat', () => {
     await changeWriter(world, ALICE);
     await world.bureau.contexts.delete(first.chat);
     expect(await world.storage.get(`${CHATS}again`)).toBeNull();
+    // The id is used again only in a store without a record of the deletion.
+    await dropDeletionRecord(world.bureau, first.chat);
 
     const second = await turn(world, ALICE, 'again');
 
@@ -175,7 +181,7 @@ describe('who shaped a chat', () => {
     storage.conditionalBatch = async (...parameters: Parameters<typeof write>) => {
       if (!replaced && parameters[1].some(({ key }) => key === `${CHATS}replaced`)) {
         replaced = true;
-        await world.bureau.contexts.delete(first.chat);
+        await deleteUnrecorded(world.bureau, first.chat);
         await turn(world, ALICE, 'replaced');
       }
       return write(...parameters);
@@ -235,7 +241,7 @@ describe('who shaped a chat', () => {
   it('is not known to a run of an earlier chat under the same id', async () => {
     const world = await start();
     const first = await turn(world, ALICE, 'remade');
-    await world.bureau.contexts.delete('remade');
+    await deleteUnrecorded(world.bureau, 'remade');
     await turn(world, ALICE, 'remade');
 
     expect(await first.answer()).toEqual(UNKNOWN);

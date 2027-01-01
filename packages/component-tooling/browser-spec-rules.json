@@ -79,6 +79,10 @@
       { "name": "firefox-menus", "device": "Desktop Firefox" },
       { "name": "webkit-menus", "device": "Desktop Safari" }
     ],
+    "carousel-drag.playwright.ts": [
+      { "name": "firefox-carousel-drag", "device": "Desktop Firefox" },
+      { "name": "webkit-carousel-drag", "device": "Desktop Safari" }
+    ],
     "unhydrated-speed-dial.playwright.ts": [
       { "name": "firefox-speed-dial", "device": "Desktop Firefox" },
       { "name": "webkit-speed-dial", "device": "Desktop Safari" }

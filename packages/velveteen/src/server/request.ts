@@ -24,6 +24,8 @@ export function createEvent(
   const jar = parseRequestCookies(request.headers.get("cookie") ?? "");
   type CookieScope = {
     cookie: ServerCookie;
+    /** The value as a nested response sent it. Without one, `cookies.set` gave the value. */
+    sent: string | undefined;
     path: string;
     secure: boolean;
     domain?: string | undefined;
@@ -47,12 +49,14 @@ export function createEvent(
     cookie: ServerCookie,
     source: URL,
     defaultPath: string,
+    sent?: string,
   ) => {
     if (!domainMatches(cookie.domain, source.hostname)) return;
     const path = cookie.path ?? defaultPath;
     const key = scopeKey(cookie.name, path, cookie.domain);
     cookieScopes.set(key, {
       cookie,
+      sent,
       path,
       secure: cookie.secure ?? false,
       domain: cookie.domain,
@@ -117,9 +121,9 @@ export function createEvent(
             const scopedNames = new Set(
               [...cookieScopes.values()].map(({ cookie }) => cookie.name),
             );
-            const ambientCookies = [...jar]
-              .filter(([name]) => !scopedNames.has(name))
-              .map(([name, cookie]) => `${name}=${cookie}`);
+            const ambientCookies = jar.received
+              .filter(({ name }) => !scopedNames.has(name))
+              .map(({ pair }) => pair);
             const scoped = [...cookieScopes.values()]
               .filter((scope) => {
                 const { cookie } = scope;
@@ -138,7 +142,10 @@ export function createEvent(
                 return true;
               })
               .toSorted((left, right) => right.path.length - left.path.length)
-              .map(({ cookie }) => `${cookie.name}=${cookie.value}`);
+              .map(
+                ({ cookie, sent }) =>
+                  `${cookie.name}=${sent ?? encodeURIComponent(cookie.value)}`,
+              );
             const value = [...scoped, ...ambientCookies].join("; ");
             if (value) {
               candidate.headers.set("cookie", value);
@@ -177,7 +184,7 @@ export function createEvent(
             ? responsePath.slice(0, responsePath.lastIndexOf("/")) || "/"
             : "/";
           if (!/(?:^|;)\s*path\s*=/i.test(header)) cookie.path = defaultPath;
-          storeCookie(cookie, responseURLObject, defaultPath);
+          storeCookie(cookie, responseURLObject, defaultPath, cookie.value);
         }
       };
       const network: Fetch = async (networkInput, networkOptions) => {
