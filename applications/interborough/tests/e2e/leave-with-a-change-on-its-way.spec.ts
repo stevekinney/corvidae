@@ -6,6 +6,7 @@
  * change the Access tab can't send yet, or one too large to outlive the page, makes the tab ask
  * first. A change made over an earlier state of the agent is sent once and refused.
  */
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import type { APIRequestContext, BrowserContext, Page } from '@playwright/test';
 
 import { AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
@@ -583,7 +584,7 @@ test.describe('the question of the Access tab ends once every change is answered
       request,
     }) => {
       const id = `e2e-leave-refused-${String(width)}-${motion}`;
-      await page.setViewportSize({ width, height: 800 });
+      await resizeAndSettle(page, { width, height: 800 });
       await page.emulateMedia({ reducedMotion: motion });
       await createAgentFile(request, id, { tools: [] });
       try {
@@ -638,7 +639,7 @@ test.describe('the question of the Access tab ends once every change is answered
       request,
     }) => {
       const id = `e2e-leave-saved-${String(width)}-${motion}`;
-      await page.setViewportSize({ width, height: 800 });
+      await resizeAndSettle(page, { width, height: 800 });
       await page.emulateMedia({ reducedMotion: motion });
       await createAgentFile(request, id, { tools: [] });
       try {
