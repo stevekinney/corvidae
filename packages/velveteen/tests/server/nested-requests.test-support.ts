@@ -674,6 +674,7 @@ describe("Set-Cookie of a nested response", () => {
     ["Max-Age=60; Max-Age=x", undefined],
     ["Max-Age=x; Max-Age=60", "2"],
     ["Max-Age=-1; Max-Age=060", "2"],
+    ["Max-Age=0; Max-Age= 60\t", "2"],
   ] as const)
     test(`reads the last Max-Age of ${ages}`, async () => {
       const { cookies, next } = await receive(

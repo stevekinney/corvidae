@@ -83,8 +83,22 @@ async function visit(
     ...options,
     hooks: {
       ...(handleFetch ? { handleFetch } : {}),
-      handle: ({ event }) =>
-        event.url.pathname === "/page" ? ask(event) : arrive(event.request),
+      handle: ({ event, resolve }) => {
+        if (event.url.pathname === "/page") return ask(event);
+        return event.url.pathname.startsWith("/mounted")
+          ? resolve(event)
+          : arrive(event.request);
+      },
+    },
+    mounts: {
+      // A mount receives its own path, so the address that was asked is put together again.
+      "/mounted": () => (request: Request) =>
+        arrive(
+          new Request(
+            `${origin}/mounted${new URL(request.url).pathname}`,
+            request,
+          ),
+        ),
     },
   });
   const network = spyOn(globalThis, "fetch").mockImplementation((async (
@@ -302,6 +316,47 @@ describe("a nested request that is redirected", () => {
     expect(
       (await answer(undefined, needsSession, undefined, own[0])).status,
     ).toBe(200);
+  });
+
+  test("over a foreign address is refused as a write to a mount, and reads it without headers", async () => {
+    const mounted = `${origin}/mounted/save`;
+    const write = { method: "POST", body: "a" };
+    const refused = await answer(write, along([foreign[0], mounted], 307));
+    expect(refused.status).toBe(403);
+    expect(refused.arrivals.map(({ url }) => url)).toEqual([foreign[0]]);
+
+    const read = await answer(undefined, along([foreign[0], mounted], 302));
+    expect(read.status).toBe(200);
+    expect(read.arrivals.map(withoutHeaders).at(-1)).toEqual({
+      url: mounted,
+      method: "GET",
+      body: "",
+      ...none,
+    });
+
+    const direct = await answer(
+      write,
+      along([own[0], mounted], 307),
+      undefined,
+      own[0],
+    );
+    expect(direct.status).toBe(200);
+    expect(direct.arrivals.at(-1)?.cookie).toBe(person.cookie);
+  });
+
+  test("over a foreign address keeps the cookies of an answer that the application returns itself", async () => {
+    const sent = ["session=; Max-Age=0", "theme=dark; Path=/"];
+    const { response } = await visit(
+      (event) => event.fetch(foreign[0]),
+      (request) => {
+        const answered = along([foreign[0], own[0]], 302)(request);
+        if (isOwn(request.url))
+          for (const header of sent)
+            answered.headers.append("set-cookie", header);
+        return answered;
+      },
+    );
+    expect(response.headers.getSetCookie()).toEqual(sent);
   });
 
   test("over a foreign address leaves the person's cookies as they are", async () => {
