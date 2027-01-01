@@ -40,7 +40,7 @@ import {
   agentGuardrailSelectionsSchema,
 } from './agent-file';
 import { resolveModelDescriptor } from './agent-file-catalog';
-import type { AgentFileSaveOptions } from './agent-file-writer';
+import type { AgentExpectedState, AgentFileSaveOptions } from './agent-file-writer';
 import {
   type AgentOverrides,
   type AgentOverrideState,
@@ -95,12 +95,13 @@ export interface CodeAgentOverrides {
    * `invalid-guardrail-configuration` for a configuration its schema refuses (COR-2118),
    * `invalid-frontmatter` for an interceptor listed twice and `reference-unresolved` for one no
    * plugin contributes (COR-2253), and with
-   * `AgentFileConflictError` when the overrides changed since; each writes nothing.
+   * `AgentFileConflictError` when the overrides changed since, or were saved again as another
+   * version than `options.expectedRevision` names (COR-3748); each writes nothing.
    */
   save(
     id: string,
     overrides: AgentOverrides,
-    options: { readonly expectedHash: string } & AgentFileSaveOptions,
+    options: AgentExpectedState & AgentFileSaveOptions,
   ): Promise<AgentOverrideWriteResult>;
   /**
    * COR-3421 — who last edited code agent `id`, or its override version `version`; `undefined`
@@ -535,10 +536,9 @@ export function createCodeAgentOverrides(options: CodeAgentOverridesOptions): Co
     checkEscalations(overrides, options.contributions);
   }
 
-  const saveOptionsOf = (
-    writeOptions: { readonly expectedHash: string } & AgentFileSaveOptions,
-  ) => ({
+  const saveOptionsOf = (writeOptions: AgentExpectedState & AgentFileSaveOptions) => ({
     expectedHash: writeOptions.expectedHash,
+    expectedVersion: writeOptions.expectedRevision,
     savedBy: ownerOrLocal(writeOptions.savedBy),
     owner: ownerOrLocal(undefined),
   });

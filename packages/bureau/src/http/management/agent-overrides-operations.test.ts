@@ -272,6 +272,26 @@ describe('bureau.agents.overrides', () => {
     ).toHaveLength(1);
   });
 
+  it('refuses a save that names an earlier version of the same overrides (COR-3748)', async () => {
+    const served = await serve();
+    const none = await currentHash(served);
+    const update = (expectedHash: unknown, expectedVersion: unknown, overrides: object) =>
+      callAs(served.owner, 'bureau.agents.overrides.update', {
+        id: 'alpha',
+        expectedHash,
+        expectedVersion,
+        overrides,
+      });
+
+    const first = await update(none, null, { limits: { steps: 20 } });
+    expect(first.result).toMatchObject({ version: 1 });
+    const back = await update(first.result?.['hash'], 1, {});
+    expect(back.result).toMatchObject({ hash: none, version: 2 });
+
+    const refused = await update(none, null, { limits: { steps: 20 } });
+    expect(refused.error?.data).toMatchObject({ httpStatus: 409, currentRevision: none });
+  });
+
   it('refuses an agent file and an unknown agent, and a tool the deployment lacks', async () => {
     const served = await serve();
     await seed(served);

@@ -115,6 +115,7 @@ import {
   type AgentFileDefinitionInput,
   type AgentFileIssue,
   type AgentFileProblem,
+  AgentFileConflictError,
   AgentFileError,
   AgentSnapshotError,
   agentFileInputOf,
@@ -261,6 +262,12 @@ export interface AgentFileDetail extends AgentListing {
    * the file records no source.
    */
   readonly fromNow?: string | null | undefined;
+  /**
+   * COR-3748 — the revision recorded for the file as it is, which a save names as its
+   * `expectedRevision`, or `null` when none is recorded. Unlike `definitionRevision`, a file that
+   * waits for its setup has it. Absent for a code agent.
+   */
+  readonly savedRevision?: number | null | undefined;
   /** The file's exact text, or `null` when its bytes could not be read as UTF-8. */
   readonly text: string | null;
   /** What the frontmatter and body parse to, or `null` when the file does not parse. */
@@ -2569,6 +2576,81 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
     }
   }
 
+  /**
+   * COR-3748 — the hash the revision record of `entry` holds, or `undefined` for a file that can't
+   * have one: it doesn't parse, or a document it lists can't be read.
+   */
+  function recordedHashOf(entry: FileEntry): string | undefined {
+    const { definition, documents } = entry;
+    if (definition === undefined) return undefined;
+    if ((definition.references ?? []).length > 0 && documents === undefined) return undefined;
+    return entry.identity ?? entry.hash;
+  }
+
+  /**
+   * COR-3748 — the revision recorded for `entry` as it is, or `null`: what a save over it names. For
+   * a file the last scan settled that is the revision it runs at, and the record isn't read. A save
+   * compares the record itself, and one refused has this catalog read it.
+   */
+  async function savedRevisionOf(entry: FileEntry): Promise<number | null> {
+    const hash = recordedHashOf(entry);
+    if (hash === undefined) return null;
+    const known = recorded.get(entry.id);
+    if (known?.hash === hash && known.revision === entry.definitionRevision) return known.revision;
+    try {
+      const record = await revisions.read(entry.id);
+      return record?.hash === hash ? record.revision : null;
+    } catch (error) {
+      options.diagnose(`Could not read the revision of agent file "${entry.id}".`, error);
+      return null;
+    }
+  }
+
+  /**
+   * COR-3748 — see `recordRevision` of the writer. A scan records a file that loads; this records one
+   * that only waits for its setup too, as a save can replace it all the same. Like a scan, it names a
+   * saver only for the bytes a save declared, so a file as a hand left it is recorded as nobody's.
+   */
+  async function recordRevision(
+    id: string,
+    hash: string,
+    past: number | undefined,
+  ): Promise<{ readonly found: number | null; readonly recorded: number | null }> {
+    try {
+      if (directoryWatcher.entries().get(id)?.hash !== hash) await refresh();
+      const entry = directoryWatcher.entries().get(id);
+      if (entry?.hash !== hash) {
+        throw new AgentFileConflictError(
+          'agent-file-changed',
+          `The file for "${id}" has changed since it was read.`,
+          entry?.hash,
+        );
+      }
+      const identity = recordedHashOf(entry);
+      if (identity === undefined) return { found: null, recorded: null };
+      const { definition, documents } = entry;
+      const before = await revisions.read(id);
+      const record = await revisions.advance(id, identity, {
+        version: versionOf(id, hash, definition!, documents),
+        past,
+      });
+      // An agent built at another revision is built again at the one recorded.
+      const { definitionRevision } = entry;
+      if (definitionRevision !== undefined && definitionRevision !== record.revision) {
+        await refresh();
+      }
+      return {
+        found: before?.hash === identity ? before.revision : null,
+        recorded: record.revision,
+      };
+    } catch (error) {
+      if (!(error instanceof AgentFileConflictError)) {
+        options.diagnose(`Could not record the revision of agent file "${id}".`, error);
+      }
+      throw error;
+    }
+  }
+
   /** COR-3670 — see {@link AgentFileCatalog.documentsSavedBy}. */
   async function documentsSavedBy(
     id: string,
@@ -2763,6 +2845,10 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
       return undefined;
     },
     refresh: directoryWatcher.reload,
+    recordRevision,
+    async lastRevision(id) {
+      return (await revisions.read(id))?.revision;
+    },
     expectSave(id, hash, savedBy) {
       const key = `${id}:${hash}`;
       savers.set(key, ownerOrLocal(savedBy));
@@ -2919,6 +3005,7 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
         }
         return {
           ...toListing(entry),
+          savedRevision: await savedRevisionOf(entry),
           text: text ?? null,
           definition: entry.definition ?? null,
           ...(entry.documents === undefined

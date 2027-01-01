@@ -93,6 +93,9 @@ export interface AgentRevisionStore {
    * this call raises (see `agent-version-store.ts`). It is not recorded when the call raises
    * nothing: the record already describes `hash`, or `defer` answered `true`, or another writer
    * raised the revision first.
+   *
+   * `options.past` is the revision of a file that is gone, for one made again under `id`: while the
+   * record still holds it, the revision is raised though the content is the same.
    */
   advance(id: string, hash: string, options?: AdvanceOptions): Promise<AgentRevisionRecord>;
 }
@@ -103,6 +106,8 @@ export interface AdvanceOptions {
   readonly defer?: ((current: AgentRevisionRecord) => boolean) | undefined;
   /** The version to record with the revision this call raises. */
   readonly version?: AgentVersionInput | undefined;
+  /** The revision the one this call records must be past, though the record describes `hash`. */
+  readonly past?: number | undefined;
 }
 
 export interface AgentRevisionStoreOptions {
@@ -216,7 +221,7 @@ export function createAgentRevisionStore(options: AgentRevisionStoreOptions): Ag
         // The condition is the text exactly as it was read, not an encoding of the parsed record.
         const text = await readText(id);
         const current = text === null ? undefined : parse(id, text);
-        if (current?.hash === hash) return current;
+        if (current?.hash === hash && current.revision !== advanceOptions?.past) return current;
         if (current !== undefined && advanceOptions?.defer?.(current) === true) return current;
         const next: AgentRevisionRecord = { revision: (current?.revision ?? 0) + 1, hash };
         if (!Number.isSafeInteger(next.revision)) {

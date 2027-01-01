@@ -105,6 +105,15 @@ const updateInput = z.object({
     .describe(
       'The `hash` of the overrides the caller read; overrides that changed since are a `StaleRevision` fault and nothing is written.',
     ),
+  expectedVersion: z
+    .number()
+    .int()
+    .positive()
+    .nullable()
+    .optional()
+    .describe(
+      'The `version` of the overrides the caller read, `null` for an agent nobody changed. Another version in force is a `StaleRevision` fault and nothing is written, also when its `hash` is the same. Omitted, only the hash is compared.',
+    ),
   overrides: agentOverridesInputSchema.describe(
     'The whole set of overrides to save; a key left out or `null` is not overridden, and the agent’s own value applies.',
   ),
@@ -147,6 +156,7 @@ export const agentOverridesUpdateOperation = defineOperation<
       }
       const result = await definitions.agents.overrides.save(input.id, overrides, {
         expectedHash: input.expectedHash,
+        expectedRevision: input.expectedVersion,
         savedBy: ownerOfPrincipal(principal),
         approvalChanges: approvalChangesOf(principal),
       });

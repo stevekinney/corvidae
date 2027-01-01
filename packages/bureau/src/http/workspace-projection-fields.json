@@ -264,6 +264,7 @@
     "$.referenceSizes|anyOf[0][].path",
     "$.referenceSizes|anyOf[0][].size",
     "$.runtime",
+    "$.savedRevision",
     "$.source",
     "$.state",
     "$.text",
@@ -374,7 +375,7 @@
     "$.revisions[].hash",
     "$.revisions[].lastRunAt"
   ],
-  "output:bureau.agents.definitions.update": ["$.hash", "$.id"],
+  "output:bureau.agents.definitions.update": ["$.hash", "$.id", "$.savedRevision"],
   "output:bureau.agents.disable": [
     "$|anyOf[0].dryRun",
     "$|anyOf[0].effects",
