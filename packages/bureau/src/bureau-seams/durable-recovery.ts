@@ -22,6 +22,7 @@ import type { BureauCore } from './core';
 import type { BureauRecoveryReport } from '../bureau-types/facade';
 import type { BureauSteeringGate } from '../steering';
 import { sessionRunMediaOptions } from '../provider-resolution';
+import { claimUnreadableError } from '../run-launch-error';
 import { type BureauToolbox, type SessionAgentRun } from '../runtime-composition-types';
 import {
   type ClassifyRecoveredRunArgs,
@@ -666,13 +667,24 @@ export function createDurableRecovery<D extends AgentDefinitions>(
       // Whether it canceled a run that was prepared and left. A process that only stalled may launch
       // the run still, and then has it, so the cancel holds only while the run waits for its launch.
       const cancelPrepared = async (runId: string): Promise<boolean> => {
+        let refused: number | null | undefined;
         for (;;) {
           const claim = await durable.engine.claimHolder(runId);
-          const expected = { status: 'pending', claimEpoch: claim?.epoch ?? null } as const;
+          const claimEpoch = claim?.epoch ?? null;
+          if (claimEpoch === refused) {
+            diagnose({
+              level: 'error',
+              scope: 'recovery',
+              message: `[bureau] Left run "${runId}" as it was: ${serializeUnknownError(claimUnreadableError(runId))}`,
+            });
+            return false;
+          }
+          const expected = { status: 'pending', claimEpoch } as const;
           const { status } = await durable.engine.cancel(runId, { expected });
           if (status !== 'changed') return true;
           const record = await durable.engine.get(runId);
           if (record?.status !== 'pending') return false;
+          refused = claimEpoch;
         }
       };
       const cancelNeverLaunched = (runId: string, cancel: Promise<void>): void => {

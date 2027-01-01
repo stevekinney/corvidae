@@ -12,7 +12,7 @@
  * last one. Any other run is given one try, as its reader waits for no other host.
  */
 import type { DurableLaunchFailureOutcome, DurableLaunchObserver } from '@lostgradient/operative';
-import type { WorkflowStatus } from '@lostgradient/weft';
+import type { CancelWorkflowExpectation, WorkflowStatus } from '@lostgradient/weft';
 
 import {
   FIRST_RUN_DID_NOT_START_MESSAGE,
@@ -23,7 +23,7 @@ import {
 import type { AgentDefinitions } from './agent-catalog';
 import { isStoreUnavailable } from './bureau-errors';
 import type { BureauCore } from './bureau-seams/core';
-import { RunLaunchFailedError } from './run-launch-error';
+import { claimUnreadableError, RunLaunchFailedError } from './run-launch-error';
 import { serializeUnknownError } from './serialization';
 
 /** A run whose launch is watched. */
@@ -147,11 +147,15 @@ export function createRunLaunches<D extends AgentDefinitions>(
     return { kind: 'elsewhere' };
   }
 
-  /** How `run` ends, or `undefined` while that cannot be told. Throws when the store does. */
+  /**
+   * How `run` ends, or `undefined` while that cannot be told. Throws when the store does, and when
+   * nothing it reads has changed since a cancel for what was `refused`.
+   */
   async function decide(
     run: LaunchedRun,
     a2aTask: string,
     error: unknown,
+    refused?: CancelWorkflowExpectation,
   ): Promise<DurableLaunchFailureOutcome | undefined> {
     const { runId, contextId } = run;
     const record = await core.tasks.record(runId);
@@ -168,17 +172,22 @@ export function createRunLaunches<D extends AgentDefinitions>(
       const holder = await engine.claimHolder(runId);
       const heldElsewhere = holder?.heldByAnyProcess === true && !holder.heldByThisProcess;
       if (workflow.status !== 'pending' && heldElsewhere) return leave(runId);
+      const expected = { status: workflow.status, claimEpoch: holder?.epoch ?? null };
+      if (refused?.status === expected.status && refused.claimEpoch === expected.claimEpoch) {
+        await leave(runId);
+        throw claimUnreadableError(runId);
+      }
       // Said first, so whoever reads the canceled workflow knows that no caller canceled it.
       if (claim === undefined) {
         marked.add(runId);
         await core.tasks.recordLaunchFailed(runId, true);
       }
-      const canceled = await engine.cancel(runId, {
-        expected: { status: workflow.status, claimEpoch: holder?.epoch ?? null },
-      });
+      const canceled = await engine.cancel(runId, { expected });
       // What was decided on is no longer so: another host took it up or ended it, a caller canceled
       // it, or the launch landed late.
-      if (canceled.status !== 'cancel-requested') return decide(run, a2aTask, error);
+      if (canceled.status !== 'cancel-requested') {
+        return decide(run, a2aTask, error, expected);
+      }
       workflow = await peers.getDurableRun(runId);
     }
     if (workflow === undefined || (workflow !== null && !ENDED.has(workflow.status))) {

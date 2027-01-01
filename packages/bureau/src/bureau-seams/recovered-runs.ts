@@ -58,7 +58,7 @@ import {
 import type { ServerFrame } from '../bureau-types/frames';
 import type { SteeringLogEvent } from '../steering-log';
 import type { TaskRecord } from '../task-registry';
-import { attachRunEventFeed } from '../run-event-feed-attachment.ts';
+import { attachRunEventFeed, disposeRunEventFeed } from '../run-event-feed-attachment.ts';
 import {
   buildTerminalReportFromAbortedEvent,
   buildTerminalReportFromCompletedEvent,
@@ -271,6 +271,20 @@ export function createRecoveredRuns<D extends AgentDefinitions>(
   }
 
   /**
+   * Whether all that this process has of a run is the entry of a launch that failed here, after
+   * which the run was left to another host. When the engine recovers such a run, it has taken it
+   * back from that host, and the run is this process's again.
+   */
+  function wasLeftToAnotherHost(runId: string): boolean {
+    const left = store.getRun(runId);
+    return (
+      left?.status === 'running' &&
+      core.settledLocalRunIds.has(runId) &&
+      !activeRuns.has(left.activeRun)
+    );
+  }
+
+  /**
    * Reattach one run RECOVERED by `engine.recoverAll()` to the live surface
    * (closes seam #5b). Builds a {@link reattachDurableActiveRun} adapter over the
    * already-running handle, wires the SAME terminal session-persistence listeners
@@ -285,7 +299,8 @@ export function createRecoveredRuns<D extends AgentDefinitions>(
    *
    * Idempotent: skips a `runId` already live on this process (the store uses a
    * plain `Map.set`, which would silently overwrite + split-brain a double
-   * register). `recoverDurableRuns` is itself boot-single-shot; this is defense.
+   * register). One that was left to another host is not live here, and its entry
+   * is replaced. `recoverDurableRuns` is itself boot-single-shot; this is defense.
    */
   function reattachRecoveredRun(
     runId: string,
@@ -304,7 +319,11 @@ export function createRecoveredRuns<D extends AgentDefinitions>(
     // started live on this process — neither should reach here, but a silent
     // Map.set overwrite would be a split-brain, so cheap-guard it).
     if (store.getRun(runId)) {
-      return;
+      if (!wasLeftToAnotherHost(runId)) return;
+      // Replaced below, and not removed: a removal tells whoever follows the run that it was deleted.
+      store.deregister(runId);
+      disposeRunEventFeed(runId, runEventFeeds);
+      core.settledLocalRunIds.delete(runId);
     }
     if (!core.liveFramesSubscribed) bootFrameRunIds.add(runId);
     if (sessionIncarnation !== undefined) runSessionIncarnations.set(runId, sessionIncarnation);
@@ -797,7 +816,7 @@ export function createRecoveredRuns<D extends AgentDefinitions>(
       !isAgentRunWorkflowInput(info.input) ||
       info.input.runId !== info.workflowId ||
       !runtime.sessionStore ||
-      store.getRun(info.workflowId)
+      (store.getRun(info.workflowId) && !wasLeftToAnotherHost(info.workflowId))
     ) {
       return;
     }

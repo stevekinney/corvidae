@@ -251,13 +251,13 @@ describe('a run prepared and never launched, recovered at the next boot (COR-297
     const realCancel = Engine.prototype.cancel;
     const cancel = spyOn(Engine.prototype, 'cancel').mockImplementation(async function (
       this: Engine,
-      workflowId: string,
+      ...values: Parameters<Engine['cancel']>
     ) {
-      if (workflowId === run.id) {
+      if (values[0] === run.id) {
         // load-proof: the work these turns let finish runs on in-memory storage and doubles and settles through promise continuations only, so a microtask drain completes it (checked by replacing the turns with one); no timer or I/O is pending
         for (let turn = 0; turn < 5; turn += 1) await yieldToPortableEventLoop();
       }
-      return realCancel.call(this, workflowId);
+      return Reflect.apply(realCancel, this, values);
     });
     cleanups.push(() => cancel.mockRestore());
 
@@ -267,6 +267,23 @@ describe('a run prepared and never launched, recovered at the next boot (COR-297
 
     const task = await restarted.internals.taskRegistry.get(run.id);
     expect(task?.status).toBe('canceled');
+  });
+
+  it('opens, reports the run and leaves it as it was when who holds it cannot be read', async () => {
+    const fixture = newFixture();
+    const run = await prepareWithoutLaunching(fixture.storage);
+    await fixture.storage.put(`wf-owner-holder:${run.id}`, new TextEncoder().encode('garbage'));
+
+    const diagnostics: BureauDiagnostic[] = [];
+    const restarted = await open(fixture.open(), { diagnostics });
+    await restarted.recovery();
+
+    const reported = diagnostics.filter(({ message }) => message.includes(run.id));
+    expect(reported.map(({ level, scope }) => [level, scope])).toEqual([['error', 'recovery']]);
+    expect(reported[0]!.message).toContain('claim');
+    expect(await durableStatus(restarted, run.id)).toBe('pending');
+    const session = await restarted.contexts.get(run.contextId);
+    expect(session?.metadata).toMatchObject({ lastRunId: run.id, lastRunStatus: 'running' });
   });
 
   it('leaves the session alone when another run has taken it over since recovery classified it', async () => {
