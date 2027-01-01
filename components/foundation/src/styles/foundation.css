@@ -75,10 +75,9 @@
   text-size-adjust: none;
 }
 
-:where(html):focus-within {
-  scroll-behavior: smooth;
-}
-
+/* The page never scrolls smoothly by a style. Focus would then start a scroll of up to half a second,
+   and Chromium drops the jump of a link followed meanwhile, or adds the rest of that scroll to it, so
+   Tab and a quick Enter on a tab showed a panel the page never reached (COR-3765). */
 :where(body) {
   min-height: 100dvh;
   background-color: var(--cinder-surface-canvas);
