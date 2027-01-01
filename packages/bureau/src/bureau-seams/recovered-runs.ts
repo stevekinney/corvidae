@@ -276,12 +276,7 @@ export function createRecoveredRuns<D extends AgentDefinitions>(
    * back from that host, and the run is this process's again.
    */
   function wasLeftToAnotherHost(runId: string): boolean {
-    const left = store.getRun(runId);
-    return (
-      left?.status === 'running' &&
-      core.settledLocalRunIds.has(runId) &&
-      !activeRuns.has(left.activeRun)
-    );
+    return store.getRun(runId)?.status === 'running' && core.settledLocalRunIds.has(runId);
   }
 
   /**

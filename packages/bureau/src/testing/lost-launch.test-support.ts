@@ -220,13 +220,13 @@ export function describeLostLaunch(
 
   /**
    * The launch landed unheard and `first` left the run to another host, which then goes in the
-   * middle of the model call. `first` has stayed open.
+   * middle of the model call. `first` has stayed open, and `end` ends the run that it took back.
    */
   async function takenBack(
     { first, store, shared, other, id }: Awaited<ReturnType<typeof firstHost>> & { id: string },
     calls: () => number,
     going: (typeof GOINGS)[number],
-    answer: () => void,
+    end: () => unknown,
   ): Promise<Json> {
     const stopping = stoppingStore(shared);
     const second = await other(LEASE_OVER, {}, stopping.storage);
@@ -235,16 +235,27 @@ export function describeLostLaunch(
     await leftBy(first);
     expect(await stateOf(first, id)).toBe(WORKING);
     const stream = await first.follow('SubscribeToTask', { id });
+    const run = (await runsOf(first, (await readTask(first, id)).contextId)).at(-1)!;
+    const followed = first.bureau.internals.runEventFeeds.get(run)!;
     if (going === 'killed') stopping.leave();
     else await second.bureau.shutdown();
     first.world.runtime.moveTo(4 * LEASE_OVER);
     await takesUp(first, () => calls() === 2);
-    answer();
+    // Whoever follows the events of the run that did not launch is not left to wait for good.
+    expect(followed.signal.aborted).toBe(true);
+    await end();
     const read = await endOf(first, id);
     expect(await endsTold(stream)).toEqual([read.status.state]);
-    // The call that was lost with the other host, and the one that answered.
+    // The call that was lost with the other host, and the one of this host.
     expect(calls()).toBe(2);
     return read;
+  }
+
+  /** The session says what the caller reads. */
+  async function endsCanceled(first: Host, read: Json): Promise<void> {
+    expect(read.status.state).toBe(CANCELED);
+    const session = await first.bureau.internals.sessionStore!.load(read.contextId);
+    expect(session!.metadata).toMatchObject({ lastRunStatus: 'aborted' });
   }
 
   describe(`the launch of the run that goes on after an approval, on ${name}`, () => {
@@ -422,6 +433,14 @@ export function describeLostLaunch(
         expect(task.first.world.charges).toEqual([4242]);
       },
     );
+
+    it('is canceled in the middle of it once its first host has taken it back', async () => {
+      const task = await cutOff('landed', new Promise(() => undefined));
+      const cancel = () => task.first.rpc('CancelTask', { id: task.id });
+      const read = await takenBack(task, () => task.seen.length, 'killed', cancel);
+      await endsCanceled(task.first, read);
+      expect(task.first.world.charges).toEqual([4242]);
+    });
 
     it('is left to the host that stalled when that launches it before the cancel of one that was open', async () => {
       const turn = gate();
@@ -800,6 +819,48 @@ export function describeLostLaunch(
         expect(read.status.state).toBe(COMPLETED);
       },
     );
+
+    it('is canceled in the middle of it once its first host has taken it back', async () => {
+      const task = await cutOff('landed', undefined, new Promise(() => undefined));
+      const cancel = () => task.first.rpc('CancelTask', { id: task.id });
+      await endsCanceled(task.first, await takenBack(task, task.calls, 'killed', cancel));
+    });
+
+    it('goes on in its first host when that launched it, lost it, and took it back', async () => {
+      const turn = gate();
+      const task = await sent(async () => undefined, turn.opened);
+      await waitUntil(() => task.calls() === 1, { message: 'the first host to run it' });
+      const stopping = stoppingStore(task.shared);
+      const other = await task.other(LEASE_OVER, {}, stopping.storage);
+      await takesUp(other, () => task.calls() === 2);
+      await maintain([task.first]);
+      const stream = await task.first.follow('SubscribeToTask', { id: task.id });
+      stopping.leave();
+      task.first.world.runtime.moveTo(4 * LEASE_OVER);
+      await takesUp(task.first, () => task.calls() === 3);
+      // What it has of the run since it launched it still follows it, so it does not hold it twice.
+      expect(task.first.bureau.internals.diagnostics().runningRunCount).toBe(1);
+      turn.open();
+      expect((await endOf(task.first, task.id)).status.state).toBe(COMPLETED);
+      expect(await endsTold(stream)).toEqual([COMPLETED]);
+    });
+
+    it('is not said to have failed while who holds its workflow cannot be read', async () => {
+      const task = await cutOff('refused');
+      const holder = `wf-owner-holder:${task.id}`;
+      const kept = (await task.shared.get(holder))!;
+      await task.shared.put(holder, new TextEncoder().encode('garbage'));
+      await task.store.comeBack();
+      void maintain([task.first]);
+      const unread = ({ scope, message: said }: BureauDiagnostic): boolean =>
+        scope === 'run-launch' && said.includes('claim');
+      await waitUntil(() => task.log.some(unread), { message: 'the claim to be reported' });
+      const record = await task.first.bureau.internals.taskRegistry.record(task.id);
+      expect(record!.launchFailed).toBeUndefined();
+      expect(await stateOf(task.first, task.id)).toBe(WORKING);
+      await task.shared.put(holder, kept);
+      await didNotStart(task, [task.first]);
+    });
 
     it.each([...LOSSES])(
       'fails the task in the next host when its host stops right after it canceled the run, the write %s',

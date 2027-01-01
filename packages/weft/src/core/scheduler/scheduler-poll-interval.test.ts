@@ -5,6 +5,7 @@ import {
   advanceTimersByTime,
   useFakeTimers,
   waitForCondition,
+  yieldToEventLoop,
 } from '@lostgradient/testing/fake-timers';
 import { Engine } from '../engine.ts';
 import type { CleanupWarningEvent } from '../events.ts';
@@ -19,8 +20,13 @@ function createScheduler(pollIntervalMs: number): Scheduler {
 class LeavingStorage extends MemoryStorage {
   away = false;
   refused = 0;
+  /** Waited for by a scan before it looks whether the storage is away. */
+  held: { readonly reached: () => void; readonly released: Promise<void> } | undefined;
 
   override async *scan(prefix: string, options?: ScanOptions): AsyncIterable<[string, Uint8Array]> {
+    const held = this.held;
+    held?.reached();
+    await held?.released;
     if (this.away) {
       this.refused += 1;
       throw new Error('The store could not be reached');
@@ -66,6 +72,34 @@ describe('a poll that cannot read its storage', () => {
     expect(warnings).toEqual([gone, back, gone]);
     await scheduler.stop();
   });
+
+  it.each(['fails', 'succeeds'] as const)(
+    'says nothing when it %s after the scheduler stopped',
+    async (ends) => {
+      const storage = new LeavingStorage();
+      const warnings: string[] = [];
+      const scheduler = new Scheduler({
+        storage,
+        onTimerFired: () => undefined,
+        onWarning: ({ message }) => warnings.push(message),
+        pollIntervalMs: 5,
+      });
+      const told = ends === 'fails' ? [] : ['The store could not be reached'];
+      storage.away = ends === 'succeeds';
+      scheduler.start();
+      await waitForCondition(() => warnings.length === told.length, { label: 'the first polls' });
+      const reached = Promise.withResolvers<void>();
+      const released = Promise.withResolvers<void>();
+      storage.held = { reached: reached.resolve, released: released.promise };
+      await reached.promise;
+      const stopped = scheduler.stop();
+      storage.away = ends === 'fails';
+      released.resolve();
+      await stopped;
+      await yieldToEventLoop();
+      expect(warnings).toEqual(told);
+    },
+  );
 
   it('is told of by an engine as a cleanup warning', async () => {
     const storage = new LeavingStorage();
@@ -114,6 +148,20 @@ describe('a stored timer that cannot be decoded', () => {
       expect(await storage.get(key)).toEqual(garbage);
     },
   );
+});
+
+describe('the next timer that is due', () => {
+  // A host without a poll of its own sleeps until the time this names, or for good without one.
+  it.each([8, 9, 999])('is found behind %i entries that cannot be decoded', async (count) => {
+    const storage = new MemoryStorage();
+    const garbage = new TextEncoder().encode('garbage');
+    for (let index = 0; index < count; index += 1) {
+      await storage.put(`wf-deadline:${String(index).padStart(16, '0')}:bad`, garbage);
+    }
+    const scheduler = new Scheduler({ storage, onTimerFired: () => undefined });
+    await scheduler.schedule({ id: 'due', workflowId: 'one', fireAt: 5_000, kind: 'sleep' });
+    expect(await scheduler.nextDueAt()).toBe(5_000);
+  });
 });
 
 describe('Scheduler.setPollInterval', () => {

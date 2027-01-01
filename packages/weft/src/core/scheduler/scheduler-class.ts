@@ -20,6 +20,7 @@ import {
   readNextTerminalCleanupTimerEntry,
   selectNextTimerSource,
   shouldDeleteTimerIndexWithoutLookup,
+  TIMER_SCAN_LIMIT_PER_SOURCE,
   timerOwnerOf,
 } from './timer-sources.ts';
 
@@ -66,13 +67,6 @@ type TimerScanIterators = {
  * this one was not delivered and nothing about its entry was touched.
  */
 type TimerProcessingResult = 'processed' | 'retry' | 'skipped';
-
-/**
- * Maximum expired timers read per timer source on one scheduler tick.
- * A larger backlog stays durable and is drained by later ticks, bounding
- * per-tick memory and callback work while preserving retry semantics.
- */
-const EXPIRED_TIMER_SCAN_LIMIT_PER_SOURCE = 1_000;
 
 /**
  * Scheduler manages durable timers and polls for expired deadlines.
@@ -324,23 +318,23 @@ export class Scheduler implements Disposable {
     return {
       deadline: this.#storage.scan('wf-deadline:', {
         lt: resolveNonEmptyPrefixRangeEnd(KEYS.deadline(currentTime, '')),
-        limit: EXPIRED_TIMER_SCAN_LIMIT_PER_SOURCE,
+        limit: TIMER_SCAN_LIMIT_PER_SOURCE,
       }),
       delayedStart: this.#storage.scan('wf-delayed:', {
         lt: resolveNonEmptyPrefixRangeEnd(KEYS.delayedStart(currentTime, '')),
-        limit: EXPIRED_TIMER_SCAN_LIMIT_PER_SOURCE,
+        limit: TIMER_SCAN_LIMIT_PER_SOURCE,
       }),
       schedule: this.#storage.scan('schedule-due:', {
         lt: resolveNonEmptyPrefixRangeEnd(KEYS.scheduleTick(currentTime, '')),
-        limit: EXPIRED_TIMER_SCAN_LIMIT_PER_SOURCE,
+        limit: TIMER_SCAN_LIMIT_PER_SOURCE,
       }),
       terminalCleanup: this.#storage.scan('wf-cleanup:', {
         lt: resolveNonEmptyPrefixRangeEnd(KEYS.terminalCleanup(currentTime, '')),
-        limit: EXPIRED_TIMER_SCAN_LIMIT_PER_SOURCE,
+        limit: TIMER_SCAN_LIMIT_PER_SOURCE,
       }),
       teardown: this.#storage.scan('wf-teardown:', {
         lt: resolveNonEmptyPrefixRangeEnd(KEYS.teardownTimer(currentTime, '')),
-        limit: EXPIRED_TIMER_SCAN_LIMIT_PER_SOURCE,
+        limit: TIMER_SCAN_LIMIT_PER_SOURCE,
       }),
     };
   }

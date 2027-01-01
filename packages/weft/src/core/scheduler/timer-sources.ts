@@ -21,6 +21,15 @@ export type TimerSource = {
   ) => Promise<ScannedTimerEntry | null>;
 };
 
+function decodes(value: Uint8Array): boolean {
+  try {
+    decode(value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** The next entry whose value decodes, or `null` when none is left. */
 async function readNextDecoded(
   iterator: AsyncIterator<[string, Uint8Array]>,
@@ -149,8 +158,14 @@ const TIMER_KEY_PREFIXES = [
   'wf-teardown:',
 ] as const;
 
-/** Malformed keys a source's read steps over before it gives up: it never scans a whole source. */
-const EARLIEST_FIRE_SCAN_LIMIT = 8;
+/**
+ * Maximum timers read per timer source in one scan. A larger backlog stays durable and is drained
+ * by later ticks, bounding per-tick memory and callback work while preserving retry semantics.
+ */
+export const TIMER_SCAN_LIMIT_PER_SOURCE = 1_000;
+
+/** How many entries one read for a source's first timer asks for. The first nearly always names it. */
+const FIRST_TIMER_PAGE = 8;
 
 /** The time a timer key names, or `undefined` for a key that names none. */
 function fireAtOfTimerKey(key: string, prefix: string): number | undefined {
@@ -161,25 +176,34 @@ function fireAtOfTimerKey(key: string, prefix: string): number | undefined {
 }
 
 /**
+ * The time of a source's first well-formed timer. Each source is ordered by time in its key, so this
+ * reads a page at a time until it has one, and no further into the source than a tick's scan does.
+ */
+async function readFirstFireAt(storage: Storage, prefix: string): Promise<number | undefined> {
+  let last: string | undefined;
+  for (let read = 0; read < TIMER_SCAN_LIMIT_PER_SOURCE; read += FIRST_TIMER_PAGE) {
+    const before = last;
+    const after = last === undefined ? {} : { gt: last };
+    for await (const [key, value] of storage.scan(prefix, { limit: FIRST_TIMER_PAGE, ...after })) {
+      last = key;
+      const fireAt = fireAtOfTimerKey(key, prefix);
+      if (fireAt !== undefined && decodes(value)) return fireAt;
+    }
+    if (last === before) return undefined;
+  }
+  return undefined;
+}
+
+/**
  * The earliest `fireAt` among the stored timers of every kind, or `undefined` when there are none.
- * Each source is ordered by time in its key, so this reads the first well-formed key of each and
- * never the rest. It only reads: a malformed key is stepped over and left for a tick to remove, and
- * so is an entry that cannot be decoded, which no tick delivers.
+ * It only reads: a malformed key is stepped over and left for a tick to remove, and so is an entry
+ * that cannot be decoded, which no tick delivers.
  */
 export async function readEarliestTimerFireAt(storage: Storage): Promise<number | undefined> {
   let earliest: number | undefined;
   for (const prefix of TIMER_KEY_PREFIXES) {
-    const entries = storage.scan(prefix, { limit: EARLIEST_FIRE_SCAN_LIMIT });
-    const iterator = entries[Symbol.asyncIterator]();
-    for (;;) {
-      const next = await readNextDecoded(iterator, () => undefined);
-      if (next === null) break;
-      const fireAt = fireAtOfTimerKey(next.key, prefix);
-      if (fireAt === undefined) continue;
-      if (earliest === undefined || fireAt < earliest) earliest = fireAt;
-      await iterator.return?.();
-      break;
-    }
+    const fireAt = await readFirstFireAt(storage, prefix);
+    if (fireAt !== undefined && (earliest === undefined || fireAt < earliest)) earliest = fireAt;
   }
   return earliest;
 }
