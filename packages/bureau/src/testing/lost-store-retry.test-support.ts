@@ -588,12 +588,15 @@ export function describeLostStoreAtRetry(
 
       expect(answers).toEqual(Array.from({ length: presses }, () => 200));
       await turn.ended('canceled');
-      expect((await turn.newest()).id).toBe(runId);
+      const stopped = await turn.newest();
+      expect(stopped.id).toBe(runId);
       // A model that was asked already answers nobody, and the same Retry starts no other run.
       release();
       await quietFor(50);
-      expect((await turn.press(turn.first)).runId).toBe(runId);
-      const said = (await turn.rows()).filter((row) => !row.hidden).map((row) => row.content);
+      const again = await turn.press(turn.first);
+      expect(again.runId).toBe(runId);
+      const rows = await turn.rows();
+      const said = rows.filter((row) => !row.hidden).map((row) => row.content);
       expect(said).not.toContain('Hi.');
       expect(turn.calls()).toBeLessThanOrEqual(2);
       expect(await turn.activity()).toBe('idle');
@@ -601,7 +604,8 @@ export function describeLostStoreAtRetry(
       // The chat goes on: a message typed next is answered.
       expect(await turn.sendAgain(runId)).toBe('started');
       await turn.ended('completed');
-      expect((await turn.rows()).at(-1)?.content).toBe('Hi.');
+      const answered = await turn.rows();
+      expect(answered.at(-1)?.content).toBe('Hi.');
     },
   );
 
