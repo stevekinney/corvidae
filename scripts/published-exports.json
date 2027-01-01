@@ -236,6 +236,34 @@
         "./browser-sign-in": {
           "types": "./dist/browser-sign-in.d.ts",
           "default": "./dist/browser-sign-in.js"
+        },
+        "./outbound": {
+          "types": "./dist/outbound.d.ts",
+          "default": "./dist/outbound.js"
+        },
+        "./sessions": {
+          "types": "./dist/sessions.d.ts",
+          "default": "./dist/sessions.js"
+        },
+        "./passkeys": {
+          "types": "./dist/passkeys.d.ts",
+          "default": "./dist/passkeys.js"
+        },
+        "./sql": {
+          "types": "./dist/sql/index.d.ts",
+          "default": "./dist/sql/index.js"
+        },
+        "./sql/d1": {
+          "types": "./dist/sql/d1.d.ts",
+          "default": "./dist/sql/d1.js"
+        },
+        "./sql/postgres": {
+          "types": "./dist/sql/postgres.d.ts",
+          "default": "./dist/sql/postgres.js"
+        },
+        "./browser": {
+          "types": "./dist/browser.d.ts",
+          "default": "./dist/browser.js"
         }
       }
     },
