@@ -42,6 +42,6 @@ export type APIKeysOperationTypes = {
   'api.keys.rotate': {
     readonly input: { readonly id: string };
     readonly output: { readonly id: string; readonly retiresAt: number; readonly secret: string };
-    readonly faults: never;
+    readonly faults: 'Conflict';
   };
 };

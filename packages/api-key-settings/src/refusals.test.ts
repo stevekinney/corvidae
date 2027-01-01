@@ -1,4 +1,8 @@
-import { principalFromJwtClaims, type Principal } from '@lostgradient/backchannel';
+import {
+  principalFromJwtClaims,
+  type OperationHandlerAuthenticate,
+  type Principal,
+} from '@lostgradient/backchannel';
 import { createApiKeys } from '@lostgradient/credentials/api-keys';
 import { MemoryStorage } from '@lostgradient/storage';
 import { describe, expect, it } from 'bun:test';
@@ -10,14 +14,33 @@ type Answer = {
   error?: { code: number; message: string; data: { weftCode: string } };
 };
 
+const signedIn: OperationHandlerAuthenticate = async () => ({
+  method: 'jwt',
+  principal: {
+    ...principalFromJwtClaims({ sub: 'manager' }),
+    workspace: {
+      version: 1,
+      workspaceId,
+      actorId: 'manager',
+      actorKind: 'user',
+      owner: 'owner',
+      membershipRevision: '1',
+      capabilities: ['workspace:use', 'workspace:manage'],
+    },
+  },
+});
+
 /** The settings route over the real key service, with these parts of the host's policy replaced. */
 function settings(
   storage: MemoryStorage,
   host: Partial<ApiKeyManagementHost> = {},
   mayManage: (action: string, subject: string) => boolean = () => true,
+  now: () => number = Date.now,
+  authenticateSession: OperationHandlerAuthenticate = signedIn,
 ) {
   const keys = createApiKeys<Principal>({
     storage,
+    now,
     authorizeManagement: async (_actor, { action, subject }) => mayManage(action, subject),
     resolveAuthority: async (identity) => ({ ...identity, scopes: ['read', 'write'] }),
   });
@@ -30,21 +53,7 @@ function settings(
       overlapCutoff: () => Date.now() + 60_000,
       ...host,
     },
-    authenticateSession: async () => ({
-      method: 'jwt',
-      principal: {
-        ...principalFromJwtClaims({ sub: 'manager' }),
-        workspace: {
-          version: 1,
-          workspaceId,
-          actorId: 'manager',
-          actorKind: 'user',
-          owner: 'owner',
-          membershipRevision: '1',
-          capabilities: ['workspace:use', 'workspace:manage'],
-        },
-      },
-    }),
+    authenticateSession,
     publicOrigin: 'https://app.test',
     guardWrite: async () => true,
   });
@@ -80,6 +89,20 @@ describe('a management call the caller may not make', () => {
       [
         'the manager check',
         settings(storage, { currentManager: async () => false }),
+        [
+          ['list', {}],
+          ['issue', input],
+          ['rotate', { id }],
+          ['revoke', { id }],
+        ],
+      ],
+      [
+        'the manager check, by throwing',
+        settings(storage, {
+          currentManager: async () => {
+            throw new Error('Forbidden');
+          },
+        }),
         [
           ['list', {}],
           ['issue', input],
@@ -140,7 +163,7 @@ describe('a management call the caller may not make', () => {
         answers.push([refuser, method, error?.data.weftCode]);
       }
     expect(answers.filter(([, , code]) => code !== 'Forbidden')).toEqual([]);
-    expect(answers).toHaveLength(19);
+    expect(answers).toHaveLength(23);
     expect(await stored(storage)).toBe(before);
   });
 
@@ -173,6 +196,82 @@ it('refuses a key without a scope and stores nothing', async () => {
   expect(result).toBeUndefined();
   expect(error?.data.weftCode).toBe('InvalidParams');
   expect(JSON.parse(await stored(storage))).toEqual([]);
+});
+
+it('answers Unauthorized to a caller who is not signed in, or what the host answers', async () => {
+  using storage = new MemoryStorage();
+  const as = (authenticate: OperationHandlerAuthenticate) =>
+    settings(storage, {}, undefined, undefined, authenticate);
+  const nobody = as(async () => ({ method: 'public' }));
+  for (const [method, params] of [
+    ['list', {}],
+    ['issue', input],
+    ['rotate', { id: 'any' }],
+    ['revoke', { id: 'any' }],
+  ] as const) {
+    const { error } = await nobody.call(method, params);
+    expect(error?.data.weftCode).toBe('Unauthorized');
+  }
+  const own = as(async () => Response.json({ sign: 'in' }, { status: 401 }));
+  expect(await own.call('list', {})).toEqual({ sign: 'in' } as Answer);
+});
+
+it('leaves a manager check that breaks as a failure, not a refusal', async () => {
+  using storage = new MemoryStorage();
+  const { call } = settings(storage, {
+    currentManager: async () => {
+      throw new Error('The membership store is down');
+    },
+  });
+  const { error } = await call('list', {});
+  expect(error?.data.weftCode).toBe('EngineFailure');
+  expect(JSON.stringify(error)).not.toContain('membership');
+});
+
+it('stores each scope once, and lists each target and its scopes once', async () => {
+  using storage = new MemoryStorage();
+  const { call } = settings(storage, {
+    targets: async () => [
+      { subject: 'mine', label: 'My workshop', scopes: ['read', 'read'] },
+      { subject: 'mine', label: 'My workshop again', scopes: ['read'] },
+    ],
+  });
+  const issued = await call('issue', { ...input, scopes: ['read', 'read'] });
+  const { result } = await call('list', {});
+  expect(result?.keys).toMatchObject([{ id: issued.result!.id, scopes: ['read'] }]);
+  expect(result?.targets).toEqual([{ subject: 'mine', label: 'My workshop', scopes: ['read'] }]);
+});
+
+it('answers Conflict to a rotation of a key that was rotated before or no longer works', async () => {
+  using storage = new MemoryStorage();
+  let clock = Date.now();
+  const { call } = settings(
+    storage,
+    { overlapCutoff: () => clock + 60_000 },
+    undefined,
+    () => clock,
+  );
+  const issue = async (values: object = {}) => {
+    const { result } = await call('issue', { ...input, ...values });
+    return result!.id;
+  };
+  const [rotated, revoked, expired] = [
+    await issue(),
+    await issue(),
+    await issue({ expiresAt: clock + 1_000 }),
+  ];
+  await call('rotate', { id: rotated });
+  await call('revoke', { id: revoked });
+  clock += 2_000;
+  const before = await stored(storage);
+  for (const id of [rotated, revoked, expired]) {
+    const { error } = await call('rotate', { id });
+    expect(error?.data.weftCode).toBe('Conflict');
+  }
+  const refusing = settings(storage, {}, (action) => action !== 'rotate');
+  const { error } = await refusing.call('rotate', { id: revoked });
+  expect(error?.data.weftCode).toBe('Forbidden');
+  expect(await stored(storage)).toBe(before);
 });
 
 it('lists the label a host gives a target, and only what it declares', async () => {
