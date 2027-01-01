@@ -1,0 +1,34 @@
+{
+  "issue": "COR-3754",
+  "branch": "steve/cor-3754-rewritten-requests",
+  "checkedAt": "3b2a784bce3edea4a5c13abd3d06e6a9e34187d8",
+  "briefVersion": "bc7eb6d13cea",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "packages/velveteen/tests/server/nested-requests.test.ts (Bun) and packages/velveteen/tests/workerd/nested-requests.integration.test.ts (workerd), 123 pass each, exit 0: each way to rewrite a request to another host, port, subdomain or scheme, and a redirect afterwards."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "The same table in both runtimes, and request-cookies.test.ts (77 pass) and request-cookies.integration.test.ts (86 pass), unchanged, exit 0."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "The same table: a cookie or authorization header that is set, appended or passed to event.fetch, to an own and to another origin, and beside a second request."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "The same table: ten values, five sets of attributes, several cookies in one response and three deletions. A cookie without a Path gets the path its nested address implies."
+    },
+    {
+      "id": "AC5",
+      "status": "needs-decision",
+      "evidence": "The README says who decides. The existing cookie and fetch tests pass unchanged; one assertion in tests/server/security.test.ts awaits a decision."
+    }
+  ]
+}
