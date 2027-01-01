@@ -392,14 +392,15 @@ const scenario3 = await outcomeOf(async () => {
     },
   );
   expect(child.exitCode, describeChildFailure(child.stdout, child.stderr)).toBe(0);
-  // 23 integration cases, 25 contract cases, 7 durability cases, and the shim's own 5.
-  expect(child.stdout).toContain('# tests 60');
-  expect(child.passCount).toBe(60);
+  // 23 integration cases, 28 contract cases, 7 durability cases, and the shim's own 5.
+  expect(child.stdout).toContain('# tests 63');
+  expect(child.passCount).toBe(63);
   expect(child.stdout).toContain('# skipped 0');
   // Each shared suite registered against the adapter, so a count that matches by coincidence
   // cannot hide one that registered nothing.
   for (const suite of [
     'NodeSQLiteStorage capabilities() conformance',
+    'NodeSQLiteStorage bulk read',
     'NodeSQLiteStorage basic storage contract',
     'NodeSQLiteStorage concurrent conditionalBatch conformance',
     'NodeSQLiteStorage binary and large-scan conformance',
