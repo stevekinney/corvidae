@@ -942,7 +942,9 @@ export function createTaskContinuations<D extends AgentDefinitions>(
       const taskId = record?.a2aTask;
       if (record === undefined || taskId === undefined) return undefined;
       if (taskId === runId) {
-        return record.launchFailed === true ? FIRST_RUN_DID_NOT_START_MESSAGE : undefined;
+        return record.launchFailed === true && record.cancelRequested !== true
+          ? FIRST_RUN_DID_NOT_START_MESSAGE
+          : undefined;
       }
       if (startedAt === undefined) return undefined;
       const session = await runtime.sessionStore?.load(record.contextId);

@@ -57,6 +57,7 @@ import {
 } from '../bureau-errors';
 import { deletedContextRefusal, readContextTombstone } from '../context-tombstone';
 import { reservedStartCapability } from '../reserved-review-recovery.ts';
+import { engineForStartedRuns } from '../started-run-engine';
 import type { BureauSteeringGate } from '../steering';
 import {
   SESSION_AGENT_DEFINITION_HASH_METADATA_KEY,
@@ -1772,7 +1773,10 @@ export function createRunCreation<D extends AgentDefinitions>(
                 // The run is then checkpointed and resumes from its last step after a crash.
                 runtime.durable
                   ? {
-                      engine: runtime.durable.engine,
+                      engine: engineForStartedRuns(
+                        runtime.durable.engine,
+                        () => core.runAdmissionClosed,
+                      ),
                       checkpointStore: runtime.durable.checkpointStore,
                       // COR-625: this run's terminal checkpoint-retention step,
                       // folded into its `closed()`. Memoized per run id, so the

@@ -25,6 +25,7 @@ import { isStoreUnavailable } from './bureau-errors';
 import type { BureauCore } from './bureau-seams/core';
 import { claimUnreadableError, RunLaunchFailedError } from './run-launch-error';
 import { serializeUnknownError } from './serialization';
+import { HOST_CLOSES_REASON } from './started-run-engine';
 
 /** A run whose launch is watched. */
 interface LaunchedRun {
@@ -99,6 +100,9 @@ const LOST_TO_ANOTHER_HOST: ReadonlySet<unknown> = new Set([
 function wasTaken(error: unknown): boolean {
   return error instanceof Error && LOST_TO_ANOTHER_HOST.has(Reflect.get(error, 'code'));
 }
+
+/** Whether the run was stopped because its host closes, and not for a caller. */
+const stoppedByClosing = (signal: AbortSignal): boolean => signal.reason === HOST_CLOSES_REASON;
 
 const ENDED: ReadonlySet<string> = new Set(['completed', 'failed', 'cancelled', 'timed-out']);
 
@@ -200,13 +204,12 @@ export function createRunLaunches<D extends AgentDefinitions>(
       passes: canceledByAnother || wasTaken(error) || isStoreUnavailable(error),
     };
     if (claim === undefined) {
-      // A host that found the run prepared by one that had stopped says so on its record before it
-      // cancels the workflow, so the record is read again here. Without that, a caller canceled it.
-      if (canceledByAnother) {
-        const after = await core.tasks.record(runId);
-        if (after === undefined || after.settled !== undefined) return { kind: 'elsewhere' };
-        if (after.launchFailed !== true) return { kind: 'aborted' };
-      }
+      // Whoever cancels the workflow first says on the record why, so the record is read again here:
+      // a caller asked for it, or a host found the run prepared by one that had stopped.
+      const after = await core.tasks.record(runId);
+      if (after === undefined || after.settled !== undefined) return { kind: 'elsewhere' };
+      const notLaunched = after.launchFailed === true || !canceledByAnother;
+      if (after.cancelRequested === true || !notLaunched) return { kind: 'aborted' };
       return failed(run, FIRST_RUN_DID_NOT_START_MESSAGE, failure);
     }
     const message =
@@ -238,7 +241,7 @@ export function createRunLaunches<D extends AgentDefinitions>(
         // A host that closes stops its runs, which cancels nothing for a caller. It tries once
         // more, and leaves what it cannot decide to the next host.
         const closing = core.runAdmissionClosed;
-        if (signal.aborted && !closing) return { kind: 'aborted' };
+        if (signal.aborted && !stoppedByClosing(signal)) return { kind: 'aborted' };
         const round = rounds;
         try {
           const outcome = await decide(run, a2aTask, error);
@@ -289,7 +292,12 @@ export function createRunLaunches<D extends AgentDefinitions>(
       open.set(run.runId, run);
       return {
         landed: () => over(run.runId, true),
-        failed(error, signal) {
+        async failed(error, signal) {
+          // Whoever stopped the run ends it. A host that closes stops its runs too, but another one
+          // may have a task's run by now, so that is looked into.
+          if (signal.aborted && (run.a2aTask === undefined || !stoppedByClosing(signal))) {
+            return { kind: 'aborted' };
+          }
           tried.add(run.runId);
           return decided(run, error, signal);
         },

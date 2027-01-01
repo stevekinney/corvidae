@@ -348,6 +348,12 @@ export interface TaskRecord {
    */
   readonly launchFailed?: true | undefined;
   /**
+   * `true` once a caller asked to cancel the first run of an A2A task through a host that does not
+   * hold it, written before the workflow is canceled. It wins over `launchFailed`. Absent otherwise.
+   * A host that does not know the field goes by `launchFailed` alone.
+   */
+  readonly cancelRequested?: true | undefined;
+  /**
    * The tools the task was granted when it started (COR-1710), read from `bureau.settings` once
    * and never rebuilt: a task resumed after recovery, or answered after it parked, is offered
    * these, whatever the settings say by then. Absent in a record written before it was kept; such
@@ -3418,7 +3424,15 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
           if (parked !== undefined) return parked;
         }
         if (live === undefined && record.settled === undefined) {
-          // A durable run this process holds no live run for.
+          // A durable run this process holds no live run for. The host that launched it may be
+          // giving the launch up, and reads the canceled workflow before the end is recorded below.
+          if (record.a2aTask === taskId) {
+            await update(taskId, (current) =>
+              current.settled === undefined && current.cancelRequested !== true
+                ? { ...current, cancelRequested: true }
+                : undefined,
+            );
+          }
           const outcome = await host.cancelDurable(taskId);
           if (outcome.status === 'requested') {
             const canceled: { record?: TaskRecord; newlySettled: boolean } = {

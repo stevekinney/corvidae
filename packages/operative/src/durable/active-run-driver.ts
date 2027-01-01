@@ -313,7 +313,7 @@ export async function driveDurableRun(
       reachability.unreachable = true;
       return makeInterruptedRunResult(conversation);
     }
-    if (launchObserver !== undefined && !signal.aborted) {
+    if (launchObserver !== undefined) {
       const outcome = await launchObserver.failed(error, signal);
       if (outcome.kind === 'elsewhere') {
         reachability.unreachable = true;

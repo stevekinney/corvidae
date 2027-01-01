@@ -19,6 +19,7 @@ import { detachBestEffortPromise } from '../bureau-construction-support';
 import { externalTurnSlotsOf } from '../external-runner-agent';
 import { disposeRunEventFeed } from '../run-event-feed-attachment.ts';
 import { serializeUnknownError } from '../serialization';
+import { HOST_CLOSES_REASON } from '../started-run-engine';
 
 /** The callables shutdown reads from elsewhere in `constructBureau`. */
 export interface ShutdownPeers {
@@ -265,7 +266,7 @@ export function createShutdown<D extends AgentDefinitions>(
           detachedRuns.delete(activeRun);
           abortedRunTerminals.push(peers.whenActiveRunTerminal(activeRun));
           runsStoppedByShutdown.add(activeRun);
-          activeRun.abort('Bureau disposed');
+          activeRun.abort(HOST_CLOSES_REASON);
         }
       } else if (policy === 'drain') {
         for (const activeRun of activeRuns) {

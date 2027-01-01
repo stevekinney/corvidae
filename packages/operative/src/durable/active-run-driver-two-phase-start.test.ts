@@ -443,6 +443,50 @@ describe('a fresh durable run started in two phases (COR-297)', () => {
     context.engine[Symbol.dispose]();
   });
 
+  it('asks its launch observer about a launch that failed after the run was aborted', async () => {
+    const context = await buildContext();
+    const realPrepare = context.spy.engine.prepare.bind(context.spy.engine);
+    const launching = Promise.withResolvers<void>();
+    const refuse = Promise.withResolvers<never>();
+    context.spy.engine.prepare = async (...args: Parameters<RegistryAgnosticEngine['prepare']>) => {
+      const prepared = await realPrepare(...args);
+      return {
+        id: prepared.id,
+        release: () => prepared.release(),
+        launch: () => {
+          launching.resolve();
+          return refuse.promise;
+        },
+        abandon: () => prepared.abandon(),
+      };
+    };
+    const asked: unknown[] = [];
+    const { activeRun, events } = startRun(
+      context,
+      'two-phase-observed-abort',
+      new HookRegistry(),
+      {
+        launchObserver: {
+          landed: () => asked.push('landed'),
+          failed: async (_error, signal) => {
+            asked.push(signal.reason);
+            return { kind: 'elsewhere' };
+          },
+        },
+      },
+    );
+    await launching.promise;
+    activeRun.abort('The host closes');
+    const cancels = context.spy.cancels.length;
+    refuse.reject(new Error('launch failed'));
+    await activeRun.result;
+    expect(asked).toEqual(['The host closes']);
+    // Another host has the run: nothing is said of its end, and the driver cancels nothing.
+    expect(events).toEqual([]);
+    expect(context.spy.cancels).toHaveLength(cancels);
+    context.engine[Symbol.dispose]();
+  });
+
   it('never prepares a run aborted before its drive began', async () => {
     const context = await buildContext();
     const { activeRun } = startRun(context, 'two-phase-aborted-before-drive', new HookRegistry());
