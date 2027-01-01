@@ -180,6 +180,8 @@ export type PostgresKeyValueQueries = {
   /** Adds the nullable `updated_at BIGINT` column (milliseconds since the Unix epoch). */
   readonly addWriteTimeColumn: string;
   readonly selectValueByKey: string;
+  /** Reads every key and value of the text array `$1`, without the lock `selectValuesByKeys` takes. */
+  readonly selectKeyValuesByKeys: string;
   /** Writes one value (`$2`) and its write time (`$3`) at a key (`$1`). */
   readonly upsertValueByKey: string;
   /** Reads one key's write time; no row means the key is absent. */
@@ -255,6 +257,7 @@ export function buildPostgresKeyValueQueries(tableReference: string): PostgresKe
     // still adds nothing twice.
     addWriteTimeColumn: `ALTER TABLE ${tableReference} ADD COLUMN IF NOT EXISTS updated_at BIGINT`,
     selectValueByKey: `SELECT value FROM ${tableReference} WHERE key = $1`,
+    selectKeyValuesByKeys: `SELECT key, value FROM ${tableReference} WHERE key = ANY($1::text[])`,
     upsertValueByKey: `INSERT INTO ${tableReference} (key, value, updated_at) VALUES ($1, $2, $3) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = EXCLUDED.updated_at`,
     selectWriteTimeByKey: `SELECT updated_at FROM ${tableReference} WHERE key = $1`,
     deleteValueByKey: `DELETE FROM ${tableReference} WHERE key = $1`,

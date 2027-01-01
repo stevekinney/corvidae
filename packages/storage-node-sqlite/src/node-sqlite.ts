@@ -20,6 +20,8 @@ import {
 } from '@lostgradient/storage';
 import {
   buildSqliteKeyValueRangeSelect,
+  buildSqliteKeyValueSelectByKeys,
+  bulkReadBlocks,
   ConditionalBatchDeadlineExpired,
   runConditionalBatchBody,
   SQLITE_BUSY_TIMEOUT_MS,
@@ -27,6 +29,7 @@ import {
   SQLITE_DELETE_VALUE_BY_KEY,
   SQLITE_SELECT_VALUE_BY_KEY,
   SQLITE_UPSERT_VALUE_BY_KEY,
+  valuesInKeyOrder,
 } from '@lostgradient/storage/sql';
 import {
   createMissingBetterSqlite3Error,
@@ -49,8 +52,8 @@ type NodeSQLiteStoragePersistence = NonNullable<StorageCapabilities['persistence
  * constructor as an actionable error.
  *
  * Unlike `BunSQLiteStorage`, this adapter currently implements only the required
- * Storage methods (`get`, `put`, `delete`, `scan`, `batch`, and
- * `conditionalBatch`). The optional `has`, `keys`, `count`, `deletePrefix`, and
+ * Storage methods (`get`, `put`, `delete`, `scan`, and `batch`), plus
+ * `conditionalBatch` and `getMany`. The optional `has`, `keys`, `count`, `deletePrefix`, and
  * `scoped` helpers fall back to the generic implementations in
  * `@lostgradient/storage`; `deleteRange` falls back to `storageDeleteRange`
  * (also exported from `@lostgradient/storage`). There is no SQL passthrough
@@ -144,6 +147,19 @@ export class NodeSQLiteStorage implements Storage {
     if (!row) return null;
     const value = (row as { value: Uint8Array }).value;
     return new Uint8Array(value);
+  }
+
+  /** The values of `keys` in the order asked, read with one statement per block of keys. */
+  async getMany(keys: readonly string[]): Promise<(Uint8Array | null)[]> {
+    const found = new Map<string, Uint8Array>();
+    for (const block of bulkReadBlocks(keys)) {
+      const { parameters, sql } = buildSqliteKeyValueSelectByKeys(block);
+      for (const row of this.#database.prepare(sql).all(...parameters)) {
+        const typedRow = row as { key: string; value: Uint8Array };
+        found.set(typedRow.key, new Uint8Array(typedRow.value));
+      }
+    }
+    return valuesInKeyOrder(keys, found);
   }
 
   async put(key: string, value: Uint8Array): Promise<void> {
