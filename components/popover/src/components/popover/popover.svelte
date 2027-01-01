@@ -11,6 +11,7 @@
 
 <script lang="ts">
   import type { PopoverProps } from './popover.types.ts';
+  import { keepPressesFromLabel } from './label-presses.ts';
   import { onDestroy, tick, untrack } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import type { Placement } from '@floating-ui/dom';
@@ -779,6 +780,7 @@
   <div
     bind:this={panelElement}
     {@attach dismissOnOutsideMousedown}
+    {@attach keepPressesFromLabel}
     id={panelId}
     popover={browserPlaced ? 'auto' : 'manual'}
     {role}
