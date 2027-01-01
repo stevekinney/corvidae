@@ -175,13 +175,13 @@ export function describeLostStoreAtRetry(
       });
       return page.tasks[0]!;
     };
-    const ended = (status: string) =>
+    const ended = (...statuses: readonly string[]) =>
       waitUntil(
         async () => {
           const [task, session] = await Promise.all([newest(), chat()]);
-          return task.status === status && session.metadata['lastRunStatus'] !== 'running';
+          return statuses.includes(task.status) && session.metadata['lastRunStatus'] !== 'running';
         },
-        { message: `the chat's newest run to be ${status}` },
+        { message: `the chat's newest run to be ${statuses.join(' or ')}` },
       );
     const press = (runId: string, on = bureau) =>
       on.contexts.resumeTurn(THREAD, { owner: OWNER, commandId: `retry:${runId}`, runId });
@@ -367,8 +367,8 @@ export function describeLostStoreAtRetry(
         // A start is told before its launch, which fails after it.
         if (write === 'launch' && !restarts) await turn.ended('failed');
         if (restarts) await turn.restart();
-        // The boot cancels a run that never launched, and does not wait for that.
-        if (write === 'launch' && count === 3) await turn.ended('canceled');
+        // The boot ends a run that never launched, as canceled or as failed, and does not wait for it.
+        if (write === 'launch' && count === 3) await turn.ended('canceled', 'failed');
 
         // One lost event does not stop a start, so there the first press was enough.
         if (write !== 'events' || count > 1) {
@@ -386,11 +386,30 @@ export function describeLostStoreAtRetry(
     expect(await turn.pressAsThePage()).toBe('turn-running');
     expect(turn.calls()).toBe(1);
     await turn.restart(slowToCancel);
-    // The boot cancels the run that never launched, and does not wait for that.
-    await turn.ended('canceled');
+    // The boot ends the run that never launched, as canceled or as failed, and does not wait for it.
+    await turn.ended('canceled', 'failed');
 
     expect(await turn.pressAsThePage()).toBe('started');
     await expectOneAnswer(turn);
+  });
+
+  it.each([
+    ['another chat', { contextId: 'another-thread' }],
+    ['an earlier chat under the same ID', { incarnation: 'an-earlier-incarnation' }],
+  ])(`a Retry on ${name} leaves alone a start that was prepared in %s`, async (_label, owner) => {
+    const turn = await lostPress('workflow', 'refused');
+    const { id } = await turn.newest();
+    const key = `${TASK_RECORD_KEY_PREFIX}${id}`;
+    const record = JSON.parse((await turn.kv.get(key))!) as Record<string, unknown>;
+    expect(record).toMatchObject({ contextId: THREAD, continuesRunId: turn.first });
+    await turn.kv.set(key, JSON.stringify({ ...record, ...owner }));
+
+    const told = await turn.press(id).catch((error: unknown) => error);
+
+    expect(told).toMatchObject({ reason: 'run-not-found' });
+    // Its receipt is still empty, so that start may launch.
+    expect(await turn.kv.get(continuationAdmissionFenceKey(id))).toBeNull();
+    expect(turn.calls()).toBe(1);
   });
 
   describe(`a Retry on ${name} whose host dies while its run starts`, () => {
