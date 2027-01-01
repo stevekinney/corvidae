@@ -203,6 +203,8 @@
   const copiedFile = $derived(
     source.data?.source === 'file' ? (copiedFrom ?? undefined) : undefined,
   );
+  /** That file as the form was filled from it. */
+  let copiedHash: string | undefined;
 
   // What narrows the model field besides the catalog: the host's providers, to name the ones with
   // no key, and the model policy, to leave out what it forbids. The page works without either, and
@@ -405,6 +407,7 @@
           // Reading the source makes nobody the author of its copy (COR-3736): the copy's own page
           // shows the text, and a save there does.
           documents.take({ ...sourceData, textChange: null });
+          copiedHash = sourceData.hash ?? undefined;
           editor = AgentEditorState.copy(
             seed,
             copyIdentifierOf(copiedFrom),
@@ -565,11 +568,13 @@
       saveRequest = request;
       const options = { signal: request.signal, ...documents.shown };
       if (form.mode === 'create') {
+        const from = form.copyOf ?? copiedFile;
         return createAgent(
           form.identifier,
           form.toDefinition(),
           options,
-          form.copyOf ?? copiedFile,
+          from,
+          from === undefined ? undefined : copiedHash,
         );
       }
       if (stagedIdentifier !== null && stagedIdentifier !== form.identifier) {
@@ -770,6 +775,14 @@
 
   /** A save is in flight and the page is still waiting for it: Save shows its loading state. */
   const saving = $derived(save.isPending && !timedOut);
+
+  /** Whether the page says over the form why the last write wasn't made. */
+  const notSaved = $derived(stale || failure !== null || timedOut);
+  let notSavedReasons = $state<HTMLElement>();
+  // The Save that was refused, or refused again, may be far below the reason.
+  $effect(() => {
+    if (!saving && notSaved) notSavedReasons?.scrollIntoView?.({ block: 'nearest' });
+  });
   const busy = $derived(saving || removal.isPending || referenceUpload.isPending);
 
   /**
@@ -1045,31 +1058,40 @@
     </p>
   {/if}
 
-  {#if stale}
-    <Alert variant="warning">
-      <p class="weft-agent-editor__alert-title">{copy.stale.title}</p>
-      <p class="weft-agent-editor__alert-body">{copy.stale.description}</p>
-      <Button variant="secondary" onclick={() => void reload()} label={copy.stale.action} />
-    </Alert>
-  {/if}
+  {#if notSaved}
+    <div class="weft-agent-editor__not-saved" bind:this={notSavedReasons}>
+      {#if stale}
+        <Alert variant="warning">
+          <p class="weft-agent-editor__alert-title">{copy.stale.title}</p>
+          <p class="weft-agent-editor__alert-body">{copy.stale.description}</p>
+          <Button variant="secondary" onclick={() => void reload()} label={copy.stale.action} />
+        </Alert>
+      {/if}
 
-  <!-- Above the form, so above the Name field: what typed is still in the form below (row 42w). -->
-  {#if failure !== null}
-    <Alert variant="danger" dismissible onDismiss={() => (failure = null)}>
-      <p class="weft-agent-editor__alert-title">{failure.title}</p>
-      <p class="weft-agent-editor__alert-body">{failure.message}</p>
-    </Alert>
-  {/if}
+      <!-- Above the form, so above the Name field: what typed is still in the form below (row 42w). -->
+      {#if failure !== null}
+        <Alert variant="danger" dismissible onDismiss={() => (failure = null)}>
+          <p class="weft-agent-editor__alert-title">{failure.title}</p>
+          <p class="weft-agent-editor__alert-body">{failure.message}</p>
+        </Alert>
+      {/if}
 
-  <!-- No answer in time: never "saved", and nothing typed is lost (row 14x). -->
-  {#if timedOut}
-    <Alert variant="warning" data-testid="agent-save-timed-out">
-      <p class="weft-agent-editor__alert-body">{copy.newAgent.timedOut}</p>
-      {#snippet actions()}
-        <Button variant="secondary" data-changes onclick={submit} label={copy.newAgent.tryAgain} />
-        <Button variant="ghost" onclick={cancel} label={copy.cancelAction} />
-      {/snippet}
-    </Alert>
+      <!-- No answer in time: never "saved", and nothing typed is lost (row 14x). -->
+      {#if timedOut}
+        <Alert variant="warning" data-testid="agent-save-timed-out">
+          <p class="weft-agent-editor__alert-body">{copy.newAgent.timedOut}</p>
+          {#snippet actions()}
+            <Button
+              variant="secondary"
+              data-changes
+              onclick={submit}
+              label={copy.newAgent.tryAgain}
+            />
+            <Button variant="ghost" onclick={cancel} label={copy.cancelAction} />
+          {/snippet}
+        </Alert>
+      {/if}
+    </div>
   {/if}
 
   {#if loadFailed}
@@ -1370,6 +1392,12 @@
   .weft-agent-editor__copied {
     margin: 0;
     color: var(--cinder-text-muted);
+  }
+
+  .weft-agent-editor__not-saved {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cinder-space-4);
   }
 
   .weft-agent-editor__alert-title {

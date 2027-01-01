@@ -12,25 +12,28 @@
 
   import { AGENT_SETUP_COPY } from '~/src/application/copy/agents.ts';
   import type { AgentDocument, AgentTextChange } from '~/src/lib/agent-definitions.ts';
-  import { instructionPatch } from '~/src/routes/audit/audit-diff.ts';
+  import { filePatches } from '~/src/routes/audit/audit-diff.ts';
 
   interface Props {
+    /** The agent's identifier, which names its file. */
+    id: string;
     /** The documents that changed. */
     documents: readonly AgentDocument[];
     /** How the agent's own file changed, or `null` when there is nothing of it to read. */
     file?: AgentTextChange | null;
   }
 
-  let { documents, file = null }: Props = $props();
+  let { id, documents, file = null }: Props = $props();
 
   const copy = AGENT_SETUP_COPY.file;
-  const patch = $derived(
-    file?.lastSaved?.text == null ? undefined : instructionPatch(file.lastSaved.text, file.text),
+  const fileName = $derived(`${id}.md`);
+  const patches = $derived(
+    file?.lastSaved?.text == null ? [] : filePatches(fileName, file.lastSaved.text, file.text),
   );
   const fileLabel = $derived(
-    patch === undefined || file?.lastSaved == null
-      ? copy.whole
-      : copy.change(file.lastSaved.revision),
+    patches.length === 0 || file?.lastSaved == null
+      ? fileName
+      : copy.change(fileName, file.lastSaved.revision),
   );
 </script>
 
@@ -48,19 +51,24 @@
     data-testid="agent-file-changed"
   >
     <Collapsible open trigger={fileLabel}>
-      {#if patch === undefined}
-        {@render whole(copy.text, file.text)}
+      {#if patches.length === 0}
+        {@render whole(AGENT_SETUP_COPY.documents.textOf(fileName), file.text)}
       {:else}
-        <ScrollArea maxHeight="16rem" label={copy.lines}>
-          <!-- Without a frame of its own, inside the section's, and with every line. -->
-          <SourceDiffViewer
-            {patch}
-            variant="inline"
-            expanded
-            headers={false}
-            lineNumbers={false}
-            ariaLabel={fileLabel}
-          />
+        <ScrollArea class="ib-agent-documents-changed__lines" maxHeight="16rem" label={copy.lines}>
+          {#each patches as { patch, skipped }, index (index)}
+            {#if index > 0}
+              <p class="ib-agent-documents-changed__left-out">{copy.leftOut(skipped)}</p>
+            {/if}
+            <!-- Without a frame of its own, inside the section's, and with every line. -->
+            <SourceDiffViewer
+              {patch}
+              variant="inline"
+              expanded
+              headers={false}
+              lineNumbers={false}
+              ariaLabel={copy.part(fileLabel, index + 1, patches.length)}
+            />
+          {/each}
         </ScrollArea>
       {/if}
     </Collapsible>
@@ -97,8 +105,20 @@
     margin: 0;
   }
 
+  /* Said between the lines, as quiet as the context around them. */
+  .ib-agent-documents-changed__left-out {
+    margin-block: var(--cinder-space-2);
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
+  }
+
+  /* The panel around it has the room at each side, so its own padding reaches into that. */
+  .ib-agent-documents-changed :global(.ib-agent-documents-changed__text),
+  .ib-agent-documents-changed :global(.ib-agent-documents-changed__lines) {
+    margin: calc(-1 * var(--cinder-space-3));
+  }
+
   .ib-agent-documents-changed :global(.ib-agent-documents-changed__text) {
-    margin: 0;
     font-family: var(--cinder-font-mono);
     font-size: var(--cinder-text-sm);
     white-space: pre-wrap;

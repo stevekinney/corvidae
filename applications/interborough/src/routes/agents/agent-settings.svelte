@@ -395,6 +395,39 @@
   // ── Save, and what refuses a write ───────────────────────────────────────────────────────────
 
   let problem = $state<string | null>(null);
+  /** Whether `problem` is a file that changed since, which reading it again puts right. */
+  const stale = $derived(problem === copy.stale);
+  let reloading = $state(false);
+
+  /** Reads the agent again, and fills the form from it under what was changed in it. */
+  async function reload(): Promise<void> {
+    reloading = true;
+    try {
+      const now = { throwOnError: true };
+      await Promise.all([
+        queryClient.refetchQueries({ queryKey: queryKeys.agents.definition(id) }, now),
+        queryClient.refetchQueries({ queryKey: queryKeys.agents.overrides(id) }, now),
+      ]);
+    } catch {
+      // It still has to be read, so the reason and its Reload stay.
+      return;
+    } finally {
+      reloading = false;
+    }
+    // The page hands the agent it read down to this tab.
+    await tick();
+    problem = null;
+    const definition = detail?.definition ?? null;
+    if (baseline === undefined || definition === null) return;
+    const before = baseline;
+    const typed = form;
+    fill(settingsFormOf(definition), detail?.hash ?? null);
+    if (typed.instructions !== before.instructions) instructions = typed.instructions;
+    if (typed.model !== before.model) model = typed.model;
+    if (typed.models.join('\n') !== before.models.join('\n')) models = [...typed.models];
+    if (typed.effort !== before.effort) effort = typed.effort;
+    if (typed.stepLimit !== before.stepLimit) stepLimit = typed.stepLimit;
+  }
 
   function refuse(fault: AgentFault, failure: string): void {
     switch (fault.kind) {
@@ -574,6 +607,16 @@
   const hiddenLabel = { labelVisible: false } as const;
 </script>
 
+{#snippet reloadAction()}
+  <Button
+    variant="secondary"
+    size="sm"
+    loading={reloading}
+    onclick={() => void reload()}
+    label={copy.reload}
+  />
+{/snippet}
+
 <div class="ib-agent-settings" data-testid="agent-settings">
   {#if settings === undefined || detail === undefined}
     <div role="status" aria-busy="true" aria-label={copy.heading}>
@@ -581,7 +624,12 @@
     </div>
   {:else}
     {#if problem !== null}
-      <Alert variant="danger" dismissible onDismiss={() => (problem = null)}>
+      <Alert
+        variant="danger"
+        dismissible
+        onDismiss={() => (problem = null)}
+        {...stale ? { actions: reloadAction } : {}}
+      >
         <p>{problem}</p>
       </Alert>
     {/if}

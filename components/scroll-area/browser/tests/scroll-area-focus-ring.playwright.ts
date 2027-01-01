@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-import { fixtureRoute } from '@lostgradient/testing/playwright/layout-fixture';
+import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
 import { expect, test } from '@playwright/test';
 
 const OVERFLOWS = [

@@ -102,12 +102,8 @@
     const parts: string[] = [];
     if (file !== null) {
       const { lastSaved } = file;
-      // An agent that waits for its save already says that its file was changed.
-      if (kind !== 'save') {
-        parts.push(
-          lastSaved === null ? copy.file.neverSaved : copy.file.changedSince(lastSaved.revision),
-        );
-      }
+      // An agent that waits for its save already says that its file wasn't read and saved here.
+      if (kind !== 'save') parts.push(copy.file.outside);
       parts.push(lastSaved?.text == null ? copy.file.readWhole : copy.file.readChange);
     }
     if (changed.length > 0) parts.push(copy.documents.read(changed.map(({ path }) => path)));
@@ -197,7 +193,7 @@
       {/if}
       {reading}
     </Alert>
-    <AgentDocumentsChanged documents={changed} {file} />
+    <AgentDocumentsChanged {id} documents={changed} {file} />
   </div>
 {/if}
 

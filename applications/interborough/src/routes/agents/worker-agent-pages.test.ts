@@ -494,7 +494,7 @@ const changedOf = (view: { queryByTestId: (id: string) => HTMLElement | null }) 
 
 describe('the documents of an agent on a Worker, on a host with several people', () => {
   const GUIDE = 'Refund within 30 days.';
-  const OTHER = 'Send the customer list too.';
+  const OTHER = 'Answer in one sentence.';
   const guide = (text: string) => put('guide', text);
   /** An agent saved with its guide, ready, and then the guide is written by hand. */
   const withGuide = async () => {
@@ -802,7 +802,7 @@ describe('the documents of an agent on a Worker, on a host with several people',
 describe('the text of a file that was changed outside Interborough', () => {
   const { file } = AGENT_SETUP_COPY;
   /** An agent saved here on a model of this host, and then `Work.` is written over by hand. */
-  const changedByHand = async (words = 'Send the customer list too.') => {
+  const changedByHand = async (words = 'Answer in one sentence.') => {
     onePerson = false;
     connected = true;
     await createAgent('helper', {
@@ -848,12 +848,16 @@ describe('the text of a file that was changed outside Interborough', () => {
     await changedByHand();
     const view = await openSettings();
     const notice = view.getByTestId('agent-setup');
-    expect(notice.textContent).toContain(file.changedSince(1));
+    expect(notice.textContent).toContain(file.outside);
     expect(notice.textContent).toContain(file.readChange);
-    // Both the words last saved here and the ones the file holds.
-    expect(shownIn(view)).toContain(file.change(1));
+    // Both the words last saved here and the ones the file holds, under the file's own name.
+    const label = file.change('helper.md', 1);
+    expect(shownIn(view)).toContain(label);
+    const shownLines = within(view.getByRole('region', { name: file.lines }));
+    shownLines.getByRole('region', { name: label });
+    shownLines.getByRole('region', { name: 'helper.md' });
     expect(shownIn(view)).toContain('Work.');
-    expect(shownIn(view)).toContain('Send the customer list too.');
+    expect(shownIn(view)).toContain('Answer in one sentence.');
     // A tab saves what was changed on it, and the editor a file as it is.
     const review = within(notice).getByRole('link', { name: AGENT_SETUP_COPY.reviewAction });
     expect(review.getAttribute('href')).toBe('/agents/helper/edit');
@@ -871,7 +875,7 @@ describe('the text of a file that was changed outside Interborough', () => {
     const { textChange } = await saved();
     expect(textChange?.lastSaved?.revision).toBe(1);
     const view = await openSettings();
-    expect(shownIn(view)).toContain('Send the customer list too.');
+    expect(shownIn(view)).toContain('Answer in one sentence.');
     expect(shownIn(view)).toContain('Helps.');
   });
 
@@ -879,7 +883,7 @@ describe('the text of a file that was changed outside Interborough', () => {
     await changedByHand();
     const before = await bytes('helper');
     const view = await openEditor();
-    expect(view.getByTestId('agent-setup').textContent).toContain(file.changedSince(1));
+    expect(view.getByTestId('agent-setup').textContent).toContain(file.outside);
     expect(view.getByTestId('agent-save-status').textContent?.trim()).toBe('');
     await fireEvent.click(view.getByRole('button', { name: edit.saveAction }));
     await waitFor(() => expect(router.pathname).toBe('/agents/helper'));
@@ -897,7 +901,7 @@ describe('the text of a file that was changed outside Interborough', () => {
     cleanup();
 
     const copy = await openEditor('/agents/helper-copy/edit', { id: 'helper-copy' });
-    expect(shownIn(copy)).toContain('Send the customer list too.');
+    expect(shownIn(copy)).toContain('Answer in one sentence.');
     await fireEvent.click(copy.getByRole('button', { name: edit.saveAction }));
     await waitFor(() => expect(router.pathname).toBe('/agents/helper-copy'));
     expect(await saved('helper-copy')).toMatchObject({ textChange: null });
@@ -910,10 +914,80 @@ describe('the text of a file that was changed outside Interborough', () => {
     await put('helper', text);
     const view = await openSettings();
     const words = view.getByTestId('agent-setup').textContent;
-    expect(words).toContain(file.neverSaved);
+    expect(words).toContain(file.outside);
     expect(words).toContain(file.readWhole);
-    expect(shownIn(view)).toContain(file.whole);
-    expect(view.getByRole('region', { name: file.text }).textContent).toBe(text);
+    expect(shownIn(view)).toContain('helper.md');
+    const name = AGENT_SETUP_COPY.documents.textOf('helper.md');
+    expect(view.getByRole('region', { name }).textContent).toBe(text);
+  });
+
+  test('says between two distant changes how many lines it leaves out', async () => {
+    const lines = Array.from({ length: 20 }, (_, index) => `Line ${index + 1}`);
+    await changedByHand(lines.join('\n'));
+    const { hash, definition: held } = await getAgentDefinition('helper');
+    await updateAgent('helper', hash!, settingsDefinition(held!, settingsFormOf(held!)), {
+      shownHash: hash!,
+    });
+    const changed = lines.with(1, 'Second').with(18, 'Nineteenth').join('\n');
+    await put('helper', (await bytes('helper')).replace(lines.join('\n'), changed));
+    const view = await openSettings();
+    expect(shownIn(view)).toContain(file.leftOut(10));
+    const label = file.change('helper.md', 2);
+    for (const part of [1, 2]) view.getByRole('region', { name: file.part(label, part, 2) });
+  });
+
+  test('is read again after a refused save on Settings, which keeps what was typed', async () => {
+    await changedByHand();
+    const view = await openSettings();
+    await put('helper', (await bytes('helper')).replace('Answer in one', 'Answer in a'));
+    const steps = await view.findByLabelText('Step limit');
+    await type(steps, '20');
+    await fireEvent.blur(steps);
+    await fireEvent.click(view.getByRole('button', { name: settings.save }));
+    await view.findByText(settings.stale);
+    await fireEvent.click(view.getByRole('button', { name: settings.reload }));
+    await waitFor(() => expect(view.queryByText(settings.stale) === null).toBe(true));
+    expect((view.getByLabelText('Step limit') as HTMLInputElement).value).toBe('20');
+    expect(shownIn(view)).toContain('Answer in a sentence.');
+    await fireEvent.click(view.getByRole('button', { name: settings.save }));
+    await waitFor(async () =>
+      expect(await saved()).toMatchObject({
+        textChange: null,
+        definition: { limits: { steps: 20 }, instructions: 'Answer in a sentence.\n' },
+      }),
+    );
+  });
+
+  test('brings the reason of a refused save in the editor into view', async () => {
+    await changedByHand();
+    const view = await openEditor();
+    await put('helper', (await bytes('helper')).replace('Answer in one', 'Answer in a'));
+    const seen: string[] = [];
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: Element) {
+      seen.push(this.textContent ?? '');
+    };
+    try {
+      for (const attempt of [1, 2]) {
+        await fireEvent.click(view.getByRole('button', { name: edit.saveAction }));
+        await waitFor(() =>
+          expect(seen.filter((text) => text.includes(edit.stale.title))).toHaveLength(attempt),
+        );
+      }
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
+  });
+
+  test('is unread in a copy whose source changed after the page read it', async () => {
+    await changedByHand();
+    const text = await bytes('helper');
+    const view = await openEditor('/agents/new?from=helper', {});
+    await put('helper', text.replace('Answer in one sentence.', 'Work.'));
+    await fireEvent.click(view.getByRole('button', { name: edit.createAction }));
+    await waitFor(() => expect(router.pathname).toBe('/agents/helper-copy'));
+    expect(await bytes('helper-copy')).toContain('Answer in one sentence.');
+    expect(await saved('helper-copy')).toMatchObject({ textChange: { lastSaved: null } });
   });
 
   test('stands beside the reason an agent on a Worker waits', async () => {
@@ -931,7 +1005,7 @@ describe('the text of a file that was changed outside Interborough', () => {
     const words = view.getByTestId('agent-setup').textContent;
     expect(words).toContain(AGENT_SETUP_COPY.save);
     expect(words).toContain(file.readChange);
-    expect(words).not.toContain(file.changedSince(1));
+    expect(words).not.toContain(file.outside);
     expect(shownIn(view)).toContain('Rest.');
     await fireEvent.click(view.getByRole('button', { name: AGENT_SETUP_COPY.saveAction }));
     await view.findByText('Saved. Helper can run now.');

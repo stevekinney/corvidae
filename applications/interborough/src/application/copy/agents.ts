@@ -20,13 +20,13 @@ export const AGENT_SETUP_COPY = {
   /** The notice after a save that lets the agent run. */
   runs: (agent: string): string => `Saved. ${agent} can run now.`,
   /** For the person who paired the Worker, on a host with several people. */
-  save: 'Several people use this Interborough, and this file was changed outside it. Save it here to let it run on your Worker.',
+  save: 'Several people use this Interborough, and you haven’t read and saved this file as it is. Save it here to let it run on your Worker.',
   /** The same for an agent that hands work to a helper on the Worker, whose own file has to be saved. */
   saveForHelpers:
-    'Several people use this Interborough, and this file was changed outside it. Save it here to let its helpers run on your Worker for it:',
+    'Several people use this Interborough, and you haven’t read and saved this file as it is. Save it here to let its helpers run on your Worker for it:',
   saveAction: 'Save and allow',
-  /** The same on the agent's page, which links to the form. */
-  reviewAction: 'Review and save',
+  /** On the agent's page, which links to the form and saves nothing itself. */
+  reviewAction: 'Review in the editor',
   duplicate: 'Duplicate it to make a copy you can save.',
   /** What leads the list of the agents it hands work to, each with its reason. */
   helpers: 'It hands work to helpers that can’t run now:',
@@ -54,21 +54,21 @@ export const AGENT_SETUP_COPY = {
   },
   /** The agent's own file, changed outside Interborough (COR-3736); its text stands under the notice. */
   file: {
-    /** `version` is the newest one a person saved here. */
-    changedSince: (version: number): string =>
-      `This file was changed outside Interborough since it was last saved here, as version ${version}.`,
-    /** Where nobody has. */
-    neverSaved:
-      'This file was written outside Interborough, and nobody has saved it here as it is.',
+    /** Holds however the text got there, and whoever saved the file since. */
+    outside: 'This file holds text from outside Interborough that nobody has read and saved here.',
     readChange: 'Read the change below before you save: a save makes you the author of this text.',
     readWhole: 'Read it below before you save: a save makes you the author of this text.',
     label: 'Changed file',
-    /** What the text closes under: what changed, or the whole file. */
-    change: (version: number): string => `Changes since version ${version}`,
-    whole: 'The whole file',
+    /** What the changed lines close under; the whole file closes under its name. */
+    change: (name: string, version: number): string =>
+      `Changes to ${name} since version ${version}`,
+    /** Between two stretches of changed lines. */
+    leftOut: (lines: number): string =>
+      lines === 1 ? '1 unchanged line left out' : `${lines} unchanged lines left out`,
     /** The names of what stands there, for a screen reader. */
     lines: 'Changed lines',
-    text: 'Text of the file',
+    part: (label: string, part: number, parts: number): string =>
+      parts === 1 ? label : `${label}, part ${part} of ${parts}`,
   },
 } as const;
 
@@ -1179,7 +1179,10 @@ export const AGENT_PAGE_COPY = {
       /** Why New chat is held on a disabled agent's page. */
       newChatReason: (name: string): string => `Enable ${name} to start a chat`,
     },
-    stale: 'This agent changed after the page loaded. Reload to see its current settings.',
+    stale:
+      'This agent changed after the page loaded, so nothing was changed. Reload to see its current settings; what you changed here stays in the form.',
+    /** Beside it: reads the agent again under what was typed. */
+    reload: 'Reload',
     forbidden: 'You may not change this agent.',
   },
   versions: {

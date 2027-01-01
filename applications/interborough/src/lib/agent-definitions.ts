@@ -921,13 +921,15 @@ function wireDefinition(
 
 /**
  * Writes a new agent file. A taken identifier is a `Conflict` fault. `copyOf` names the agent the
- * definition was copied from, whose Codex payer the copy may keep while Codex uses the other one.
+ * definition was copied from, whose Codex payer the copy may keep while Codex uses the other one, and
+ * `copyOfHash` the hash of its file as it was read (COR-3736).
  */
 export async function createAgent(
   id: string,
   definition: AgentDefinitionInput,
   options?: SaveOptions,
   copyOf?: string,
+  copyOfHash?: string,
 ): Promise<AgentWriteResult> {
   return bureauClient['bureau.agents.definitions.create'](
     {
@@ -935,6 +937,7 @@ export async function createAgent(
       definition: wireDefinition(definition),
       ...expectedReferencesOf(options),
       ...(copyOf === undefined ? {} : { copyOf }),
+      ...(copyOfHash === undefined ? {} : { copyOfHash }),
     },
     options,
   );
