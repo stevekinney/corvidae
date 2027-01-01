@@ -20,10 +20,10 @@ export const AGENT_SETUP_COPY = {
   /** The notice after a save that lets the agent run. */
   runs: (agent: string): string => `Saved. ${agent} can run now.`,
   /** For the person who paired the Worker, on a host with several people. */
-  save: 'Several people use this Interborough, and you haven’t read and saved this file as it is. Save it here to let it run on your Worker.',
+  save: 'Several people use this Interborough, and you haven’t read and saved this file as it is now. Save it here to let it run on your Worker.',
   /** The same for an agent that hands work to a helper on the Worker, whose own file has to be saved. */
   saveForHelpers:
-    'Several people use this Interborough, and you haven’t read and saved this file as it is. Save it here to let its helpers run on your Worker for it:',
+    'Several people use this Interborough, and you haven’t read and saved this file as it is now. Save it here to let its helpers run on your Worker for it:',
   saveAction: 'Save and allow',
   /** On the agent's page, which links to the form and saves nothing itself. */
   reviewAction: 'Review in the editor',

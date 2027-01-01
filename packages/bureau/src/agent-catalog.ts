@@ -430,7 +430,7 @@ export interface BureauAgentCatalog<D extends AgentDefinitions> {
       /** The file the caller was shown (COR-3736), as `update` takes it. */
       readonly shownHash?: string | undefined;
     },
-  ): Promise<AgentIdRenameRecord>;
+  ): Promise<AgentIdRenameRecord & Pick<AgentFileWriteResult, 'warning'>>;
   /**
    * COR-1873 — copy a plugin's read-only agent (`plugin:name`) into the owner's source as
    * `name.md`, with its tools unversioned. Fails with `AgentFileConflictError` when that file exists.
@@ -546,7 +546,7 @@ export interface CreateAgentCatalogOptions {
         hides?: HiddenModel,
         expectedReferences?: readonly AgentReferenceDigest[],
         shownHash?: string,
-      ) => Promise<AgentIdRenameRecord>)
+      ) => Promise<AgentIdRenameRecord & Pick<AgentFileWriteResult, 'warning'>>)
     | undefined;
   /** Where the last editor of each agent revision is kept (COR-3421). */
   readonly definitionEditors?: DefinitionEditorStore | undefined;

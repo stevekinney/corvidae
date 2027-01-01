@@ -382,7 +382,8 @@ function workerWriteOf(
   return { held, hides, byKey: approvalChanges === 'stricter' };
 }
 
-function warningOf(textUnread: boolean): Pick<AgentFileWriteResult, 'warning'> {
+/** What a write that leaves `textUnread` in the file says of it (COR-3736). */
+export function warningOf(textUnread: boolean): Pick<AgentFileWriteResult, 'warning'> {
   return textUnread ? { warning: TEXT_UNREAD_WARNING } : {};
 }
 
@@ -545,7 +546,9 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
       if (!cutoverWrite) {
         await dependencies.recordEditor?.(id, written.hash, savedBy, read);
       }
-      return { id, hash: written.hash, ...warningOf(textUnread) };
+      // A save that put the last saved text back leaves nothing to read.
+      const unread = textUnread && !(await textRead(id, written.hash, undefined));
+      return { id, hash: written.hash, ...warningOf(unread) };
     } finally {
       endSave?.();
       await releaseAdmission?.();

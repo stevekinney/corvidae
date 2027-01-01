@@ -194,6 +194,7 @@ import {
   type KeptCodexPayer,
   type WorkerChoiceWrite,
   createAgentFileWriter,
+  warningOf,
 } from './agent-file-writer';
 import {
   type AgentVersionInput,
@@ -863,6 +864,11 @@ export interface AgentFileCatalog extends AgentFileWriter {
     editor: StoredDefinitionEditor | undefined,
     hash: string,
   ): Promise<readonly AgentReferenceDigest[] | undefined>;
+  /**
+   * COR-3736 — what a change of identifier to `id` leaves for a person to do, as `update` says it: a
+   * `warning` while the file holds text that nobody has read and saved here.
+   */
+  renameWarning(id: string): Promise<Pick<AgentFileWriteResult, 'warning'>>;
   /** Every file in the directory that is an agent file, ready or invalid, by identifier. */
   list(): readonly AgentListing[];
   /**
@@ -2960,6 +2966,12 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
     },
 
     documentsSavedBy,
+
+    async renameWarning(id) {
+      await refresh();
+      const entry = directoryWatcher.entries().get(id);
+      return warningOf(entry !== undefined && (await textChangeOf(entry, undefined)) !== undefined);
+    },
 
     async recordRenamer(id, hash, renamerOf) {
       // The last scan may still hide the new identifier, from before the cutover.

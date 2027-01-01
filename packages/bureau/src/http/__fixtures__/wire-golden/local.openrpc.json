@@ -15363,6 +15363,10 @@
             },
             "to": {
               "type": "string"
+            },
+            "warning": {
+              "description": "What the save leaves for a person to do: one sentence, for a file that holds text from outside Interborough which the save didn’t say was shown. Absent otherwise.",
+              "type": "string"
             }
           },
           "required": [

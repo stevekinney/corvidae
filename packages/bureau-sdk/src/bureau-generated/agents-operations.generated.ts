@@ -227,6 +227,7 @@ export type AgentsOperationTypes = {
       readonly phase: 'prepared' | 'target-published' | 'cutover';
       readonly sourceHash: string;
       readonly to: string;
+      readonly warning?: string;
     };
     readonly faults:
       | 'Conflict'

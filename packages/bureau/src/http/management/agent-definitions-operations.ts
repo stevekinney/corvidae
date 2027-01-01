@@ -1005,6 +1005,7 @@ const renameResultSchema = z.object({
   to: z.string(),
   sourceHash: z.string(),
   phase: z.enum(['prepared', 'target-published', 'cutover']),
+  warning: writeResultSchema.shape.warning,
 });
 
 /** Changes a saved identifier and every supported durable reference to it. */
@@ -1057,11 +1058,11 @@ const agentDefinitionsRenameOperation = defineOperation<
         expectedReferences: input.expectedReferences,
         shownHash: input.shownHash,
       });
-      const { from, to, sourceHash, phase } = result;
+      const { from, to, sourceHash, phase, warning } = result;
       if (phase !== 'cutover') {
         throw new Error('The saved agent identifier change did not complete.');
       }
-      return { from, to, sourceHash, phase };
+      return { from, to, sourceHash, phase, ...(warning === undefined ? {} : { warning }) };
     } catch (error) {
       return faultOf(
         bureauFaultOf(error, {

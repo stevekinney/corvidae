@@ -6,7 +6,8 @@
 import { join } from 'node:path';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { AGENT_SETUP_COPY } from '~/src/application/copy/agents.ts';
+import type { Page } from '@playwright/test';
+import { AGENT_PAGE_COPY, AGENT_SETUP_COPY } from '~/src/application/copy/agents.ts';
 import { AGENT_TABS, agentTabPath } from '~/src/lib/agent-paths.ts';
 import {
   agentDirectory,
@@ -107,9 +108,93 @@ const CHANGES = {
 } as const;
 
 /**
- * COR-3736 — the text of a file changed outside Interborough, on the Settings tab. This host has one
- * person, for whom there is nothing to read, so the change is put into the host's own answer.
+ * COR-3736 — puts what `textChange` answers into the host's own answer about the agent, because this
+ * host has one person, for whom there is nothing to read. `onSave` runs as a save reaches the host.
  */
+async function answerTextChange(
+  page: Page,
+  textChange: () => object | null,
+  onSave: () => void = () => {},
+): Promise<void> {
+  await page.route('**/jsonrpc', async (route) => {
+    const call = route.request().postDataJSON() as { method?: string; params?: { id?: string } };
+    if (call.method === 'bureau.agents.definitions.update') onSave();
+    if (call.method !== 'bureau.agents.definitions.get' || call.params?.id !== READER) {
+      await route.fallback();
+      return;
+    }
+    const response = await route.fetch();
+    const body = (await response.json()) as { result?: Record<string, unknown> };
+    if (body.result !== undefined) body.result['textChange'] = textChange();
+    await route.fulfill({ response, json: body });
+  });
+}
+
+test('the reason of a refused save on Settings is brought into view on a phone', async ({
+  page,
+  request,
+}) => {
+  const copy = AGENT_PAGE_COPY.settings;
+  const file = join(await agentDirectory(request), `${READER}.md`);
+  const after = CHANGES['a short change'];
+  const lastSaved = { revision: 1, savedAt: '2026-11-02T16:00:00.000Z', text: BEFORE };
+  let refused = false;
+  await answerTextChange(
+    page,
+    () => (refused ? { text: after, lastSaved } : null),
+    () => (refused = true),
+  );
+  const reason = page.getByRole('alert').filter({ hasText: copy.stale });
+  const save = page.getByRole('button', { name: copy.save });
+  await writeAgentFileAtomically(file, BEFORE);
+  try {
+    await expect.poll(() => listedStateOf(request, READER)).toBe('ready');
+    for (const [width, height] of [
+      [320, 640],
+      [390, 844],
+    ] as const) {
+      for (const place of ['center', 'end'] as const) {
+        refused = false;
+        await writeAgentFileAtomically(file, BEFORE);
+        await resizeAndSettle(page, { width, height });
+        await page.goto(agentTabPath(READER, 'settings'));
+        await page.getByLabel(copy.stepLimitLabel, { exact: true }).fill('20');
+        await expect(save).toBeEnabled();
+        await expect(page.getByTestId('agent-setup')).toHaveCount(0);
+        await writeAgentFileAtomically(file, after);
+        await save.evaluate((button, block) => button.scrollIntoView({ block }), place);
+        await save.click();
+        // The notice comes in above the reason, with the read that follows the refusal.
+        await expect(page.getByRole('region', { name: AGENT_SETUP_COPY.file.lines })).toBeVisible();
+        await expect
+          .poll(async () => {
+            const outlet = page.locator('.weft-shell-outlet');
+            const boxes = await readBoxes(page, { reason, outlet });
+            return {
+              above: boxes.reason.y < boxes.outlet.y - 1,
+              below:
+                boxes.reason.y + boxes.reason.height > boxes.outlet.y + boxes.outlet.height + 1,
+            };
+          })
+          .toEqual({ above: false, below: false });
+        await captureForDesignReview(page, {
+          route: agentTabPath(READER, 'settings'),
+          state: `a refused save, from the ${place === 'end' ? 'bottom' : 'middle'}`,
+          source: SOURCE,
+        });
+        // Reading it again keeps what was typed, which is then put back to leave the page.
+        await reason.getByRole('button', { name: copy.reload }).click();
+        await expect(reason).toHaveCount(0);
+        await page.getByRole('button', { name: copy.discard }).click();
+        await expect(save).toBeDisabled();
+      }
+    }
+  } finally {
+    await removeAgent(request, READER);
+  }
+});
+
+/** COR-3736 — the text of a file changed outside Interborough, on the Settings tab. */
 test('the changed text of an agent’s file is read whole on its Settings tab', async ({
   page,
   request,
@@ -117,17 +202,7 @@ test('the changed text of an agent’s file is read whole on its Settings tab', 
   const directory = await agentDirectory(request);
   await writeAgentFileAtomically(join(directory, `${READER}.md`), BEFORE);
   let textChange: object | null = null;
-  await page.route('**/jsonrpc', async (route) => {
-    const call = route.request().postDataJSON() as { method?: string; params?: { id?: string } };
-    if (call.method !== 'bureau.agents.definitions.get' || call.params?.id !== READER) {
-      await route.fallback();
-      return;
-    }
-    const response = await route.fetch();
-    const body = (await response.json()) as { result?: Record<string, unknown> };
-    if (body.result !== undefined) body.result['textChange'] = textChange;
-    await route.fulfill({ response, json: body });
-  });
+  await answerTextChange(page, () => textChange);
   try {
     await expect.poll(() => listedStateOf(request, READER)).toBe('ready');
     for (const [state, after] of Object.entries(CHANGES)) {

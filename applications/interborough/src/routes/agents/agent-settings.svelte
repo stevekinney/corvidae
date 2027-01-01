@@ -397,6 +397,15 @@
   let problem = $state<string | null>(null);
   /** Whether `problem` is a file that changed since, which reading it again puts right. */
   const stale = $derived(problem === copy.stale);
+  let reason = $state<HTMLElement>();
+  // The Save that was refused may be far below the reason. The agent is read again after a refusal,
+  // and what it says to read first then comes in above the reason, which moves it.
+  $effect(() => {
+    void detail;
+    void documents?.textChange;
+    void documents?.changed;
+    if (problem !== null) reason?.scrollIntoView?.({ block: 'nearest' });
+  });
   let reloading = $state(false);
 
   /** Reads the agent again, and fills the form from it under what was changed in it. */
@@ -624,14 +633,16 @@
     </div>
   {:else}
     {#if problem !== null}
-      <Alert
-        variant="danger"
-        dismissible
-        onDismiss={() => (problem = null)}
-        {...stale ? { actions: reloadAction } : {}}
-      >
-        <p>{problem}</p>
-      </Alert>
+      <div bind:this={reason}>
+        <Alert
+          variant="danger"
+          dismissible
+          onDismiss={() => (problem = null)}
+          {...stale ? { actions: reloadAction } : {}}
+        >
+          <p>{problem}</p>
+        </Alert>
+      </div>
     {/if}
 
     {#if !writable}

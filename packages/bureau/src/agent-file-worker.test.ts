@@ -1825,6 +1825,35 @@ describe('a Worker that runs only what its owner saved', () => {
     expect(await saving({ definition, ...(await shown()) })).not.toHaveProperty('warning');
   });
 
+  it('is said of a new identifier while the file under it holds text to read', async () => {
+    const { ann, read, lead, byHand, shown } = await onNoWorker();
+    const UNREAD = expect.stringContaining('a signed-in person has to open the agent');
+    const renaming = (id: string, to: string, asked: object) =>
+      accepted(callAs(ann, 'bureau.agents.definitions.rename', { id, to, ...asked }));
+    await byHand('Lead for Bob.');
+    const { hash: expectedHash } = await read();
+    const moved = { from: 'lead', to: 'chief', phase: 'cutover', warning: UNREAD };
+    // Asked again, the same change answers the same.
+    for (let asked = 0; asked < 2; asked += 1) {
+      expect(await renaming('lead', 'chief', { expectedHash })).toMatchObject(moved);
+      expect((await read('chief')).textChange).not.toBeNull();
+    }
+    const definition = lead({ instructions: 'Lead for Bob.\n', description: 'Moved' });
+    const edited = { definition, ...(await shown('chief')) };
+    expect(await renaming('chief', 'head', edited)).not.toHaveProperty('warning');
+    expect(await read('head')).toMatchObject({ textChange: null });
+  });
+
+  it('is not said of a save that puts the last saved text back, which names nobody', async () => {
+    const { ask, read, lead, byHand, author } = await onNoWorker();
+    await byHand('Lead for Bob.');
+    const { hash: expectedHash } = await read();
+    const asked = { id: 'lead', expectedHash, definition: lead() };
+    expect(await ask('definitions.update', asked)).not.toHaveProperty('warning');
+    expect(await author()).toEqual(NOBODY);
+    expect(await read()).toMatchObject({ textChange: null });
+  });
+
   it('is shown to whoever can save the agent, once nothing else is wrong with its file', async () => {
     const { served, read, lead, byHand, ask } = await onNoWorker();
     await byHand('Lead for Bob.');

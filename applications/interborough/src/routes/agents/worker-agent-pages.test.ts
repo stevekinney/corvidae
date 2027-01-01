@@ -961,6 +961,39 @@ describe('the text of a file that was changed outside Interborough', () => {
     );
   });
 
+  test('comes in over the reason of a refused save on Settings, which is brought into view again', async () => {
+    await changedByHand('Work.');
+    const view = await openSettings();
+    expect(view.queryByTestId('agent-setup') === null).toBe(true);
+    const text = await bytes('helper');
+    await put('helper', text.replace('Work.', 'Rest.'));
+    const steps = await view.findByLabelText('Step limit');
+    await type(steps, '20');
+    await fireEvent.blur(steps);
+    /** Whether the notice stood on the page each time the reason was brought into view. */
+    const noticed: boolean[] = [];
+    const restoreScroll = stubPrototypeMethod(
+      Element.prototype,
+      'scrollIntoView',
+      function (this: Element) {
+        if (this.textContent?.includes(settings.stale) !== true) return;
+        noticed.push(view.queryByTestId('agent-setup') !== null);
+      },
+    );
+    try {
+      await fireEvent.click(view.getByRole('button', { name: settings.save }));
+      await view.findByText(settings.stale);
+      await view.findByTestId('agent-setup');
+      await waitFor(() => expect([noticed[0], noticed.at(-1)]).toEqual([false, true]));
+      // Refused again with the notice there, it is brought into view from the same Save.
+      const before = noticed.length;
+      await fireEvent.click(view.getByRole('button', { name: settings.save }));
+      await waitFor(() => expect(noticed.length).toBeGreaterThan(before));
+    } finally {
+      restoreScroll();
+    }
+  });
+
   test('brings the reason of a refused save in the editor into view', async () => {
     await changedByHand();
     const view = await openEditor();

@@ -3651,7 +3651,8 @@ async function constructBureau<const D extends AgentDefinitions>(
             'Saved-agent identifier changes are unavailable during startup.',
             'CONFLICT',
           );
-        return renameSavedAgent(from, to, expectedHash, ...rest);
+        const renamed = await renameSavedAgent(from, to, expectedHash, ...rest);
+        return { ...renamed, ...(await fileAgents?.files.renameWarning(to)) };
       },
       snapshots: fileAgents?.snapshots,
       descriptors: () => models.catalog().descriptors,

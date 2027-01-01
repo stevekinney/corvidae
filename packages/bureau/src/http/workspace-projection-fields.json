@@ -303,7 +303,13 @@
     "$.agents[].visibility",
     "$.nextOffset"
   ],
-  "output:bureau.agents.definitions.rename": ["$.from", "$.phase", "$.sourceHash", "$.to"],
+  "output:bureau.agents.definitions.rename": [
+    "$.from",
+    "$.phase",
+    "$.sourceHash",
+    "$.to",
+    "$.warning"
+  ],
   "output:bureau.agents.definitions.renameimpact": [
     "$.blocked",
     "$.blocked[].code",
