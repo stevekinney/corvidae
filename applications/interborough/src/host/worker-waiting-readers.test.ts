@@ -207,6 +207,15 @@ describe('who reads the name of a run’s Worker', () => {
     expect(over.get).toContain(NOBODYS_END);
     expect(over['command as text']).toContain(NOBODYS_END);
     expect(telling(over, ...planted)).toEqual([]);
+    // Why it ended and what to do next, in the same words for her as for a key.
+    const why = await world.call(world.me, 'bureau.tasks.explain', { runId: run });
+    expect(why.result).toMatchObject({
+      summary: 'The run failed because its Worker was away for 10 minutes.',
+      cause: { code: 'worker-wait-expired' },
+      remediation: 'Start the Worker on its computer, then run it again.',
+    });
+    expect(telling({ why: JSON.stringify(why) }, ...planted)).toEqual([]);
+    expect(over.explain).toContain(why.result.summary);
 
     // What is stored of the run, and what was sent out about it, names nobody either.
     const { bureau } = world.host();
@@ -291,6 +300,15 @@ describe('a file agent on a Worker, which an API key starts', () => {
     expect(await world.chat('key:admin', agent, contextId)).toContain(KEY_RUN);
     const listed = await world.call(world.me, 'bureau.tasks.list', { contextId });
     const [{ id: runId }] = listed.result.tasks;
+    for (const actor of ['key:admin', world.me]) {
+      const why = await world.call(actor, 'bureau.tasks.explain', { runId });
+      expect(why.result, actor).toMatchObject({
+        summary:
+          'The run failed because an API key started it, and only a person can use a paired Worker.',
+        remediation: 'Ask a signed-in person to start a new run.',
+      });
+      expect(telling({ why: JSON.stringify(why) }, LABEL, own.installationId)).toEqual([]);
+    }
 
     const again = await world.call(world.me, 'bureau.contexts.resumeturn', {
       contextId,

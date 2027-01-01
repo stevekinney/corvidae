@@ -255,6 +255,49 @@ describe('explainRunFailure', () => {
   });
 });
 
+describe('a run that ended on its paired Worker (COR-3671)', () => {
+  const ended = (code: string, changes: Partial<RunFailureFacts> = {}) => {
+    const { summary, remediation, cause } = explainRunFailure(
+      factsOf({
+        kind: 'agent',
+        category: 'application',
+        errorKind: 'generate',
+        code,
+        step: { index: 0, label: 'model' },
+        ...changes,
+      }),
+    );
+    expect(cause.code).toBe(code);
+    return [summary, remediation];
+  };
+
+  it('says its own cause and what to do next', () => {
+    expect(ended('worker-wait-expired')).toEqual([
+      'The run failed because its Worker was away for 10 minutes.',
+      'Start the Worker on its computer, then run it again.',
+    ]);
+    expect(ended('worker-key-run')).toEqual([
+      'The run failed because an API key started it, and only a person can use a paired Worker.',
+      'Ask a signed-in person to start a new run.',
+    ]);
+    expect(ended('ambiguous')).toEqual([
+      'The run failed because the answer to its request was lost.',
+      'The request may have been billed. Check the provider’s usage before running it again.',
+    ]);
+  });
+
+  it('is told apart from a tool, a workflow or another code that only looks the same', () => {
+    const [general] = ended('constructor');
+    expect(general).toContain('because the code it ran raised an error');
+    for (const changes of [
+      { step: { index: 0, label: 'lookup' } },
+      { step: null },
+      { kind: 'workflow' as const },
+    ])
+      expect(ended('ambiguous', changes)[0]).toContain('because the code it ran raised an error');
+  });
+});
+
 describe('nextCommands (AC5)', () => {
   it('reads a run with `runs get`, naming its kind', () => {
     expect(explainRunFailure(factsOf({ kind: 'agent' })).nextCommands).toEqual([

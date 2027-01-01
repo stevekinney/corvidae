@@ -36,6 +36,7 @@
   import { getProviders } from '~/src/lib/host-providers.ts';
   import { queryKeys } from '~/src/lib/query.ts';
   import { FAILURE_EXPLANATION_ANCHOR, router } from '~/src/lib/router.svelte.ts';
+  import { endedOnWorker } from '~/src/lib/worker-wait.ts';
   import { failureCategoryLabel, failureCategoryTone } from '../detail/failure-category.ts';
 
   interface RunFailureExplanationProps {
@@ -130,11 +131,16 @@
     undefined,
   );
   const answer = $derived(explanation.data);
+  // A run on a paired Worker asked no provider of this host (COR-3671), so connecting one is no way
+  // on. Until the answer says what the run ended in, none is offered.
+  const ownProvider = $derived(!explanation.isPending && !endedOnWorker(answer?.cause.code));
 
   // The Tries row says how long the tries took when the engine's history does (row 55b): the
   // Bureau's answer holds how often, never how long.
   function modelOf(held: NonNullable<typeof answer>) {
-    const model = buildExplanationModel(held);
+    const built = buildExplanationModel(held);
+    // The sentence says how a run ended on its Worker, and the code is only the host's word for it.
+    const model = endedOnWorker(held.cause.code) ? { ...built, code: null } : built;
     return model.tries === null || took === undefined
       ? model
       : { ...model, tries: copy.inBlock.triesIn(model.tries, took) };
@@ -191,24 +197,26 @@
         </Stack>
       {/if}
       {#if noProvider}
-        <!-- One title, in Chat's words, and the way to fix it: no second sentence, no action that cannot work. -->
-        <ErrorState
-          variant="row"
-          tone="neutral"
-          bordered={framed}
-          measure
-          title={furtherCopy.noProvider}
-          description=""
-          headingLevel={3}
-          data-explanation="no-provider"
-        >
-          {#snippet icon()}
-            <Plug />
-          {/snippet}
-          {#snippet secondaryAction()}
-            <Button variant="secondary" href={router.href(connectPath)} label={connect.action} />
-          {/snippet}
-        </ErrorState>
+        {#if ownProvider}
+          <!-- One title, in Chat's words, and the way to fix it: no second sentence, no action that cannot work. -->
+          <ErrorState
+            variant="row"
+            tone="neutral"
+            bordered={framed}
+            measure
+            title={furtherCopy.noProvider}
+            description=""
+            headingLevel={3}
+            data-explanation="no-provider"
+          >
+            {#snippet icon()}
+              <Plug />
+            {/snippet}
+            {#snippet secondaryAction()}
+              <Button variant="secondary" href={router.href(connectPath)} label={connect.action} />
+            {/snippet}
+          </ErrorState>
+        {/if}
       {:else}
         {#if askFault !== undefined}
           <div data-explanation="further-fault">

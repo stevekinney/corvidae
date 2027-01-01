@@ -10,6 +10,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { explainAnswers, FAILED_RUN_EXPLANATION } from '~/src/lib/bureau-fixtures.test-support.ts';
 import { StubFault } from '~/src/lib/bureau-stub.test-support.ts';
 import QueryPage from '~/src/lib/query-page.test-harness.svelte';
+import { createQueryClient, queryKeys } from '~/src/lib/query.ts';
 import { bureau, landAt } from '~/src/lib/route-component.test-support.ts';
 import { failureExplanationPath, router } from '~/src/lib/router.svelte.ts';
 import RunFailureExplanation from './run-failure-explanation.svelte';
@@ -322,6 +323,47 @@ describe('a failed agent run’s longer explanation, written by a model on reque
     );
     expect(part(container, 'summary')?.textContent).toBe(FAILED_RUN_EXPLANATION.summary);
   });
+
+  test.each(['worker-wait-expired', 'worker-key-run', 'ambiguous'])(
+    'COR-3671: a run that ended on its Worker as %s is offered no provider, before or after the answer',
+    async (code) => {
+      const answer = Promise.withResolvers<typeof FAILED_RUN_EXPLANATION>();
+      const stub = bureau(
+        {
+          'bureau.tasks.explain': () => answer.promise,
+          'bureau.tasks.explanation.get': () => ({ explanation: null }),
+        },
+        providersOf(false),
+      );
+      restore = stub.restore;
+      const client = createQueryClient();
+      const { container, findByText, queryByRole } = render(QueryPage, {
+        props: {
+          page: RunFailureExplanation,
+          pageProps: { runId: 'run-1', explainFurther: true },
+          client,
+        },
+      } as never);
+      const nothingOffered = () => {
+        expect(part(container, 'no-provider')).toBeNull();
+        expect(queryByRole('link')).toBeNull();
+        expect(queryByRole('button')).toBeNull();
+      };
+      await waitFor(() => {
+        expect(client.getQueryData(queryKeys.hostProviders())).toBeDefined();
+        nothingOffered();
+      });
+
+      answer.resolve({
+        ...FAILED_RUN_EXPLANATION,
+        cause: { category: 'application', code, kind: 'generate' },
+      });
+      await findByText(FAILED_RUN_EXPLANATION.summary);
+      nothingOffered();
+      // The sentence says it, and the code is the host's own word.
+      expect(container.textContent).not.toContain(code);
+    },
+  );
 
   test('AC4: a Bureau that answers no model can write it is the same state, not a generic fault', async () => {
     restore = bureau(

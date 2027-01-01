@@ -180,6 +180,45 @@ const CATEGORY_REMEDIATION: Readonly<Record<FailureCategory | 'unclassified', st
 const TRIPWIRE_REMEDIATION =
   ' A guardrail halted this run. Review the guardrail listed above before starting it again.';
 
+/**
+ * What a model step on a person's paired Worker ended in (COR-3671), by the code the host gives its
+ * error, when neither the code it ran nor a model provider of this host was the cause. Everybody who
+ * reads the run reads these, so they name no Worker and nobody.
+ */
+const WORKER_ENDINGS: ReadonlyMap<
+  string,
+  { readonly cause: string; readonly remediation: string }
+> = new Map([
+  [
+    'worker-wait-expired',
+    {
+      cause: 'because its Worker was away for 10 minutes',
+      remediation: 'Start the Worker on its computer, then run it again.',
+    },
+  ],
+  [
+    'worker-key-run',
+    {
+      cause: 'because an API key started it, and only a person can use a paired Worker',
+      remediation: 'Ask a signed-in person to start a new run.',
+    },
+  ],
+  [
+    'ambiguous',
+    {
+      cause: 'because the answer to its request was lost',
+      remediation:
+        'The request may have been billed. Check the provider’s usage before running it again.',
+    },
+  ],
+]);
+
+/** How a run ended on its Worker, or `undefined` for one whose failure was not at a model step there. */
+function workerEndingOf({ kind, step, code }: RunFailureFacts) {
+  const atModel = kind === 'agent' && step?.label === MODEL_STEP_LABEL;
+  return atModel && code !== null ? WORKER_ENDINGS.get(code) : undefined;
+}
+
 /** A label as one line of text: control characters and runs of whitespace become one space. */
 function oneLine(label: string): string {
   return label.replace(/[\p{Cc}\s]+/gu, ' ').trim();
@@ -273,16 +312,19 @@ export function explainRunFailure(facts: RunFailureFacts): RunFailureExplanation
         : upstream.status === 429 || upstream.status >= 500
           ? `Wait for or check ${dependency}, then retry the run.`
           : `Check the request and status reported by ${dependency} before trying again.`;
+  const ending = upstream === undefined ? workerEndingOf(facts) : undefined;
+  const cause =
+    upstream === undefined
+      ? ending?.cause
+      : `because ${dependency} returned HTTP ${String(upstream.status)}`;
   return {
     summary:
-      upstream === undefined
-        ? summarizeRunFailure(facts, subject)
-        : `${subject} failed because ${dependency} returned HTTP ${String(upstream.status)}.`,
+      cause === undefined ? summarizeRunFailure(facts, subject) : `${subject} failed ${cause}.`,
     cause: { category: facts.category, code: facts.code, kind: facts.errorKind },
     step: facts.step === null ? null : { index: facts.step.index, label: facts.step.label, name },
     tries: facts.tries,
     verdicts: facts.verdicts,
-    remediation: `${advice ?? CATEGORY_REMEDIATION[facts.category ?? 'unclassified']}${halted ? TRIPWIRE_REMEDIATION : ''}`,
+    remediation: `${advice ?? ending?.remediation ?? CATEGORY_REMEDIATION[facts.category ?? 'unclassified']}${halted ? TRIPWIRE_REMEDIATION : ''}`,
     nextCommands: nextCommandsFor(facts.kind, facts.runId, facts.retryable),
   };
 }

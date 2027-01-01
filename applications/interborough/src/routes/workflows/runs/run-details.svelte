@@ -203,9 +203,13 @@
     engine !== undefined && workflow !== undefined && scheduleRules.tags && !editingTags,
   );
   // What the run said when it stopped, in one line: never an error's JSON. A canceled run's status
-  // line already says it was canceled, so the message says nothing more (row 55h).
+  // line already says it was canceled, so the message says nothing more (row 55h). A failed run's is
+  // what "Why it failed" opens with, and is said once; a failed engine run has its own words there.
+  const messageToldAbove = $derived(
+    task?.status === 'canceled' || (task?.status === 'failed' && workflow?.status !== 'failed'),
+  );
   const message = $derived(
-    task?.statusMessage && task.status !== 'canceled'
+    task?.statusMessage && !messageToldAbove
       ? oneLine(chatgptRunFailureTitle(task.statusMessage))
       : '',
   );
