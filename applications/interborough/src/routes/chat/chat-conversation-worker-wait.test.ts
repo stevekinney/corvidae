@@ -115,7 +115,9 @@ async function nextRead(): Promise<void> {
 const reads = (served: Served) =>
   served.calls.filter((call) => call.method === 'bureau.tasks.list').length;
 
-const wait = (container: HTMLElement) => container.querySelector('.weft-chat-worker-wait');
+/** The line under the message, in place of the dots that say an answer is being written. */
+const wait = (container: HTMLElement) => container.querySelector('.chat-typing-status');
+const dots = (container: HTMLElement) => container.querySelector('.chat-typing-dot');
 
 describe('a chat whose run waits for its Worker', () => {
   test('AC11: says the run’s own sentence once, under the message being answered, until it stops waiting', async () => {
@@ -125,8 +127,14 @@ describe('a chat whose run waits for its Worker', () => {
     );
 
     await until(() => expect(wait(container)?.textContent).toBe(OFFLINE));
-    const message = wait(container)?.closest('article');
-    expect(message?.textContent).toContain('Plan my week');
+    const message = container.querySelector('article')!;
+    expect(message.textContent).toContain('Plan my week');
+    // Under the message, and no part of it: nobody wrote it there.
+    expect(message.contains(wait(container))).toBe(false);
+    expect(message.compareDocumentPosition(wait(container)!)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(dots(container)).toBeNull();
     expect(container.textContent?.split(OFFLINE)).toHaveLength(2);
 
     served.task = run({ waiting: { reason: 'worker-busy', message: BUSY } });
@@ -137,6 +145,7 @@ describe('a chat whose run waits for its Worker', () => {
     served.task = run({});
     await nextRead();
     await until(() => expect(wait(container)).toBeNull());
+    expect(dots(container)).not.toBeNull();
     expect(container.textContent).not.toContain('Nothing has been sent');
   });
 

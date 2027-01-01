@@ -4192,6 +4192,9 @@
     font-size: var(--_cinder-chat-text-sm, var(--cinder-text-sm));
     color: var(--cinder-text-muted);
     font-style: italic;
+    /* A host's status may hold a name with no space in it, longer than the transcript is wide. */
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   /* Drawn in the body text colour and never fainter than 55%: at rest a dot is then at least

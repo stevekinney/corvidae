@@ -184,13 +184,18 @@ it('a stored Worker is read only when every part of it is what it should be', ()
 
 describe('the text of a failure', () => {
   const failure = { stored: STORED, shown: SHOWN };
-  it('is replaced where it is the message, and nowhere else', () => {
+  it('is replaced where it is the message, or a cause’s, and nowhere else', () => {
     expect(describedFailure(STORED, { failure })).toBe(SHOWN);
-    const error = { name: 'AgentRunError', message: STORED, code: 'UNKNOWN' };
-    expect(JSON.parse(describedFailure(JSON.stringify(error), { failure }))).toEqual({
-      ...error,
-      message: SHOWN,
+    // `runs/:run` shows the message of the innermost cause.
+    const error = (message: string) => ({
+      name: 'AgentRunError',
+      message,
+      code: 'UNKNOWN',
+      cause: { name: 'Error', message, cause: { message: 'Something else.' } },
     });
+    expect(JSON.parse(describedFailure(JSON.stringify(error(STORED)), { failure }))).toEqual(
+      error(SHOWN),
+    );
     for (const other of [
       'Something else.',
       JSON.stringify({ message: `It said: ${STORED}` }),

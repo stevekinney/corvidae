@@ -94,12 +94,21 @@ export function describedFailure<Message extends string | null>(
 ): Message | string {
   if (message === null || failure === undefined) return message;
   if (message === failure.stored) return failure.shown;
-  // A run's error is stored as JSON, with the text in its `message`.
+  // A run's error is stored as JSON, with the text in its `message` and in those of its causes, any
+  // of which a page may show.
+  const inShown = (error: unknown): unknown => {
+    if (typeof error !== 'object' || error === null || Array.isArray(error)) return error;
+    return {
+      ...error,
+      ...('message' in error && error.message === failure.stored ? { message: failure.shown } : {}),
+      ...('cause' in error ? { cause: inShown(error.cause) } : {}),
+    };
+  };
   try {
     const error: unknown = JSON.parse(message);
     if (typeof error !== 'object' || error === null) return message;
     if (!('message' in error) || error.message !== failure.stored) return message;
-    const shown = JSON.stringify({ ...error, message: failure.shown });
+    const shown = JSON.stringify(inShown(error));
     // A task's message has a limit, which the stored text kept and a longer one might not.
     return shown.length <= LONGEST_MESSAGE ? shown : failure.shown;
   } catch {

@@ -7,6 +7,7 @@ import { modelWorkflowId } from '@lostgradient/bureau';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test';
 
+import { oneLine } from '~/src/lib/one-line.ts';
 import { executeCliWithDispatchAssertions as executeCli } from './cli-dispatch.test-support.ts';
 import {
   agentWorld,
@@ -189,7 +190,8 @@ describe('who reads the name of a run’s Worker', () => {
     }
     const ended = await taskAs(world.me, run);
     expect(ended).toMatchObject({ status: 'failed', worker });
-    expect(ended.statusMessage).toContain(endOf(LABEL));
+    // What her run's page shows of it.
+    expect(oneLine(ended.statusMessage)).toBe(endOf(LABEL));
     const over = await readings('key:admin', chat);
     // Each is an answer, so the search is of the right things. The step itself is nobody's to read.
     const refusedReads = Object.entries(over).filter(([, text]) => text.includes('"error":{'));
