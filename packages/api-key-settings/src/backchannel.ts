@@ -1,15 +1,18 @@
 import {
   createOperationHandler,
   defineOperation,
+  type OperationFault,
   type OperationHandlerAuthenticate,
   type Principal,
 } from '@lostgradient/backchannel';
 import { readRestBodyBounded } from '@lostgradient/backchannel/internals';
 import type { ApiKeyMetadata, createApiKeys } from '@lostgradient/credentials/api-keys';
 import { z } from 'zod';
+import { firstOfEach } from './first-of-each.ts';
 
 type KeyService = ReturnType<typeof createApiKeys<Principal>>;
-type Target = { subject: string; scopes: string[] };
+/** Something a key can act as. `label` is the name people see; without one they see `subject`. */
+type Target = { subject: string; label?: string; scopes: string[] };
 
 /** Host policy is consulted again for every request, including each command. */
 export type ApiKeyManagementHost = {
@@ -36,8 +39,10 @@ const idInput = z.object({ id: z.string().min(1) });
 const issueInput = z.object({
   label: z.string().min(1),
   subject: z.string().min(1),
-  scopes: z.array(z.string().min(1)),
-  expiresAt: z.number().optional(),
+  // No operation admits a key that carries no scope, so one is never issued.
+  scopes: z.array(z.string().min(1)).min(1),
+  // The latest time a date holds, so every expiry can be shown.
+  expiresAt: z.number().max(8.64e15).optional(),
 });
 const issueOutput = z.object({ id: z.string(), secret: z.string() });
 const rotateOutput = issueOutput.extend({ retiresAt: z.number() });
@@ -49,6 +54,51 @@ const common = {
   transports: { http: false, jsonRpcHttp: true, jsonRpcWebSocket: false, jsonRpcStdio: false },
   unknownKeyPolicy: { http: 'reject' as const, jsonRpc: 'reject' as const },
 };
+
+/**
+ * The one answer to a caller who may not make a call. It never says why, so a key of a target the
+ * caller doesn't manage and an ID that was never issued answer alike.
+ */
+const forbidden = (): OperationFault => ({
+  code: 'Forbidden',
+  message: 'Forbidden',
+  data: { reason: 'Forbidden' },
+});
+
+/** The answer to a rotation of a key that was rotated before, or that no longer works. */
+const conflict = (): OperationFault => ({
+  code: 'Conflict',
+  message: 'The key was rotated before or no longer works',
+  data: { reason: 'The key was rotated before or no longer works' },
+});
+
+/**
+ * Whether the key service made no new key, because the old one ended or was changed first. It says
+ * the same of a cutoff that has passed, which is the host's mistake and not the key's state.
+ */
+const leftAsItWas = (error: unknown, retiresAt: number) =>
+  error instanceof Error &&
+  ['Credential unavailable', 'Credential changed'].includes(error.message) &&
+  retiresAt > Date.now();
+
+/** Whether the key service or a host policy refused, with a plain error or with the fault itself. */
+const refuses = (error: unknown) =>
+  (error instanceof Error && error.message === 'Forbidden') ||
+  (typeof error === 'object' &&
+    error !== null &&
+    Object.hasOwn(error, 'code') &&
+    (error as { code: unknown }).code === 'Forbidden');
+
+/** An operation that answers `Forbidden` when the key service or a host policy refuses it too. */
+function refusing<Context, Result>(invoke: (context: Context) => Promise<Result>) {
+  return async (context: Context): Promise<Result> => {
+    try {
+      return await invoke(context);
+    } catch (error) {
+      throw refuses(error) ? forbidden() : error;
+    }
+  };
+}
 
 async function admitted(principal: Principal, host: ApiKeyManagementHost) {
   return (
@@ -65,8 +115,15 @@ async function admitted(principal: Principal, host: ApiKeyManagementHost) {
 async function authority(principal: Principal, host: ApiKeyManagementHost) {
   const workspaceId =
     principal.method === 'unauthenticated' ? undefined : principal.workspace?.workspaceId;
-  if (!workspaceId || !(await admitted(principal, host))) throw new Error('Forbidden');
-  return { workspaceId, targets: await host.targets(principal) };
+  if (!workspaceId || !(await admitted(principal, host))) throw forbidden();
+  const targets = firstOfEach(await host.targets(principal), ({ subject }) => subject);
+  return {
+    workspaceId,
+    // No key belongs to an empty subject.
+    targets: targets
+      .filter(({ subject }) => subject !== '')
+      .map((target) => ({ ...target, scopes: firstOfEach(target.scopes) })),
+  };
 }
 
 async function visible(principal: Principal, host: ApiKeyManagementHost) {
@@ -89,7 +146,7 @@ async function findKey(principal: Principal, host: ApiKeyManagementHost, id: str
     ),
   );
   const key = found.find((entry) => entry !== null);
-  if (!key) throw new Error('Credential unavailable');
+  if (!key) throw forbidden();
   return { ...context, key };
 }
 
@@ -99,14 +156,21 @@ const authorize = async ({
 }: {
   principal: Principal;
   host: ApiKeyManagementHost;
-}) =>
-  (await admitted(principal, host))
+}) => {
+  const allowed = await admitted(principal, host).catch((error: unknown) => {
+    if (refuses(error)) return false;
+    throw error;
+  });
+  return allowed
     ? { allowed: true as const }
     : { allowed: false as const, classification: 'forbidden' as const, reason: 'Forbidden' };
+};
 
 const listOutput = z.object({
   keys: z.array(keyMetadata.extend({ actions: z.array(z.string()) })),
-  targets: z.array(z.object({ subject: z.string(), scopes: z.array(z.string()) })),
+  targets: z.array(
+    z.object({ subject: z.string(), label: z.string().optional(), scopes: z.array(z.string()) }),
+  ),
 });
 const list = defineOperation<typeof empty, typeof listOutput, ApiKeyManagementHost>({
   ...common,
@@ -117,7 +181,7 @@ const list = defineOperation<typeof empty, typeof listOutput, ApiKeyManagementHo
   outputSchema: listOutput,
   behavior: { kind: 'read' },
   authorize,
-  invoke: async ({ principal, host }) => {
+  invoke: refusing(async ({ principal, host }) => {
     const result = await visible(principal, host);
     return {
       keys: await Promise.all(
@@ -128,7 +192,7 @@ const list = defineOperation<typeof empty, typeof listOutput, ApiKeyManagementHo
       ),
       targets: result.targets,
     };
-  },
+  }),
 });
 const issue = defineOperation<typeof issueInput, typeof issueOutput, ApiKeyManagementHost>({
   ...common,
@@ -139,13 +203,12 @@ const issue = defineOperation<typeof issueInput, typeof issueOutput, ApiKeyManag
   outputSchema: issueOutput,
   behavior: { kind: 'command', responseDisposition: 'one-time', invalidates: ['api.keys.list'] },
   authorize,
-  invoke: async ({ input, principal, host }) => {
+  invoke: refusing(async ({ input, principal, host }) => {
     const { label, subject, expiresAt } = input;
-    const scopes = [...input.scopes];
+    const scopes = firstOfEach(input.scopes);
     const context = await authority(principal, host);
     const target = context.targets.find((entry) => entry.subject === subject);
-    if (!target || scopes.some((scope) => !target.scopes.includes(scope)))
-      throw new Error('Forbidden');
+    if (!target || scopes.some((scope) => !target.scopes.includes(scope))) throw forbidden();
     const result = await host.keys.issue(principal, {
       label,
       subject,
@@ -154,7 +217,7 @@ const issue = defineOperation<typeof issueInput, typeof issueOutput, ApiKeyManag
       ...(expiresAt === undefined ? {} : { expiresAt }),
     });
     return { id: result.id, secret: result.secret };
-  },
+  }),
 });
 const rotate = defineOperation<typeof idInput, typeof rotateOutput, ApiKeyManagementHost>({
   ...common,
@@ -164,21 +227,26 @@ const rotate = defineOperation<typeof idInput, typeof rotateOutput, ApiKeyManage
   inputSchema: idInput,
   outputSchema: rotateOutput,
   behavior: { kind: 'command', responseDisposition: 'one-time', invalidates: ['api.keys.list'] },
+  producibleFaults: ['Conflict'],
   authorize,
-  invoke: async ({ input, principal, host }) => {
+  invoke: refusing(async ({ input, principal, host }) => {
     const { id } = input;
     const context = await findKey(principal, host, id);
     const actions = await host.allowedActions(principal, context.key);
-    if (!actions.includes('rotate')) throw new Error('Forbidden');
+    if (!actions.includes('rotate')) throw forbidden();
     const retiresAt = host.overlapCutoff();
-    const result = await host.keys.rotate(principal, {
-      workspaceId: context.workspaceId,
-      subject: context.key.subject,
-      id,
-      retiresAt,
-    });
+    const result = await host.keys
+      .rotate(principal, {
+        workspaceId: context.workspaceId,
+        subject: context.key.subject,
+        id,
+        retiresAt,
+      })
+      .catch((error: unknown) => {
+        throw leftAsItWas(error, retiresAt) ? conflict() : error;
+      });
     return { id: result.id, secret: result.secret, retiresAt };
-  },
+  }),
 });
 const revoke = defineOperation<typeof idInput, typeof revokeOutput, ApiKeyManagementHost>({
   ...common,
@@ -189,18 +257,18 @@ const revoke = defineOperation<typeof idInput, typeof revokeOutput, ApiKeyManage
   outputSchema: revokeOutput,
   behavior: { kind: 'command', invalidates: ['api.keys.list'] },
   authorize,
-  invoke: async ({ input, principal, host }) => {
+  invoke: refusing(async ({ input, principal, host }) => {
     const { id } = input;
     const context = await findKey(principal, host, id);
     const actions = await host.allowedActions(principal, context.key);
-    if (!actions.includes('revoke')) throw new Error('Forbidden');
+    if (!actions.includes('revoke')) throw forbidden();
     await host.keys.revoke(principal, {
       workspaceId: context.workspaceId,
       subject: context.key.subject,
       id,
     });
     return { id, revoked: true };
-  },
+  }),
 });
 
 export const apiKeyManagementOperations = [list, issue, rotate, revoke] as const;

@@ -153,7 +153,7 @@ export function localKeySettingsHandler(options: {
       host: {
         keys,
         currentManager: stillAuthorized,
-        targets: async () => [{ subject: A2A_SUBJECT, scopes: [...A2A_SCOPES] }],
+        targets: async () => [{ subject: A2A_SUBJECT, label: 'A2A', scopes: [...A2A_SCOPES] }],
         allowedActions: async (_principal, key) => {
           if (!worksAt(key, now())) return [];
           return key.retiresAt === undefined ? ['rotate', 'revoke'] : ['revoke'];
