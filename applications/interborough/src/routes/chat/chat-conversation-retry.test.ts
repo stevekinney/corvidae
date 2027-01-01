@@ -562,13 +562,19 @@ describe('Stop before the page has read the run a Retry started', () => {
       served.cancels = 'are refused';
       await pressStop();
       const reconnect = await view.findByRole('button', { name: CHAT_COPY.disconnected.reconnect });
+      // In the alert's own place for it, which goes under the words where the alert is narrow.
+      expect(reconnect.closest('.cinder-alert__actions')).not.toBeNull();
 
       served.drops = undefined;
+      reconnect.focus();
       await fireEvent.click(reconnect);
 
       await waitFor(() => expect(view.queryAllByRole('button', { name: 'Retry' })).toHaveLength(0));
       expect(alerts()).toEqual([]);
       expect(stopButton()).toBeDefined();
+      // The button went with its alert, and the focus is in the message field, as after Stop.
+      const composer = view.container.querySelector('form');
+      expect(composer?.contains(document.activeElement)).toBe(true);
     },
   );
 });

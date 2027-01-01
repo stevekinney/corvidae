@@ -536,6 +536,17 @@ describe('Retry on a turn whose run failed', () => {
       expect(session.disconnected).toBe(true);
     });
 
+    test('says so too when the chat is read and its runs cannot be', async () => {
+      const { state, session } = await stopsAnEndedRun(true);
+      state.unreadable = false;
+      state.tasksUnreadable = true;
+
+      await session.adapter.stopGenerating!('row');
+
+      expect(session.failure).toBe(CHAT_COPY.stopLine.stopFailed);
+      expect(session.disconnected).toBe(true);
+    });
+
     test('says nothing when no other run goes on', async () => {
       const { state, session } = await stopsAnEndedRun(false);
       state.unreadable = false;

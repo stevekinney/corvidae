@@ -33,6 +33,35 @@ function recordRequests(page: Page) {
   return { regeneration, starts };
 }
 
+/**
+ * How far the button of `alert` is from the alert's own corner, at each width the alert is asked to
+ * hold (COR-3742). It is on a line of its own, under the words.
+ */
+async function placeUnderWords(
+  page: Page,
+  alert: Locator,
+  viewport: { readonly width: number; readonly height: number },
+) {
+  const widths = viewport.width < 500 ? [viewport.width] : [768, 1280, 1920];
+  const places: Array<Record<string, number>> = [];
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: viewport.height });
+    const place = await alert.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      const button = element.querySelector('button')!.getBoundingClientRect();
+      const words = element.querySelector('p')!.getBoundingClientRect();
+      return {
+        fromStart: Math.round(button.left - box.left),
+        underWords: Math.round(button.top - words.bottom),
+      };
+    });
+    expect(place.underWords, `the button's line at ${width}`).toBeGreaterThan(0);
+    places.push({ width, ...place });
+  }
+  await page.setViewportSize({ width: viewport.width, height: viewport.height });
+  return places;
+}
+
 function approvalCard(page: Page, rawCallId: string) {
   return page.locator(`.cinder-approval-card[data-cinder-tool-approval-call-id$="${rawCallId}"]`);
 }
@@ -400,9 +429,13 @@ for (const viewport of VIEWPORTS) {
       await answer.hover();
       const regenerate = page.getByRole('button', { name: 'Regenerate', exact: true });
       await regenerate.click();
-      await expect(conversationRegion).toContainText('Loading the new answer…');
+      // Said once the read is slow; until then the line stays as it was.
+      await expect(conversationRegion).toContainText('Regenerating…');
+      const slow = page.getByRole('alert').filter({ hasText: 'Loading the new answer…' });
+      await expect(slow).toBeVisible();
       await expect(conversationRegion).not.toContainText('Regenerating…');
       await expect(answer).toBeVisible();
+      const places = [await placeUnderWords(page, slow, viewport)];
       await captureForDesignReview(page, {
         route: '/chats/:chat',
         state: `a regenerated answer being read at ${viewport.label}`,
@@ -416,6 +449,9 @@ for (const viewport of VIEWPORTS) {
         .filter({ hasText: 'The new answer is saved, but it couldn’t be loaded.' });
       await expect(unread).toBeVisible();
       await expect(answer).toBeVisible();
+      // `Load it again` is where it was, whatever the sentence says and however wide the page is.
+      places.push(await placeUnderWords(page, unread, viewport));
+      expect(places[1]).toEqual(places[0]);
       await checkA11y(`a regenerated answer not read at ${viewport.label}`);
       await assertNoOverflow(page);
       await captureForDesignReview(page, {
@@ -429,6 +465,7 @@ for (const viewport of VIEWPORTS) {
       await expect(conversationRegion).toContainText(regenerated);
       await expect(unread).toHaveCount(0);
       await expect(answer).toHaveCount(0);
+      await expect(regenerate).toBeFocused();
       expect(requests.regeneration).toHaveLength(1);
     });
 

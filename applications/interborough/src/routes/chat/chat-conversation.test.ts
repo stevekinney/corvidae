@@ -1254,67 +1254,6 @@ describe('an existing session', () => {
       regenerationStatuses[0]?.closest('[data-message-id]')?.getAttribute('data-message-id'),
     ).toBe('a2');
   });
-
-  test('says that a new answer is saved but not loaded, and loads it without another (COR-3742)', async () => {
-    const pages = { held: false, broken: false };
-    let written = 0;
-    restore = bureau(
-      {
-        'bureau.contexts.get': () => CONTEXT,
-        'bureau.contexts.regenerate': () => {
-          written += 1;
-          pages.held = true;
-          return { contextId: 'session-1', messageId: 'a1' };
-        },
-        'bureau.tasks.list': () => ({ tasks: [], nextPageToken: null }),
-        'bureau.agents.list': () => ({ agents: [AGENT] }),
-      },
-      (url) => {
-        if (url.endsWith('/messages')) {
-          if (pages.held) return new Promise<Response>(() => {});
-          if (pages.broken) return new Response(null, { status: 500 });
-          const content = written === 0 ? 'First answer' : 'Another answer';
-          return Response.json({
-            threadId: 'session-1',
-            messages: [
-              { id: 'u1', role: 'user', content: 'First question' },
-              { id: 'a1', role: 'assistant', content },
-            ],
-          });
-        }
-        if (url.includes('/threads/')) {
-          return sse([{ type: 'RUN_ERROR', message: 'none', code: 'RUN_NOT_FOUND' }]);
-        }
-        return undefined;
-      },
-    ).restore;
-    landAt('/chats/session-1');
-    const { container, findByText, getByRole, queryByText } = mount({
-      sessionId: 'session-1',
-      title: 'Plan the week',
-      agentName: 'assistant',
-    });
-    await findByText('First answer');
-    const regenerate = container.querySelector<HTMLButtonElement>(
-      '.chat-message-regenerate-button',
-    );
-
-    // The read of the new answer is never answered: the same button reads it again.
-    await fireEvent.click(regenerate!);
-    await findByText(CHAT_COPY.regeneration.reading);
-    expect(queryByText(CHAT_COPY.regeneration.running)).toBeNull();
-    pages.held = false;
-    pages.broken = true;
-    await fireEvent.click(regenerate!);
-    await findByText(CHAT_COPY.regeneration.unread);
-    expect(queryByText('First answer')).not.toBeNull();
-    pages.broken = false;
-    await fireEvent.click(getByRole('button', { name: CHAT_COPY.regeneration.readAgain }));
-
-    await findByText('Another answer');
-    expect(queryByText(CHAT_COPY.regeneration.unread)).toBeNull();
-    expect(written).toBe(1);
-  });
 });
 
 describe('a run that waits on a person’s answer', () => {

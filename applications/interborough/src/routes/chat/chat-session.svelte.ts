@@ -36,6 +36,7 @@ import {
 
 import { parseStepRowIdentifier } from '@lostgradient/operative/message-identifiers';
 import { HttpClientError } from '@lostgradient/weft/client';
+import { messageText } from 'conversationalist';
 import { SvelteSet } from 'svelte/reactivity';
 import { CHAT_COPY } from '~/src/application/copy/chat.ts';
 import {
@@ -223,7 +224,18 @@ export type ChatRegenerationState = {
   readonly messageId: string;
   readonly commandId: string;
   readonly status: 'running' | 'reading' | 'unread' | 'failed';
+  /** The words of the answer it replaces, as the page showed them when it was asked for. */
+  readonly replaced: string;
+  /** Whether the person asked for this read, after one that failed or was slow. */
+  readonly again?: true;
   readonly error?: string;
+};
+
+/** A read of the thread as it began: what it may be put on the page over, and its place in order. */
+type ThreadRead = {
+  readonly token: ReturnType<ChatSessionController['captureHistoryToken']>;
+  readonly generation: number;
+  readonly sequence: number;
 };
 
 /**
@@ -1216,8 +1228,7 @@ export class ChatSessionState {
 
   /** Reads the thread after a refused start, and tells of it only if the thread lacks its row. */
   async #readAfterRepeatedStart(opener: string, failure: string): Promise<void> {
-    const historyToken = this.controller.captureHistoryToken();
-    const historyGeneration = this.#historyGeneration;
+    const read = this.#beginRead();
     const history = await this.#wiring
       .history(this.sessionId, this.#abort.signal)
       .catch(() => undefined);
@@ -1229,7 +1240,7 @@ export class ChatSessionState {
         this.#failureRow = opener;
       return;
     }
-    this.#restoreHistory(history, historyToken, historyGeneration);
+    this.#restoreHistory(history, read);
   }
 
   /**
@@ -1473,9 +1484,7 @@ export class ChatSessionState {
       return this.#attachFailed ? 'unread' : 'read';
     }
     const readerGeneration = this.#retryGeneration;
-    const historyToken = this.controller.captureHistoryToken();
-    const historyGeneration = this.#historyGeneration;
-    const sequence = ++this.#readSequence;
+    const read = this.#beginRead();
     const history = await this.#wiring.history(this.sessionId, this.#abort.signal);
     if (this.#abort.signal.aborted) return 'unread';
     if (readerGeneration !== this.#retryGeneration) return 'superseded';
@@ -1484,8 +1493,7 @@ export class ChatSessionState {
       this.#requestHistoryRepair();
       return 'superseded';
     }
-    if (!this.#restoreHistory(history, historyToken, historyGeneration)) return 'superseded';
-    this.#showRegenerated(sequence);
+    if (!this.#restoreHistory(history, read)) return 'superseded';
     await this.attach({ rereading: true });
     // A read that failed has not said what the run waits on, so the caller reads again.
     return this.#attachFailed ? 'unread' : 'read';
@@ -1574,33 +1582,27 @@ export class ChatSessionState {
   /**
    * Replaces the latest ended answer through Bureau without starting an AG-UI/tool turn. Resolves
    * once the Bureau answered: the new answer is then read, and `regeneration` says so until it is on
-   * screen. A press meanwhile, or after a read that failed, reads it again and asks for no other.
+   * screen. A press after that asks for another; {@link readAnswerAgain} only reads the one written.
    */
   async regenerateAnswer(messageId: string): Promise<void> {
-    const written = this.regeneration;
-    if (
-      written?.messageId === messageId &&
-      (written.status === 'reading' || written.status === 'unread')
-    ) {
-      if (this.#readOnly || this.#closed?.() === true) return;
-      // A look for a run to join may never be answered, and the read would wait for it.
-      if (this.attaching && !this.streaming) void this.attach({ rereading: true });
-      void this.#readRegenerated(written);
-      return;
-    }
+    const previous = this.regeneration?.messageId === messageId ? this.regeneration : undefined;
+    const written = previous?.status === 'reading' || previous?.status === 'unread';
     if (
       this.#readOnly ||
       this.#closed?.() === true ||
       this.streaming ||
-      this.attaching ||
+      // The read of the last new answer looks for a run to join too, and may never be answered.
+      (this.attaching && !written) ||
       this.transportActive
     )
       return;
     if (this.#regenerationPromise !== undefined) return this.#regenerationPromise;
-    const previous = this.regeneration;
+    // One that failed is asked for under its own command, so the Bureau answers it once. One that
+    // was written would only be given back.
     const commandId =
-      previous?.messageId === messageId ? previous.commandId : `regenerate:${crypto.randomUUID()}`;
-    this.regeneration = { messageId, commandId, status: 'running' };
+      previous === undefined || written ? `regenerate:${crypto.randomUUID()}` : previous.commandId;
+    const asked = { messageId, commandId, replaced: wordsOf(this.conversation, messageId) ?? '' };
+    this.regeneration = { ...asked, status: 'running' };
     const attempt = (async () => {
       try {
         await regenerateContext(
@@ -1609,12 +1611,11 @@ export class ChatSessionState {
         );
         if (this.#abort.signal.aborted) return;
         this.#regeneratedAt = this.#readSequence;
-        void this.#readRegenerated({ messageId, commandId, status: 'running' });
+        void this.#readRegenerated({ ...asked, status: 'reading' });
       } catch (error) {
         if (this.#abort.signal.aborted || this.#closed?.() === true) return;
         this.regeneration = {
-          messageId,
-          commandId,
+          ...asked,
           status: 'failed',
           error: error instanceof Error ? error.message : String(error),
         };
@@ -1627,18 +1628,24 @@ export class ChatSessionState {
     return settled;
   }
 
+  /** Reads the new answer of `messageId` again, for a read that failed or is slow. Asks for no other. */
+  readAnswerAgain(messageId: string): void {
+    const written = this.regeneration;
+    if (written?.messageId !== messageId) return;
+    if (written.status !== 'reading' && written.status !== 'unread') return;
+    if (this.#readOnly || this.#closed?.() === true) return;
+    // A look for a run to join may never be answered, and the read would wait for it.
+    if (this.attaching && !this.streaming) void this.attach({ rereading: true });
+    void this.#readRegenerated({ ...written, status: 'reading', again: true });
+  }
+
   /**
-   * Reads the answer the Bureau has written in place of `written`'s, until any read that began after
-   * it was written is on screen ({@link #showRegenerated}). A read that a turn or another read took
-   * the page from is made again once the page is free; one that failed is said, with a way to read
-   * again. The newest call is the one that says so.
+   * Reads the answer the Bureau has written, until any read that began after it was written is on
+   * screen ({@link #settleRegenerated}). A read that a turn or another read took the page from is
+   * made again once the page is free; one that failed is said, with a way to read again. The newest
+   * call is the one that says so.
    */
-  async #readRegenerated(written: ChatRegenerationState): Promise<void> {
-    const reading: ChatRegenerationState = {
-      messageId: written.messageId,
-      commandId: written.commandId,
-      status: 'reading',
-    };
+  async #readRegenerated(reading: ChatRegenerationState): Promise<void> {
     this.regeneration = reading;
     const waits = () => this.regeneration === reading && !this.#abort.signal.aborted;
     while (waits()) {
@@ -1650,11 +1657,29 @@ export class ChatSessionState {
     }
   }
 
-  /** The transcript is that of the read `sequence`, so a new answer written before it shows. */
-  #showRegenerated(sequence: number): void {
-    const status = this.regeneration?.status;
-    if (status !== 'reading' && status !== 'unread') return;
-    if (sequence > this.#regeneratedAt) this.regeneration = undefined;
+  /**
+   * Takes down what is said of a new answer once `restored`, which is going on the page, holds it: a
+   * read that began after the Bureau wrote it does, whatever it says. A snapshot has no such order,
+   * and of an answer said to have failed nobody knows when it was written, so there its words tell.
+   */
+  #settleRegenerated(restored: ConversationHistory, read: ThreadRead | undefined): void {
+    const regeneration = this.regeneration;
+    if (regeneration === undefined || regeneration.status === 'running') return;
+    const words = wordsOf(restored, regeneration.messageId);
+    const holds =
+      read === undefined || regeneration.status === 'failed'
+        ? words !== undefined && words !== regeneration.replaced
+        : read.sequence > this.#regeneratedAt;
+    if (holds) this.regeneration = undefined;
+  }
+
+  /** Begins a read of the thread: taken before it is asked for. */
+  #beginRead(): ThreadRead {
+    return {
+      token: this.controller.captureHistoryToken(),
+      generation: this.#historyGeneration,
+      sequence: ++this.#readSequence,
+    };
   }
 
   /** Resolves when no turn streams and no attach is out, or the page is gone. */
@@ -2187,9 +2212,7 @@ export class ChatSessionState {
     const readerAbort = new AbortController();
     this.#readerAbort = readerAbort;
     const signal = AbortSignal.any([this.#abort.signal, readerAbort.signal]);
-    const historyToken = this.controller.captureHistoryToken();
-    const historyGeneration = this.#historyGeneration;
-    const sequence = ++this.#readSequence;
+    const read = this.#beginRead();
     this.attaching = true;
     this.#attachFailed = false;
     try {
@@ -2203,17 +2226,12 @@ export class ChatSessionState {
           return false;
         }
         // Nothing is going, so the transcript is what the Bureau holds of the thread.
-        const historyReadToken = this.controller.captureHistoryToken();
-        const historyReadGeneration = this.#historyGeneration;
-        const historySequence = ++this.#readSequence;
+        const historyRead = this.#beginRead();
         const history = await this.#wiring.history(this.sessionId, signal);
         if (generation !== this.#retryGeneration || signal.aborted) return false;
         if (history !== undefined) {
           this.#endAcceptedRun();
-          if (!this.#restoreHistory(history, historyReadToken, historyReadGeneration, true)) {
-            return false;
-          }
-          this.#showRegenerated(historySequence);
+          if (!this.#restoreHistory(history, historyRead, true)) return false;
           this.disconnected = false;
         }
         // The Bureau answered: with the thread's rows, or with none for a thread it has no record of.
@@ -2226,10 +2244,7 @@ export class ChatSessionState {
         return false;
       }
       this.#endAcceptedRun();
-      // A rejoin from a cursor answers with the page's own rows, which say nothing new.
-      const ownRows = restored === this.conversation;
-      if (!this.#restoreHistory(restored, historyToken, historyGeneration)) return false;
-      if (!ownRows) this.#showRegenerated(sequence);
+      if (!this.#restoreHistory(restored, read)) return false;
       this.historySettled = true;
       this.readFailed = false;
       // A run was restored, so the Bureau holds the thread.
@@ -2307,12 +2322,14 @@ export class ChatSessionState {
     restored: ConversationHistory,
     streamingSnapshot: boolean,
     runOver = false,
+    read?: ThreadRead,
   ): void {
     // A rejoin from a cursor answers with the page's own rows: nothing here is the Bureau's word.
     if (restored === this.conversation) {
       this.restore(restored);
       return;
     }
+    this.#settleRegenerated(restored, read);
     // What the thread holds was sent, whatever mark a start once carried into it.
     restored = withoutDeliveryMarks(restored);
     // A snapshot's own events say what was taken, but a row the person removed is on it only
@@ -2386,20 +2403,15 @@ export class ChatSessionState {
   }
 
   /** Restores only a history read that still owns the transcript it began from. */
-  #restoreHistory(
-    restored: ConversationHistory,
-    historyToken: ReturnType<ChatSessionController['captureHistoryToken']>,
-    historyGeneration: number,
-    runOver = false,
-  ): boolean {
+  #restoreHistory(restored: ConversationHistory, read: ThreadRead, runOver = false): boolean {
     if (
-      !this.controller.isHistoryTokenCurrent(historyToken) ||
-      this.#historyGeneration !== historyGeneration
+      !this.controller.isHistoryTokenCurrent(read.token) ||
+      this.#historyGeneration !== read.generation
     ) {
       this.#requestHistoryRepair();
       return false;
     }
-    this.#restoreKeepingLocalInput(restored, false, runOver);
+    this.#restoreKeepingLocalInput(restored, false, runOver, read);
     return true;
   }
 
@@ -2541,8 +2553,7 @@ export class ChatSessionState {
       }
       const over = cancelled === true ? undefined : cancelled.over;
       this.#recordUnread = false;
-      const historyToken = this.controller.captureHistoryToken();
-      const historyGeneration = this.#historyGeneration;
+      const read = this.#beginRead();
       if (over === undefined) this.#endStoppedRun();
       const history = await this.#wiring
         .history(this.sessionId, this.#abort.signal)
@@ -2556,7 +2567,7 @@ export class ChatSessionState {
           if (history !== undefined) {
             if (unread !== undefined) this.#endAcceptedRun();
             this.#retryUnread = false;
-            this.#restoreHistory(history, historyToken, historyGeneration);
+            this.#restoreHistory(history, read);
           }
           // A run goes that this page does not read, or may, as after a stream that broke.
           this.runDropped = true;
@@ -2575,7 +2586,7 @@ export class ChatSessionState {
         this.#endAcceptedRun();
         this.disconnected = false;
       }
-      this.#restoreHistory(history, historyToken, historyGeneration, true);
+      this.#restoreHistory(history, read, true);
     } finally {
       this.stopping = false;
     }
@@ -2617,6 +2628,12 @@ export class ChatSessionState {
     this.turnCommands.dispose();
     void this.#wiring.discardAttach();
   }
+}
+
+/** The words of the message `id` in `history`, if it holds that message. */
+function wordsOf(history: ConversationHistory, id: string): string | undefined {
+  const row = Object.hasOwn(history.messages, id) ? history.messages[id] : undefined;
+  return row === undefined ? undefined : messageText(row);
 }
 
 /** What a turn's message says when it is plain text, which is what a retry sends again; files are not repeated. */
