@@ -82,6 +82,7 @@
   } from './agent-access-state.svelte.ts';
   import AgentAccessToolRow from './agent-access-tool-row.svelte';
   import type { AgentDocuments } from './agent-documents.svelte.ts';
+  import { landOnNotice, pageShowsReads, untilActed } from './agent-notice-view.ts';
   import AgentPluginNote from './agent-plugin-note.svelte';
   import { useAgentTabStale } from './agent-tab-stale.ts';
 
@@ -163,12 +164,25 @@
   /** The version the last save made, once known; `undefined` until something here saved. */
   let savedRevision = $state<number | null | undefined>(undefined);
 
+  /**
+   * The row went back; the file is read again, and the table rebuilt once no write waits. The next
+   * change goes with what the page then says to read first, so the page lands there.
+   */
+  async function readAgain(): Promise<void> {
+    const acted = untilActed();
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: queryKeys.agents.definition(id) }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.agents.overrides(id) }),
+    ]);
+    await pageShowsReads();
+    if (documents?.textChange == null) acted.abort();
+    else landOnNotice(acted);
+  }
+
   function refuse(fault: AgentFault): void {
     switch (fault.kind) {
       case 'stale':
-        // The row went back; the file is read again, and the table rebuilt once no write waits.
-        void queryClient.invalidateQueries({ queryKey: queryKeys.agents.definition(id) });
-        void queryClient.invalidateQueries({ queryKey: queryKeys.agents.overrides(id) });
+        void readAgain();
         return;
       case 'document-changed':
         void documents?.refuse(fault.message);

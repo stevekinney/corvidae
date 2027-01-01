@@ -25,6 +25,7 @@
   import { router } from '~/src/lib/router.svelte.ts';
   import AgentDocumentsChanged from './agent-documents-changed.svelte';
   import type { AgentDocuments } from './agent-documents.svelte.ts';
+  import { showNoticeTop } from './agent-notice-view.ts';
 
   interface Props {
     /** The agent's identifier. */
@@ -88,7 +89,7 @@
   let notice = $state<HTMLElement>();
   // The save that was answered may be far below the notice.
   $effect(() => {
-    if (saved || refusal !== null) notice?.scrollIntoView?.({ block: 'nearest' });
+    if (notice && (saved || refusal !== null)) showNoticeTop(notice);
   });
 
   const heading = $derived.by(() => {
@@ -171,7 +172,8 @@
 {/snippet}
 
 {#if setup !== undefined || changed.length > 0 || file !== null || refusal !== null}
-  <div class="ib-agent-setup" bind:this={notice}>
+  <!-- The page moves the focus here once it has something to read before the next save. -->
+  <div class="ib-agent-setup" role="group" aria-label={heading} tabindex="-1" bind:this={notice}>
     <Alert
       variant="warning"
       {heading}
@@ -202,6 +204,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--cinder-space-3);
+    scroll-margin-block-start: var(--cinder-space-3);
   }
 
   .ib-agent-setup__helpers {

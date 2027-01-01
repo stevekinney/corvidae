@@ -27,6 +27,7 @@
   } from '@lostgradient/cinder';
   import { ArrowLeft } from '@lucide/svelte';
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
+  import { tick } from 'svelte';
 
   import { AGENT_RESTORE_COPY } from '~/src/application/copy/agent-restore.ts';
   import { AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
@@ -46,6 +47,7 @@
   import { queryKeys } from '~/src/lib/query.ts';
   import { humanizeName } from '~/src/lib/plugin-presentation.ts';
   import type { AgentDocuments } from './agent-documents.svelte.ts';
+  import { landOnNotice, pageShowsReads, untilActed } from './agent-notice-view.ts';
   import { restoredSummary, versionSummary } from './agent-settings.ts';
 
   interface Props {
@@ -148,6 +150,12 @@
         await queryClient.invalidateQueries({ queryKey: queryKeys.agents.versions(id) });
         await queryClient.invalidateQueries({ queryKey: queryKeys.agents.overrides(id) });
         await queryClient.invalidateQueries({ queryKey: queryKeys.agents.definition(id) });
+        await pageShowsReads();
+        if (documents?.textChange == null) return;
+        // The text to read is on the page here too. Closing gives the focus back before it moves on.
+        restoreOpen = false;
+        await tick();
+        landOnNotice(untilActed());
       } else if (fault.kind === 'rejected' && newest !== undefined) {
         problem = `${AGENT_RESTORE_COPY.unchanged(newest)} ${fault.message}`;
       } else {

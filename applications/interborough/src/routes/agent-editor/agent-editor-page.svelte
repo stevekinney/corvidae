@@ -117,6 +117,7 @@
   import { copyIdentifierOf, copySeedOf } from './agent-copy.ts';
   import { getCodexModelChoices } from '~/src/lib/host-codex.ts';
   import AgentEditorCodexSetup from './agent-editor-codex-setup.svelte';
+  import { AGENT_EDITOR_FORM_ID } from './agent-editor-form-id.ts';
   import AgentEditorForm from './agent-editor-form.svelte';
   import AgentEditorLoading from './agent-editor-loading.svelte';
   import AgentEditorNoProvider from './agent-editor-no-provider.svelte';
@@ -129,6 +130,7 @@
   import { SAVE_TIMEOUT_MS } from './agent-editor-save.ts';
   import AgentDeleteDialog from '~/src/routes/agents/agent-delete-dialog.svelte';
   import { AgentDocuments } from '~/src/routes/agents/agent-documents.svelte.ts';
+  import { landOnNotice, untilActed } from '~/src/routes/agents/agent-notice-view.ts';
   import AgentSetupNotice from '~/src/routes/agents/agent-setup-notice.svelte';
 
   interface Props {
@@ -845,6 +847,7 @@
 
   /** Reads the file again and fills the form from it, which discards whatever was typed. */
   async function reload(): Promise<void> {
+    const acted = untilActed();
     const [catalogResult, detailResult, providersResult, policyResult] = await Promise.all([
       catalog.refetch(),
       detail.refetch(),
@@ -852,6 +855,7 @@
       policy.refetch(),
     ]);
     if (detailResult.isError) {
+      acted.abort();
       failWith(agentFaultOf(detailResult.error), copy.loadFailed.title);
       return;
     }
@@ -860,7 +864,10 @@
     savedStillWaits = false;
     const catalogData = catalogResult.data;
     const detailData = detailResult.data;
-    if (catalogData === undefined || detailData === undefined) return;
+    if (catalogData === undefined || detailData === undefined) {
+      acted.abort();
+      return;
+    }
     documents.take(detailData);
     // A catalog that has lost its last model still lets a saved agent expose its Try panel; the
     // panel's shared blocked composer explains how to connect a provider.
@@ -869,6 +876,9 @@
       (hasAvailableModel(catalogData) || agentId !== undefined) && isEditable(detailData)
         ? AgentEditorState.edit(detailData, catalogData, context)
         : undefined;
+    // The next Save goes with what the page says to read first, so the page lands there.
+    await tick();
+    landOnNotice(acted, document.getElementById(AGENT_EDITOR_FORM_ID));
   }
 
   const condition = $derived.by(() => {

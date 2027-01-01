@@ -95,6 +95,7 @@
   import type { OverridesWriter } from './agent-overrides.ts';
   import AgentDeleteDialog from './agent-delete-dialog.svelte';
   import type { AgentDocuments } from './agent-documents.svelte.ts';
+  import { keepInView, landOnNotice, pageShowsReads, untilActed } from './agent-notice-view.ts';
   import AgentPluginNote from './agent-plugin-note.svelte';
   import AgentVersions from './agent-versions.svelte';
   import {
@@ -283,7 +284,15 @@
   /** Puts the form back as the file now has it, taking up a file that moved while it held changes. */
   function discard(): void {
     const definition = detail?.definition ?? null;
-    if (definition !== null) fill(settingsFormOf(definition), detail?.hash ?? null);
+    if (definition === null) return;
+    const moved = detail?.hash !== seededHash;
+    fill(settingsFormOf(definition), detail?.hash ?? null);
+    if (!moved) return;
+    // The form holds the file as it is, so nothing is left to reload, and the next Save goes with
+    // what the page says to read first.
+    if (stale) problem = null;
+    const acted = untilActed();
+    void tick().then(() => landOnNotice(acted, settingsForm));
   }
 
   // ── The Model section ────────────────────────────────────────────────────────────────────────
@@ -397,28 +406,15 @@
   let problem = $state<string | null>(null);
   /** Whether `problem` is a file that changed since, which reading it again puts right. */
   const stale = $derived(problem === copy.stale);
-  /**
-   * Brings the reason into view, which the Save that was refused may be far below. The agent is read
-   * again after a refusal, and what it says to read first then opens above the reason and moves it, so
-   * the reason is followed until the person acts.
-   */
-  const inView: Attachment<HTMLElement> = (reason) => {
-    const show = () => reason.scrollIntoView?.({ block: 'nearest' });
-    show();
-    const acted = new AbortController();
-    const { signal } = acted;
-    const observer = new ResizeObserver(show);
-    observer.observe(reason.closest('.ib-agent') ?? reason);
-    signal.addEventListener('abort', () => observer.disconnect());
-    for (const type of ['wheel', 'touchmove', 'pointerdown', 'keydown']) {
-      document.addEventListener(type, () => acted.abort(), { passive: true, signal });
-    }
-    return () => acted.abort();
-  };
   let reloading = $state(false);
+  let settingsForm = $state<HTMLFormElement>();
 
-  /** Reads the agent again, and fills the form from it under what was changed in it. */
+  /**
+   * Reads the agent again, and fills the form from it under what was changed in it. The next Save goes
+   * with what the page then says to read first, so the page lands there.
+   */
   async function reload(): Promise<void> {
+    const acted = untilActed();
     reloading = true;
     try {
       const now = { throwOnError: true };
@@ -428,13 +424,21 @@
       ]);
     } catch {
       // It still has to be read, so the reason and its Reload stay.
+      acted.abort();
       return;
     } finally {
       reloading = false;
     }
     // The page hands the agent it read down to this tab.
-    await tick();
+    await pageShowsReads();
     problem = null;
+    fillUnderTyped();
+    await tick();
+    landOnNotice(acted, settingsForm);
+  }
+
+  /** Fills the form from the file as it was last read, and keeps what was changed in the form. */
+  function fillUnderTyped(): void {
     const definition = detail?.definition ?? null;
     if (baseline === undefined || definition === null) return;
     const before = baseline;
@@ -642,7 +646,7 @@
     </div>
   {:else}
     {#if problem !== null}
-      <div {@attach inView}>
+      <div {@attach keepInView}>
         <Alert
           variant="danger"
           dismissible
@@ -706,6 +710,8 @@
           <AgentPluginNote {plugin} title={pluginTitle} mode="editable" />
         {/if}
         <form
+          bind:this={settingsForm}
+          tabindex="-1"
           class="ib-agent-settings__form"
           aria-label={copy.heading}
           data-testid="agent-settings-form"

@@ -1010,13 +1010,128 @@ describe('the text of a file that was changed outside Interborough', () => {
       // It stays where the person leaves it.
       await fireEvent.wheel(view.getByText(settings.stale));
       expect(pageResized).toBeUndefined();
-      // Refused again with the notice there, it is brought into view from the same Save.
-      await fireEvent.click(view.getByRole('button', { name: settings.save }));
+      // Refused again with the notice there, it is brought into view from the same Save, which takes
+      // a press once its refusal is settled. The page may read the agent again before that.
+      const save = view.getByRole('button', { name: settings.save });
+      await waitFor(() => expect(save.getAttribute('aria-busy') === null).toBe(true));
+      await fireEvent.click(save);
       await waitFor(() => expect(noticed).toEqual([false, true, true]));
+      // A focus that moves without a key or a pointer is the person's too.
+      expect(pageResized).toBeDefined();
+      await fireEvent.focusIn(steps);
+      expect(pageResized).toBeUndefined();
     } finally {
       restoreScroll();
       Object.defineProperty(globalThis, 'ResizeObserver', observer);
     }
+  });
+
+  /** Where the page is once it has read the agent again after a refusal. */
+  describe('is where the page lands', () => {
+    /** The elements whose top was brought into view, and the ones that only had to be somewhere in it. */
+    let tops: Element[];
+    beforeEach(() => {
+      tops = [];
+      cleanups.push(
+        stubPrototypeMethod(
+          Element.prototype,
+          'scrollIntoView',
+          function (this: Element, options?: boolean | ScrollIntoViewOptions) {
+            if (typeof options === 'object' && options.block === 'start') tops.push(this);
+          },
+        ),
+      );
+    });
+    const noticeOf = (view: { getByTestId: (id: string) => HTMLElement }) =>
+      view.getByTestId('agent-setup').closest<HTMLElement>('.ib-agent-setup')!;
+    const landsOnNotice = async (view: Parameters<typeof noticeOf>[0]) => {
+      await waitFor(() => expect(document.activeElement === noticeOf(view)).toBe(true));
+      expect(tops.at(-1) === noticeOf(view)).toBe(true);
+      expect(shownIn(view as never)).toContain('Rest.');
+    };
+    /** Settings with a change in the form, whose save is refused for what `change` did meanwhile. */
+    const refusedOnSettings = async (change: () => Promise<unknown>) => {
+      await changedByHand('Work.');
+      const view = await openSettings();
+      const steps = await view.findByLabelText('Step limit');
+      await type(steps, '20');
+      await fireEvent.blur(steps);
+      await change();
+      await fireEvent.click(view.getByRole('button', { name: settings.save }));
+      await view.findByText(settings.stale);
+      return view;
+    };
+    const byHandMeanwhile = async () => {
+      const text = await bytes('helper');
+      await put('helper', text.replace('Work.', 'Rest.'));
+    };
+
+    test.each(['reload', 'discard'] as const)('after %s on Settings', async (action) => {
+      const view = await refusedOnSettings(byHandMeanwhile);
+      await view.findByTestId('agent-setup');
+      const button = view.getByRole('button', { name: settings[action] });
+      await waitFor(() => expect(button).toHaveProperty('disabled', false));
+      await fireEvent.click(button);
+      await landsOnNotice(view);
+      expect(view.queryByText(settings.stale) === null).toBe(true);
+    });
+
+    test('unless the person moved the page while it was read', async () => {
+      const view = await refusedOnSettings(byHandMeanwhile);
+      await view.findByTestId('agent-setup');
+      void fireEvent.click(view.getByRole('button', { name: settings.reload }));
+      void fireEvent.wheel(document.body);
+      await waitFor(() => expect(document.activeElement === noticeOf(view)).toBe(true));
+      expect(tops).toEqual([]);
+    });
+
+    test('which stays where it is when there is nothing to read', async () => {
+      const view = await refusedOnSettings(async () => {
+        const { hash, definition: held } = await getAgentDefinition('helper');
+        const definition = settingsDefinition(held!, settingsFormOf(held!));
+        await updateAgent('helper', hash!, { ...definition, description: 'Helps.' });
+      });
+      await fireEvent.click(view.getByRole('button', { name: settings.reload }));
+      const form = view.getByTestId('agent-settings-form');
+      await waitFor(() => expect(document.activeElement === form).toBe(true));
+      expect(view.queryByTestId('agent-setup') === null).toBe(true);
+      expect(tops).toEqual([]);
+    });
+
+    test('after the editor is reloaded', async () => {
+      await changedByHand('Work.');
+      const view = await openEditor();
+      await byHandMeanwhile();
+      await fireEvent.click(view.getByRole('button', { name: edit.saveAction }));
+      await fireEvent.click(await view.findByRole('button', { name: edit.stale.action }));
+      await landsOnNotice(view);
+    });
+
+    test('after a refused change on the Access tab', async () => {
+      await changedByHand('Work.');
+      const view = openPage('/agents/helper/access', AgentPage);
+      const check = await view.findByRole('checkbox', { name: /Check/ });
+      await byHandMeanwhile();
+      await fireEvent.click(check);
+      await landsOnNotice(view);
+    });
+
+    test('after a refused restore, which closes its question', async () => {
+      await changedByHand('Work.');
+      const { hash, definition: held } = await getAgentDefinition('helper');
+      const definition = settingsDefinition(held!, settingsFormOf(held!));
+      await updateAgent('helper', hash!, { ...definition, description: 'Two.' });
+      const view = await openSettings();
+      const label = AGENT_PAGE_COPY.versions.restoreLabel(1);
+      const restore = await view.findByRole('button', { name: label });
+      await byHandMeanwhile();
+      await fireEvent.click(restore);
+      const confirm = AGENT_PAGE_COPY.versions.restoreDialog.confirm(1);
+      const question = await view.findByRole('dialog');
+      await fireEvent.click(within(question).getByRole('button', { name: confirm }));
+      await landsOnNotice(view);
+      expect(view.queryByRole('dialog') === null).toBe(true);
+    });
   });
 
   test('brings the reason of a refused save in the editor into view', async () => {
