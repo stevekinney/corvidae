@@ -4191,8 +4191,8 @@
   .chat-typing-status {
     font-size: var(--_cinder-chat-text-sm, var(--cinder-text-sm));
     color: var(--cinder-text-muted);
-    font-style: italic;
-    /* A host's status may hold a name with no space in it, longer than the transcript is wide. */
+    /* A host's status may be a whole sentence, so it is upright like its other text. It may hold a
+     * name with no space in it that is wider than the transcript. */
     min-width: 0;
     overflow-wrap: anywhere;
   }
