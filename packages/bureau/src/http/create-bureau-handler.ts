@@ -1571,6 +1571,7 @@ export function buildBureauHandlerHost(
     runState: async (runId) => runFailureStateOf(await bureau.durableEngine()?.get(runId)),
     revisionSteps: (type, workflowVersion) =>
       bureau.internals.workflowRevisionSteps(type, workflowVersion),
+    workerReason: (runId) => bureau.internals.taskRegistry.workerReasonOf(runId),
     runVerdicts: (runId, kind) =>
       readRunVerdicts(
         { trail: bureau.internals.auditTrail, tasks: bureau.internals.taskRegistry },

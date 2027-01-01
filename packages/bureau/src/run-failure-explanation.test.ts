@@ -188,6 +188,7 @@ describe('explainRunFailure', () => {
             ({ status: 'failed', failureCategory: 'application', upstreamFailure }) as never,
           runTimeline: async () => [],
           revisionSteps: async () => undefined,
+          workerReason: async () => undefined,
           runVerdicts: async () => [],
         },
         { kind: 'workflow' },
@@ -284,6 +285,48 @@ describe('a run that ended on its paired Worker (COR-3671)', () => {
       'The run failed because the answer to its request was lost.',
       'The request may have been billed. Check the provider’s usage before running it again.',
     ]);
+  });
+
+  it('is read from the run’s record, and only for a model step', async () => {
+    const read = async (reason: string | undefined, label = 'model') => {
+      const found = await readRunFailure(
+        {
+          runState: async () => undefined,
+          runTimeline: async () => undefined,
+          revisionSteps: async () => undefined,
+          workerReason: async () => reason,
+          runVerdicts: async () => [],
+        },
+        {
+          kind: 'agent',
+          task: {
+            status: 'failed',
+            finishReason: 'error',
+            failure: {
+              errorCode: 'UNKNOWN',
+              errorKind: 'generate',
+              step: { index: 0, label, attempt: 1 },
+            },
+          } as never,
+        },
+        'run-1',
+        async () => false,
+      );
+      if (found.outcome !== 'explained') throw new Error(found.outcome);
+      return [found.explanation.cause.code, found.explanation.summary];
+    };
+    expect(await read('worker-wait-expired')).toEqual([
+      'worker-wait-expired',
+      'The run failed because its Worker was away for 10 minutes.',
+    ]);
+    // Codes that share a text for everybody share an explanation too.
+    for (const reason of ['worker-owner-unconfirmed', 'worker-not-paired', 'constructor'])
+      expect(await read(reason)).toEqual([
+        'worker-failed',
+        'The run failed because its Worker gave no answer.',
+      ]);
+    for (const other of [await read(undefined), await read('ambiguous', 'lookup')])
+      expect(other).toEqual(['UNKNOWN', expect.stringContaining('raised an error')]);
   });
 
   it('is told apart from a tool, a workflow or another code that only looks the same', () => {

@@ -535,6 +535,7 @@ describe('bureau.tasks.explain when the engine holds nothing to read', () => {
       runState: async () => options.state,
       runTimeline: async () => options.timeline,
       revisionSteps: async () => undefined,
+      workerReason: async () => undefined,
       runVerdicts: async () => [],
     } as never;
   }

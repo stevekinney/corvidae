@@ -180,6 +180,9 @@ const CATEGORY_REMEDIATION: Readonly<Record<FailureCategory | 'unclassified', st
 const TRIPWIRE_REMEDIATION =
   ' A guardrail halted this run. Review the guardrail listed above before starting it again.';
 
+/** The code for a step that ended on a Worker for a reason this explanation has no words for. */
+const OTHER_WORKER_ENDING = 'worker-failed';
+
 /**
  * What a model step on a person's paired Worker ended in (COR-3671), by the code the host gives its
  * error, when neither the code it ran nor a model provider of this host was the cause. Everybody who
@@ -211,12 +214,34 @@ const WORKER_ENDINGS: ReadonlyMap<
         'The request may have been billed. Check the provider’s usage before running it again.',
     },
   ],
+  [
+    OTHER_WORKER_ENDING,
+    {
+      cause: 'because its Worker gave no answer',
+      remediation: 'Read the run’s failure message, then run it again.',
+    },
+  ],
 ]);
+
+/**
+ * The code an explanation gives for `reason`, the host's own for why a step ended on a Worker. One
+ * that has no cause of its own above is told as {@link OTHER_WORKER_ENDING}: two of the host's codes
+ * can share a text so that nobody learns which it was, and everybody who reads the run reads this.
+ */
+export function workerEndingCode(reason: string | undefined): string | undefined {
+  if (reason === undefined) return undefined;
+  return WORKER_ENDINGS.has(reason) ? reason : OTHER_WORKER_ENDING;
+}
+
+/** Whether a run failed while it asked the model. */
+export const isModelStep = (step: RunFailureStep | null): boolean =>
+  step?.label === MODEL_STEP_LABEL;
 
 /** How a run ended on its Worker, or `undefined` for one whose failure was not at a model step there. */
 function workerEndingOf({ kind, step, code }: RunFailureFacts) {
-  const atModel = kind === 'agent' && step?.label === MODEL_STEP_LABEL;
-  return atModel && code !== null ? WORKER_ENDINGS.get(code) : undefined;
+  return kind === 'agent' && isModelStep(step) && code !== null
+    ? WORKER_ENDINGS.get(code)
+    : undefined;
 }
 
 /** A label as one line of text: control characters and runs of whitespace become one space. */

@@ -79,7 +79,7 @@ import { isTryAgentName } from './agent-try';
 import { isTaskCanceled } from './canceled-approvals';
 import { isRunStarter, type RunStarter, startedByField } from './run-starter';
 import { runRefusalOf, type RunRefusal } from './run-refusal';
-import { runWorkerOf, type RunWorker } from './run-worker';
+import { runWorkerOf, runWorkerReasonOf, type RunWorker, type RunWorkerEnding } from './run-worker';
 import {
   failureViewOf,
   isTaskFailure,
@@ -434,8 +434,8 @@ export interface TaskRecord {
    */
   readonly refusal?: string | undefined;
   /**
-   * COR-3671 — the paired Worker the run's model steps go to, a `RunWorker`. Not checked when the
-   * record is read, so that a damaged value costs this field alone: read it through `workerOf`.
+   * COR-3671 — the paired Worker the run's model steps go to, a `RunWorker`, or a `RunWorkerEnding`
+   * for a run that was ended before any Worker was looked at. Not checked when the record is read, so that a damaged value costs this field alone: read it through `workerOf`.
    * Never part of a view. Absent for a run on no Worker, and in a record written before it was kept.
    */
   readonly worker?: unknown;
@@ -1192,12 +1192,14 @@ export interface TaskRegistry {
    * COR-3671 — writes which Worker the run uses, in place of what the record held. Resolves once it
    * is stored. Written by the run's holder alone, and for an id with no task not at all.
    */
-  recordWorker(taskId: string, worker: RunWorker): Promise<void>;
+  recordWorker(taskId: string, worker: RunWorker | RunWorkerEnding): Promise<void>;
   /**
    * COR-3671 — the Worker a task's run uses, or `undefined`. Says nothing about who may read it:
    * that is the caller's to decide.
    */
   workerOf(taskId: string): Promise<RunWorker | undefined>;
+  /** COR-3671 — the host's code for why a step on the Worker ended, or `undefined` for none. */
+  workerReasonOf(taskId: string): Promise<string | undefined>;
   /**
    * What each context is doing, answered for the whole set in one query, from the context's
    * latest task alone. Only the tasks of the context's incarnation count (see
@@ -3230,7 +3232,7 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
     },
 
     async recordWorker(taskId, worker) {
-      const stored = runWorkerOf(worker);
+      const stored = 'installationId' in worker ? runWorkerOf(worker) : { reason: worker.reason };
       await queueLiveWrite(taskId, () =>
         update(
           taskId,
@@ -3246,6 +3248,11 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
     async workerOf(taskId) {
       const record = await read(taskId);
       return runWorkerOf(record?.worker);
+    },
+
+    async workerReasonOf(taskId) {
+      const record = await read(taskId);
+      return runWorkerReasonOf(record?.worker);
     },
 
     enumerate: async (query) => {

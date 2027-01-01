@@ -15,7 +15,7 @@ export {
   type ReservedKeyFamily,
   SHARED_KEY_FAMILIES_OF_A_CHAT,
 } from './reserved-key-prefixes';
-export type { RunWorker, RunWorkerDescription } from './run-worker';
+export type { RunWorker, RunWorkerDescription, RunWorkerEnding } from './run-worker';
 export { isReservedRunTag, RESERVED_RUN_TAG_PREFIXES } from './reserved-tag-prefixes';
 export {
   BUILT_IN_NOTIFICATION_KINDS,

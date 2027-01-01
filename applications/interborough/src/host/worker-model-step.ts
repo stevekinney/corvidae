@@ -28,6 +28,7 @@ import {
   modelWorkflowId,
   modelWorkflowTag,
   type RunWorker,
+  type RunWorkerEnding,
 } from '@lostgradient/bureau';
 import { hmacSha256HexSync, sha256HexSync, timingSafeEqualText } from '@lostgradient/cryptography';
 import type {
@@ -242,7 +243,7 @@ export type WorkerModelStepHost = {
   /** Tells whoever shows a run that what it waits for its Worker for changed, and nothing else. */
   readonly waitChanged: (runId: string) => void;
   /** Writes which Worker a run uses with the run, and why it failed there, if it did. */
-  readonly recordWorker: (runId: string, worker: RunWorker) => Promise<void>;
+  readonly recordWorker: (runId: string, worker: RunWorker | RunWorkerEnding) => Promise<void>;
   /** The `active` pairing, or `undefined` for none. Rejects when the row can't be read. */
   readonly pairingOf: (installationId: string) => Promise<StandingPairing | undefined>;
   /** What the Worker offers while it is connected at any host and taking work. */
@@ -897,7 +898,8 @@ export function createWorkerModelSteps() {
     const workflowId = modelWorkflowId(runId, index);
     const task = taskOf(context, choice.model);
     // A run says which Worker it uses all the same when that can't be written now.
-    const record = (written: RunWorker) => host.recordWorker(runId, written).catch(() => {});
+    const record = (written: RunWorker | RunWorkerEnding) =>
+      host.recordWorker(runId, written).catch(() => {});
 
     /** What `read` answers. What can't be read now is read again, and never guessed. */
     async function known<Value>(read: () => Promise<Value>): Promise<Value> {
@@ -919,8 +921,11 @@ export function createWorkerModelSteps() {
     const before = await stored();
     // Before anything is read of the Worker, and nothing of it is written: a key is told the same
     // whether the Worker is there, was removed or never was.
-    if (before === null && (await known(() => host.startedByKey(runId))))
-      throw new WorkerModelStepError('worker-key-run');
+    if (before === null && (await known(() => host.startedByKey(runId)))) {
+      const refused = new WorkerModelStepError('worker-key-run');
+      await Promise.race([record({ reason: refused.code }), canceled]);
+      throw refused;
+    }
     // A step that was sent stays with the Worker it was sent to, whichever its agent has by now.
     let worker = workerOf(host, before) ?? {
       installationId: choice.installationId,
@@ -937,15 +942,15 @@ export function createWorkerModelSteps() {
     };
     askedSteps.set(runId, step);
     const answered = new AbortController();
-    void announceWait(host, runId, answered.signal);
     const expiry = Promise.withResolvers<never>();
     // Raced, and left behind by whoever won.
     expiry.promise.catch(() => {});
     let counting: { readonly of: string; readonly stop: AbortController } | undefined;
-    /** Counts from the step's first wait on, for its Worker or for its answer. */
+    /** Counts from the step's first wait on, for its Worker or for its answer, and says what it is. */
     const startCounting = () => {
       const of = step.installationId;
       if (counting?.of === of) return;
+      if (counting === undefined) void announceWait(host, runId, answered.signal);
       counting?.stop.abort();
       const stop = new AbortController();
       counting = { of, stop };

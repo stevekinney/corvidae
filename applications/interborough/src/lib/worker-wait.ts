@@ -26,7 +26,7 @@ export function usesWorker(
   return agent === undefined || agent.worker === true;
 }
 
-/** Whether a failed run ended at a request to its paired Worker, by the code the host gave the error. */
+/** Whether a failed run ended at a request to its paired Worker, by the code its explanation has. */
 export function endedOnWorker(code: string | null | undefined): boolean {
   return code === 'ambiguous' || code?.startsWith('worker-') === true;
 }

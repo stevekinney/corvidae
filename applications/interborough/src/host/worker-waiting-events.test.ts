@@ -112,8 +112,11 @@ test('each change is told once: other work, a drain, its leaving, and that it to
     return completed();
   });
   await taken.entered;
-  await waitUntil(async () => (await shown(world, run)).waiting === undefined);
-  const before = (await told(world, run)).length;
+  await waitUntil(async () => {
+    const task = await shown(world, run);
+    return task.waiting === undefined;
+  });
+  const { length: before } = await told(world, run);
   expect(before).toBeGreaterThan(4);
   taken.release();
   expect(await world.ending(run)).toMatchObject({ content: 'Four.' });

@@ -22,6 +22,15 @@ export type RunWorker = {
   readonly reason?: string | undefined;
 };
 
+/**
+ * What a task's record holds in place of a {@link RunWorker} when the host ended the run's step
+ * before it looked at any Worker, as for a run that an API key started.
+ */
+export type RunWorkerEnding = {
+  /** The host's fixed code for why the step ended. */
+  readonly reason: string;
+};
+
 /** Why a run waits for its Worker. */
 export const RUN_WAIT_REASONS = ['worker-offline', 'worker-busy'] as const;
 
@@ -67,6 +76,12 @@ export function runWorkerOf(value: unknown): RunWorker | undefined {
     billing: source,
     ...(reason === undefined ? {} : { reason }),
   };
+}
+
+/** The code of a stored {@link RunWorker} or {@link RunWorkerEnding}, or `undefined` without one. */
+export function runWorkerReasonOf(value: unknown): string | undefined {
+  if (typeof value !== 'object' || value === null || !('reason' in value)) return undefined;
+  return typeof value.reason === 'string' ? value.reason : undefined;
 }
 
 /** What `principal` is told of run `runId`'s Worker now. A check that fails tells nothing. */
