@@ -1,19 +1,19 @@
 {
   "issue": "COR-3718",
   "branch": "steve/cor-3718-sheet-search-dial",
-  "checkedAt": "c7da94ea17e4b2a19f0cae152fea5157446d5029",
+  "checkedAt": "79c17ac0bb812b9b1f1731a4e369a5f8e0d5f451",
   "briefVersion": "57ebaac92d87",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "components/core/browser/tests/sheet-resize.playwright.ts: \"opened wide, every control can be reached after the window narrows, and back\". Cause: Popover chose between the sheet and the anchored panel once for each opening. Chromium on the base source: 8 failed, 36 passed."
+      "evidence": "components/core/browser/tests/sheet-resize.playwright.ts: \"opened wide, every control can be reached after the window narrows, and back\". Cause: Popover chose between the sheet and the anchored panel once for each opening. 17 of the first 48 tests fail on main."
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "components/core/browser/tests/sheet-resize.playwright.ts: \"opened on a phone, every control can be reached after the window grows\". A popover that opened in a Drawer stays in it. These cases passed on the base as well."
+      "evidence": "components/core/browser/tests/sheet-resize.playwright.ts: \"opened on a phone, every control can be reached after the window grows\" and \"everything can be reached after the phone turns\", at 390x844 to 844x390 and 390x664 to 844x300, in both directions, by Tab and by scrolling. Before the anchored panel was capped to its room, 42 of these and the tests of tall content at 1440x900 failed in Chromium and WebKit."
     },
     {
       "id": "AC3",
@@ -23,12 +23,12 @@
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "components/core/browser/tests/sheet-resize.playwright.ts runs Select, Combobox, MultiSelect, Dropdown, ColorField, DatePicker, DateRangeField, Citation and a ColorPicker in a Popover. The pull request lists each component with its repair or the reason it has none."
+      "evidence": "components/core/browser/tests/sheet-resize.playwright.ts runs Select, Combobox, MultiSelect, Dropdown, ColorField, DatePicker, DateRangeField, Citation and a ColorPicker in a Popover. The pull request lists each component with its repair or the reason it has none. Two are not repaired and behave as on main: FilterBar's open popover closes when the bar folds, and a Dropdown turned to landscape and back docks at the top. A popover inside a dialog stays anchored at every width."
     },
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "components/core/browser/tests/sheet-resize.playwright.ts on a Sprite: 144 passed in Chromium, Firefox and WebKit."
+      "evidence": "components/core/browser/tests/sheet-resize.playwright.ts on a Sprite: 249 passed in Chromium, Firefox and WebKit."
     }
   ]
 }

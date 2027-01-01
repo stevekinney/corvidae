@@ -1,9 +1,9 @@
 {
   "issue": "COR-3741",
   "branch": "steve/cor-3718-sheet-search-dial",
-  "checkedAt": "c7da94ea17e4b2a19f0cae152fea5157446d5029",
+  "checkedAt": "79c17ac0bb812b9b1f1731a4e369a5f8e0d5f451",
   "briefVersion": "ee84b42cd4a7",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
       "id": "AC-1",
@@ -17,8 +17,8 @@
     },
     {
       "id": "AC-3",
-      "status": "not-met",
-      "evidence": "Cause: the page scrolls smoothly to the field just filled, and a press during that scroll is lost. components/json-schema-editor/browser/tests/editors-json-schema-state.playwright.ts with its last press held lost it in two runs, at 300 ms on the base and at 50 ms on this branch, so the race shows but not at one fixed delay. With the foundation stylesheet of pull request 2200, which carries the repair, all four delays and the test itself pass. Nothing on this branch repairs it."
+      "status": "met-on-branch",
+      "evidence": "components/json-schema-editor/browser/tests/editors-json-schema-state.playwright.ts five times over on a Sprite: 50 passed in Chromium. Cause: the page scrolled smoothly to the field just filled, and a press during that scroll was lost. Pull request 2200, merged in here, removed that scrolling."
     }
   ]
 }

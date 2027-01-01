@@ -1,7 +1,7 @@
 {
   "issue": "COR-3740",
   "branch": "steve/cor-3718-sheet-search-dial",
-  "checkedAt": "c7da94ea17e4b2a19f0cae152fea5157446d5029",
+  "checkedAt": "79c17ac0bb812b9b1f1731a4e369a5f8e0d5f451",
   "briefVersion": "3fbafbe08cfd",
   "status": "READY",
   "criteria": [
@@ -13,7 +13,7 @@
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "components/core/browser/tests/selective-import-styles.playwright.ts: \"the picker of a Combobox imported alone has one clear button\". Its last step takes the styles away and the press on Chromium's button then clears the field."
+      "evidence": "components/core/browser/tests/selective-import-styles.playwright.ts: \"the picker of a Combobox imported alone has one clear button\", with the base stylesheet linked first. Its last step takes the styles away and the press on Chromium's button then clears the field."
     },
     {
       "id": "AC3",
