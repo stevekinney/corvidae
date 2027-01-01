@@ -730,6 +730,15 @@ describe("Set-Cookie of a nested response", () => {
       });
   }
 
+  test("stays on a returned response when its domain doesn't cover the application", async () => {
+    const other = "theme=dark; Domain=other.test; Path=/";
+    const { context, response } = await receive(other, "old=2; Path=/");
+    expect(context.apply(response).headers.getSetCookie()).toEqual([
+      other,
+      "old=2; Path=/",
+    ]);
+  });
+
   test("keeps its place around the cookies the application adds to a copy", async () => {
     const { context, response } = await receive("theme=dark", "old=2; Path=/");
     const [first, ...rest] = response.headers.getSetCookie();
