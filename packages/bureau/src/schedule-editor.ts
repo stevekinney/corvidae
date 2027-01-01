@@ -48,6 +48,7 @@ const SCHEDULE_FIELD_DECIDES = {
   lastSkippedAt: false,
   nextFireAt: false,
   skippedOccurrences: false,
+  skipIdentities: false,
   currentWorkflowId: false,
   queuedRuns: false,
 } as const satisfies Record<keyof ScheduleSummary | 'input', boolean>;

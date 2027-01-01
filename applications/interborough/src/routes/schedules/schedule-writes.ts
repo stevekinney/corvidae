@@ -12,6 +12,7 @@ import {
   bureauSpecOf,
   cancelAgentSchedule,
   isOccurrenceNotNext,
+  isSkipChanged,
   listAgentScheduleMissed,
   pauseAgentSchedule,
   resumeAgentSchedule,
@@ -43,7 +44,7 @@ import {
 
 /** A schedule as the page read it, and what owns it. */
 export type ScheduleTarget = {
-  readonly schedule: Pick<ScheduleSummary, 'id' | 'revision' | 'status'>;
+  readonly schedule: Pick<ScheduleSummary, 'id' | 'revision' | 'status' | 'skipIdentities'>;
   readonly kind: ScheduleKind;
 };
 
@@ -282,36 +283,41 @@ export async function skipNextTarget(
 
 /**
  * Takes back the skip of the run the person saw (`occurrence`), so it starts after all, through
- * the service that owns the schedule. A run that has passed since the page read it is refused by
- * the server, and is raised as a {@link StaleScheduleError}, so the page reads the schedule again.
+ * the service that owns the schedule. It names the skip the person saw, when that skip has an
+ * identity, and only that one is taken back. A run that has passed since the page read it, or that
+ * another skip has, is refused by the server, and is raised as a {@link StaleScheduleError}, so the
+ * page reads the schedule again.
  *
  * It is sent at once, so that it arrives though the page is left before the answer (COR-3748). An
- * engine schedule is not read again first, as a skip's is: naming the run is the whole check, and
- * the engine changes nothing for a run that is not skipped.
+ * engine schedule is not read again first, as a skip's is: naming the run and its skip is the whole
+ * check, and the engine changes nothing for a run that is not skipped.
  */
 export async function unskipTarget(
   client: HttpClient,
   target: ScheduleTarget,
   occurrence: number,
 ): Promise<void> {
+  const { id, revision, skipIdentities } = target.schedule;
+  const skip = skipIdentities?.find((skipped) => skipped.occurrence === occurrence)?.identity;
   switch (target.kind.kind) {
     case 'agent-run':
       try {
-        await unskipAgentSchedule(target.schedule.id, target.schedule.revision, occurrence, {
-          fetch: outlivingFetch,
-        });
+        await unskipAgentSchedule(id, revision, occurrence, skip, { fetch: outlivingFetch });
       } catch (error) {
-        if (isOccurrenceNotNext(error)) throw new StaleScheduleError(target.schedule.id);
+        if (isOccurrenceNotNext(error) || isSkipChanged(error)) throw new StaleScheduleError(id);
         throw error;
       }
       return;
     case 'code':
     case 'workflow-file':
       try {
-        await unskipSchedule(client, target.schedule.id, occurrence);
+        await unskipSchedule(client, id, occurrence, skip);
       } catch (error) {
-        if (isWeftFault(error, 'ScheduleOccurrenceNotNextError')) {
-          throw new StaleScheduleError(target.schedule.id);
+        if (
+          isWeftFault(error, 'ScheduleOccurrenceNotNextError') ||
+          isWeftFault(error, 'ScheduleSkipChangedError')
+        ) {
+          throw new StaleScheduleError(id);
         }
         throw error;
       }

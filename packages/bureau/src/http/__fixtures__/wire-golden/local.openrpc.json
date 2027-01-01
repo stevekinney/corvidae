@@ -31866,6 +31866,25 @@
                     "minimum": -9007199254740991,
                     "type": "integer"
                   },
+                  "skipIdentities": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "identity": {
+                          "type": "string"
+                        },
+                        "occurrence": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "occurrence",
+                        "identity"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
                   "skippedCount": {
                     "anyOf": [
                       {
@@ -32184,6 +32203,25 @@
               "maximum": 9007199254740991,
               "minimum": -9007199254740991,
               "type": "integer"
+            },
+            "skipIdentities": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "identity": {
+                    "type": "string"
+                  },
+                  "occurrence": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "occurrence",
+                  "identity"
+                ],
+                "type": "object"
+              },
+              "type": "array"
             },
             "skippedCount": {
               "anyOf": [
@@ -32905,6 +32943,25 @@
               "maximum": 9007199254740991,
               "minimum": -9007199254740991,
               "type": "integer"
+            },
+            "skipIdentities": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "identity": {
+                    "type": "string"
+                  },
+                  "occurrence": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "occurrence",
+                  "identity"
+                ],
+                "type": "object"
+              },
+              "type": "array"
             },
             "skippedCount": {
               "anyOf": [
@@ -34407,7 +34464,7 @@
       }
     },
     {
-      "description": "Takes back the skip of one upcoming fire of a schedule: `occurrence`, one of the view’s `skippedOccurrences`, starts a task after all. Like a skip it leaves the schedule’s `revision` as it is, except the first with an API key, which records on the schedule that a key set its runs, and an upcoming fire that is not skipped changes nothing. A fire that has already passed cannot be taken back and is a `Conflict` (`data.reason` `occurrence-not-next`), and a cancelled schedule is a `Conflict` (`data.reason` `schedule-not-active`). An `occurrence` that is not an ISO 8601 instant, or is before 1970, is `InvalidParams`. `expectedRevision`, when given, is compared inside Weft’s serialized write: a schedule that has changed since is a `StaleRevision` fault whose `currentRevision` is the revision now current, and nothing is written. The receipt carries the revision after the change. Requires `bureau.schedules:write` unless the caller owns the schedule; anyone else is answered `NotFound`, as is the schedule of a workflow file, which only `bureau.workflows.*` changes.",
+      "description": "Takes back the skip of one upcoming fire of a schedule: `occurrence`, one of the view’s `skippedOccurrences`, starts a task after all. Like a skip it leaves the schedule’s `revision` as it is, except the first with an API key, which records on the schedule that a key set its runs, and an upcoming fire that is not skipped changes nothing. A fire that has already passed cannot be taken back and is a `Conflict` (`data.reason` `occurrence-not-next`). With `skipIdentity` only that skip is taken back, and a fire another skip has is a `Conflict` (`data.reason` `skip-changed`). A cancelled schedule is a `Conflict` (`data.reason` `schedule-not-active`). An `occurrence` that is not an ISO 8601 instant, or is before 1970, is `InvalidParams`. `expectedRevision`, when given, is compared inside Weft’s serialized write: a schedule that has changed since is a `StaleRevision` fault whose `currentRevision` is the revision now current, and nothing is written. The receipt carries the revision after the change. Requires `bureau.schedules:write` unless the caller owns the schedule; anyone else is answered `NotFound`, as is the schedule of a workflow file, which only `bureau.workflows.*` changes.",
       "errors": [
         {
           "$ref": "#/components/errors/Unauthorized"
@@ -34463,6 +34520,16 @@
           "schema": {
             "description": "The identifier of the schedule.",
             "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "name": "skipIdentity",
+          "required": false,
+          "schema": {
+            "description": "The identity of the skip to take back, from the view’s `skipIdentities`. When another skip, or one with no identity, has the fire, the call is a `Conflict` with `data.reason` `skip-changed` and nothing is written. Left out, whichever skip the fire has is taken back.",
+            "maxLength": 100,
             "minLength": 1,
             "type": "string"
           }
@@ -34526,6 +34593,12 @@
           "scheduleId": {
             "description": "The identifier of the schedule.",
             "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "skipIdentity": {
+            "description": "The identity of the skip to take back, from the view’s `skipIdentities`. When another skip, or one with no identity, has the fire, the call is a `Conflict` with `data.reason` `skip-changed` and nothing is written. Left out, whichever skip the fire has is taken back.",
+            "maxLength": 100,
             "minLength": 1,
             "type": "string"
           }

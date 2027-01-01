@@ -401,7 +401,7 @@ export type SharedAgentNameAttemptsBounds_368afcde = {
   readonly validator: SharedNameVersion_ad3a242e;
   readonly validatorConfiguration: unknown;
 };
-export type SharedAgentNameBlockerContinue_4d6de20d = {
+export type SharedAgentNameBlockerContinue_af623bee = {
   readonly agentName: string | null;
   readonly blocker:
     | { readonly kind: 'workflow-cannot-load'; readonly message: string; readonly workflow: string }
@@ -423,6 +423,10 @@ export type SharedAgentNameBlockerContinue_4d6de20d = {
   readonly overlap: 'skip' | 'queue' | 'cancel-running' | 'allow';
   readonly owner: string;
   readonly revision: number;
+  readonly skipIdentities?: ReadonlyArray<{
+    readonly identity: string;
+    readonly occurrence: string;
+  }>;
   readonly skippedCount: number | null;
   readonly skippedOccurrences: ReadonlyArray<string>;
   readonly status: 'active' | 'paused' | 'cancelled';

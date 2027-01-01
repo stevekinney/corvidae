@@ -1307,19 +1307,35 @@ export function createScheduleOperations<D extends AgentDefinitions>(
   async function unskipSchedule(
     scheduleId: string,
     occurrence: number,
-    guard?: ScheduleRevisionGuard,
+    guard?: ScheduleRevisionGuard & { readonly skipIdentity?: string | undefined },
   ): Promise<true | undefined> {
     if (!runtime.durable) return undefined;
     refuseWorkflowSchedule(scheduleId);
     const { engine } = runtime.durable;
+    const skipIdentity = guard?.skipIdentity;
     const kept = await keepScheduleStarter(
       scheduleId,
       guardNow(guard),
-      ({ skippedOccurrences: skipped }) => Array.isArray(skipped) && skipped.includes(occurrence),
+      // An unskip that names another skip is refused, so nothing is recorded for it.
+      ({ skippedOccurrences: skipped, skipIdentities: identities }) =>
+        Array.isArray(skipped) &&
+        skipped.includes(occurrence) &&
+        (skipIdentity === undefined ||
+          (Array.isArray(identities) &&
+            identities.some(
+              (skip: unknown) =>
+                typeof skip === 'object' &&
+                skip !== null &&
+                'occurrence' in skip &&
+                skip.occurrence === occurrence &&
+                'identity' in skip &&
+                skip.identity === skipIdentity,
+            ))),
     );
     await engine.unskipScheduleOccurrence(scheduleId, {
       ...scheduleTransitionOptions(kept),
       occurrence,
+      ...(skipIdentity === undefined ? {} : { skipIdentity }),
     });
     return true;
   }

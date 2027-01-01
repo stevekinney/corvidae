@@ -323,6 +323,38 @@ describe('bureau.schedules.unskip', () => {
     expect(again.result).toEqual({ id, status: 'active', revision: 1 });
   });
 
+  it('takes back the skip it names, and refuses for a fire another skip has (COR-3748)', async () => {
+    const opened = await serve();
+    const id = await createdBy(opened, 'alice-key');
+    type Skip = { occurrence: string; identity: string };
+    const skip = async () => {
+      await rpc(opened.handler, 'bureau.schedules.skipnext', { scheduleId: id }, 'alice-key');
+      return ((await viewOf(opened, id))['skipIdentities'] as Skip[])[0]!;
+    };
+    const unskip = ({ occurrence, identity }: Skip) =>
+      rpc(
+        opened.handler,
+        'bureau.schedules.unskip',
+        { scheduleId: id, occurrence, skipIdentity: identity },
+        'alice-key',
+      );
+
+    const first = await skip();
+    expect((await unskip(first)).result).toEqual({ id, status: 'active', revision: 1 });
+    expect(await viewOf(opened, id)).toMatchObject({ skippedOccurrences: [], skipIdentities: [] });
+
+    const second = await skip();
+    expect(second.occurrence).toBe(first.occurrence);
+    const refused = await unskip(first);
+    expect(status(refused)).toBe(409);
+    expect(JSON.stringify(refused.error)).toContain('"reason":"skip-changed"');
+    expect(await viewOf(opened, id)).toMatchObject({
+      skippedOccurrences: [second.occurrence],
+      skipIdentities: [second],
+    });
+    expect((await unskip(second)).result).toEqual({ id, status: 'active', revision: 1 });
+  });
+
   it('refuses a fire that has passed, a stale revision, a bad occurrence, and a caller without the scope', async () => {
     const opened = await serve();
     const id = await createdBy(opened, 'alice-key');

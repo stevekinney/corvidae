@@ -147,11 +147,15 @@ export type ScheduleCommand =
   | {
       readonly kind: 'skip';
       readonly occurrence?: number | undefined;
+      /** The identity the skip gets, made by the caller because a Workflow cannot make one up. */
+      readonly skipIdentity?: string | undefined;
       readonly expectedRevision?: number | undefined;
     }
   | {
       readonly kind: 'unskip';
       readonly occurrence: number;
+      /** The identity of the skip to take back; without one, whichever skip the run has. */
+      readonly skipIdentity?: string | undefined;
       readonly expectedRevision?: number | undefined;
     }
   | { readonly kind: 'run-now' }
@@ -171,6 +175,7 @@ export type ScheduleCommandOutcome =
     }
   | { readonly status: 'stale-revision'; readonly expected: number; readonly current: number }
   | { readonly status: 'not-next'; readonly occurrence: number; readonly next: number }
+  | { readonly status: 'skip-changed'; readonly occurrence: number }
   | { readonly status: 'refused'; readonly message: string };
 
 /** One occurrence's Run for `bureauStartScheduledRun` to start. */

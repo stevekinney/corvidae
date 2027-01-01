@@ -806,8 +806,8 @@
       "owner": "Interborough agent access",
       "reason": "The Access tab's saves outlive the page, and the tab asks before it is left while one can't.",
       "expressions": [
-        "write sha256:5661ccc616c4725d37c281a626821cd90a32bd70449f451cee12fa5215f88890",
-        "write sha256:5661ccc616c4725d37c281a626821cd90a32bd70449f451cee12fa5215f88890"
+        "write sha256:c2280e69301d4de1e61a778aba239c42aaaf3a25e44091cc6ca0a4e17d105e3f",
+        "write sha256:c2280e69301d4de1e61a778aba239c42aaaf3a25e44091cc6ca0a4e17d105e3f"
       ]
     },
     {
@@ -835,9 +835,9 @@
       "owner": "Weft schedules",
       "reason": "These handwritten REST calls have declared catalog operations.",
       "expressions": [
-        "postOccurrence send( `${client.baseUrl}/v1/schedules/${encodeURIComponent(id)}/${control}`, { method: 'POST', headers: { ...client.headers, 'Content-Type': 'application/json' }, body: JSON.stringify({ occurrence }), }, )",
-        "postOccurrence sha256:bec383539317056b42df4557864ef821ede6b004117adcec751c93de6f815a53",
-        "postOccurrence sha256:bec383539317056b42df4557864ef821ede6b004117adcec751c93de6f815a53"
+        "postOccurrence send( `${client.baseUrl}/v1/schedules/${encodeURIComponent(id)}/${control}`, { method: 'POST', headers: { ...client.headers, 'Content-Type': 'application/json' }, body: JSON.stringify(named), }, )",
+        "postOccurrence sha256:d06f73c513d302f62075ce2f810672f7c0b3c57ee7dfba02a34c1009f4213ff9",
+        "postOccurrence sha256:d06f73c513d302f62075ce2f810672f7c0b3c57ee7dfba02a34c1009f4213ff9"
       ]
     },
     {

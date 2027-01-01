@@ -81,11 +81,12 @@ export async function fetchScheduleRunHistory(
 function scheduleSummaryOf(
   schedule: Awaited<ReturnType<HttpClient['operations']['weft.schedules.get']>>,
 ): ScheduleSummary {
-  const { skippedOccurrences, ...rest } = schedule;
+  const { skippedOccurrences, skipIdentities, ...rest } = schedule;
   return {
     ...rest,
     queuedRuns: schedule.queuedRuns.map((run) => ({ ...run })),
     ...(skippedOccurrences === undefined ? {} : { skippedOccurrences: [...skippedOccurrences] }),
+    ...(skipIdentities === undefined ? {} : { skipIdentities: [...skipIdentities] }),
   };
 }
 
@@ -233,30 +234,33 @@ export function skipNextSchedule(
   id: string,
   occurrence: number,
 ): Promise<void> {
-  return postOccurrence(client, id, 'skip-next', occurrence);
+  return postOccurrence(client, id, 'skip-next', { occurrence });
 }
 
 /**
  * `POST /api/v1/schedules/:id/unskip` ('weft.schedules.unskip'): takes back the skip of the run the
  * caller read, so it starts after all. The engine refuses a run that has already passed as
- * `ScheduleOccurrenceNotNextError`, and changes nothing for one that is not skipped. The REST call,
- * for the reason {@link skipNextSchedule} gives, sent so that it arrives though the page is left
- * before the answer.
+ * `ScheduleOccurrenceNotNextError`, and changes nothing for one that is not skipped. With
+ * `skipIdentity` only that skip is taken back, and a run another skip has is refused as
+ * `ScheduleSkipChangedError`. The REST call, for the reason {@link skipNextSchedule} gives, sent so
+ * that it arrives though the page is left before the answer.
  */
 export function unskipSchedule(
   client: Pick<HttpClient, 'baseUrl' | 'headers'>,
   id: string,
   occurrence: number,
+  skipIdentity?: string,
 ): Promise<void> {
-  return postOccurrence(client, id, 'unskip', occurrence, outlivingFetch);
+  const named = { occurrence, ...(skipIdentity === undefined ? {} : { skipIdentity }) };
+  return postOccurrence(client, id, 'unskip', named, outlivingFetch);
 }
 
-/** Posts `{ occurrence }` to one of a schedule's occurrence controls, raising a refusal as an `HttpClientError`. */
+/** Posts the run `named` to one of a schedule's occurrence controls, raising a refusal as an `HttpClientError`. */
 async function postOccurrence(
   client: Pick<HttpClient, 'baseUrl' | 'headers'>,
   id: string,
   control: 'skip-next' | 'unskip',
-  occurrence: number,
+  named: { readonly occurrence: number; readonly skipIdentity?: string },
   send: Fetcher = fetch,
 ): Promise<void> {
   const response = await send(
@@ -264,7 +268,7 @@ async function postOccurrence(
     {
       method: 'POST',
       headers: { ...client.headers, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ occurrence }),
+      body: JSON.stringify(named),
     },
   );
   if (response.ok) return;

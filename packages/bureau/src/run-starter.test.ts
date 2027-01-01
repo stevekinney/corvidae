@@ -749,6 +749,30 @@ describe('a schedule', () => {
       expect(await marked(bureau, served, scheduleId)).toBe('api-key');
     });
 
+    for (const [which, isRefused] of [
+      ['the skip the run has, and counts as a key’s', false],
+      ['another skip, and stays a person’s', true],
+    ] as const) {
+      it(`of ${kind} is asked by a key to take back ${which}`, async () => {
+        const { bureau, served } = await opened();
+        const scheduleId = await made(served, target);
+        await change(served, 'administrator', 'skipnext', scheduleId);
+        const read = await served.rpc('administrator', 'bureau.schedules.get', { scheduleId });
+        const [skip] = read.result.skipIdentities;
+
+        const answered = await served.rpc('key', 'bureau.schedules.unskip', {
+          scheduleId,
+          occurrence: skip.occurrence,
+          skipIdentity: isRefused ? 'another' : skip.identity,
+        });
+
+        expect(answered.error !== undefined).toBe(isRefused);
+        const after = await served.rpc('administrator', 'bureau.schedules.get', { scheduleId });
+        expect(after.result.skipIdentities).toEqual(isRefused ? [skip] : []);
+        expect(await marked(bureau, served, scheduleId)).toBe(isRefused ? undefined : 'api-key');
+      });
+    }
+
     it(`of ${kind} stays a person’s when a key reads, skips and pauses it`, async () => {
       const { bureau, served } = await opened();
       const scheduleId = await made(served, target);

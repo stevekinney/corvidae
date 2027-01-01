@@ -17,6 +17,7 @@ import { isSessionInputPayload, reservedIdentifierReason } from '@lostgradient/o
 import {
   type ScheduleFilter,
   ScheduleOccurrenceNotNextError,
+  ScheduleSkipChangedError,
   ScheduleStaleRevisionError,
   coerceExpectedScheduleRevision,
   coerceScheduleOccurrence,
@@ -152,6 +153,8 @@ function raise(scheduleId: string, outcome: ScheduleCommandOutcome): void {
       throw new ScheduleStaleRevisionError(scheduleId, outcome.expected, outcome.current);
     case 'not-next':
       throw new ScheduleOccurrenceNotNextError(scheduleId, outcome.occurrence, outcome.next);
+    case 'skip-changed':
+      throw new ScheduleSkipChangedError(scheduleId, outcome.occurrence);
     case 'refused':
       throw new Error(outcome.message);
   }
@@ -695,17 +698,24 @@ export function createTemporalSchedules(
       await apply(scheduleId, {
         kind: 'skip',
         occurrence: coerceScheduleOccurrence(occurrence),
+        skipIdentity: crypto.randomUUID(),
         expectedRevision,
       });
       return true;
     },
     async unskip(scheduleId, occurrence, guard) {
+      const skipIdentity = guard?.skipIdentity;
       const expectedRevision = coerceExpectedScheduleRevision(guard?.expectedRevision);
       const named = coerceScheduleOccurrence(occurrence);
       if (named === undefined) {
         throw new TypeError('options.occurrence must be the occurrence to run after all');
       }
-      await apply(scheduleId, { kind: 'unskip', occurrence: named, expectedRevision });
+      await apply(scheduleId, {
+        kind: 'unskip',
+        occurrence: named,
+        ...(skipIdentity === undefined ? {} : { skipIdentity }),
+        expectedRevision,
+      });
       return true;
     },
     async runNow(scheduleId) {
