@@ -53,7 +53,7 @@ test('the picker of a Combobox imported alone has one clear button, Cinder’s @
   await page.route(PAGE, (route) =>
     route.fulfill({
       contentType: 'text/html',
-      body: `<!doctype html><html lang="en"><title>Destination</title>${links}<body><script type="module" src="/combobox-picker.js"></script></body></html>`,
+      body: `<!doctype html><html lang="en"><title>Destination</title>${links}<body style="padding: 24px"><script type="module" src="/combobox-picker.js"></script></body></html>`,
     }),
   );
   await page.goto(PAGE);
@@ -63,7 +63,9 @@ test('the picker of a Combobox imported alone has one clear button, Cinder’s @
   await search.fill('Arch');
   await expect(page.getByRole('button', { name: /clear/i })).toHaveCount(1);
   // No selector or computed style reaches Chromium's own button, but a press on it clears the field.
-  // It is somewhere in the end half of the field, so press all along there, but not on Cinder's.
+  // It is somewhere in the end half of the field, so press all along there. The edge of Cinder's
+  // button reaches over that place, so the presses go through it.
+  await page.addStyleTag({ content: '.cinder-search-field__clear { pointer-events: none; }' });
   const pressWhereChromiumDrawsIts = async () => {
     const places = await search.evaluate((input) => {
       const { left, top, width, height } = input.getBoundingClientRect();
