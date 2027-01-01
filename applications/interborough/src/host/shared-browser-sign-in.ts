@@ -56,7 +56,7 @@ export type SharedBrowserSignInOptions = {
   readonly keyManagement?: {
     readonly targets: (
       manager: WorkspaceMembership,
-    ) => Promise<{ subject: string; scopes: string[] }[]>;
+    ) => Promise<{ subject: string; label?: string; scopes: string[] }[]>;
     readonly allowedActions: (
       manager: WorkspaceMembership,
       key: ApiKeyMetadata,

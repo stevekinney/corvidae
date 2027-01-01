@@ -305,7 +305,7 @@ test('opens Settings API keys from desktop and clears an issued secret after dis
   await expect(newKey).toBeVisible();
   const secret = await newKey.locator('code').innerText();
   expect(secret.startsWith('lgk_')).toBe(true);
-  await newKey.getByRole('button', { name: 'Dismiss' }).click();
+  await newKey.getByRole('button', { name: 'Close and discard the secret' }).click();
   await expect(newKey).toHaveCount(0);
   await page.reload();
   const row = page.getByRole('listitem').filter({ hasText: label });
