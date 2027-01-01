@@ -777,7 +777,8 @@ for (const width of [320, 390, 1280]) {
       });
       await page.goto(`/agents/${id}/edit`);
       const status = page.getByTestId('agent-save-status');
-      await expect(status).toHaveText(words.saved(1));
+      // Versions go on counting when an agent is made again under the same identifier.
+      await expect(status).toHaveText(/^\s*Saved, Version \d+\s*$/);
       await page
         .getByRole('textbox', { name: 'Description', exact: true })
         .fill('Changed meanwhile.');
