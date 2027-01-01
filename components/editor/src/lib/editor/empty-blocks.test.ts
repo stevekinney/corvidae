@@ -1,6 +1,7 @@
 /// <reference lib="dom" />
 import { setupHappyDom } from '@lostgradient/testing';
 import { afterEach, describe, expect, test } from 'bun:test';
+import { Selection } from 'prosemirror-state';
 import { drainMount, installFakeClock } from '../test/fake-clock.js';
 import { createEditor } from './editor.js';
 import type { EmptyBlocksOption } from './empty-blocks.ts';
@@ -46,8 +47,7 @@ const CASES: readonly (readonly [name: string, source: string, expected: string]
   ['nothing at all', '<br />\n', ''],
   ['a break typed as characters', 'a \\<br /> b', 'a \\<br /> b'],
   ['a break in a block of code', '```\n<br />\n```', '```\n<br />\n```'],
-  // Loading has always dropped a `<br />` inside a line; that is not this option's to change.
-  ['a break inside a line', 'a<br />b', 'ab'],
+  ['a break inside a line', 'a<br />b', 'a<br />b'],
   // Written with `***` the third list took its neighbor's marker, and the two became one.
   [
     'neighboring lists where one begins with a rule',
@@ -61,6 +61,16 @@ describe('omitEmptyBlocks', () => {
   for (const [name, source, expected] of CASES) {
     test(`writes ${name}`, async () => {
       expect(await written(source)).toBe(expected);
+    });
+  }
+
+  // Milkdown before 7.22.2 dropped the break as it read the text, so any edit wrote `ab`.
+  for (const omitEmptyBlocks of [true, false]) {
+    test(`an edit elsewhere keeps a break inside a line, ${omitEmptyBlocks ? 'on' : 'off'}`, async () => {
+      await written('a<br />b\n\nend', omitEmptyBlocks);
+      const { view } = editorState!;
+      view.dispatch(view.state.tr.insertText('z', Selection.atEnd(view.state.doc).head));
+      expect(editorState!.getMarkdown().trim()).toBe('a<br />b\n\nendz');
     });
   }
 

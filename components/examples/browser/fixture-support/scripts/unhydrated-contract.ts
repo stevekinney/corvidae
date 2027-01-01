@@ -86,6 +86,8 @@ type FieldProbe = {
   disabledKeys: number[];
   /** The same for a field the person cannot change, which still submits its value. */
   lockedKeys: number[];
+  /** The same for a field that is loading, which some components draw disabled until it is done. */
+  loadingKeys: number[];
 };
 
 export type InstrumentedExample = {
@@ -499,6 +501,7 @@ export function instrumentExample(
             nameKey,
             disabledKeys: reported(['disabled']),
             lockedKeys: reported(['readonly', 'readOnly', 'pending']),
+            loadingKeys: reported(['loading']),
           });
         }
         if (facts?.takesFormAttributes && attribute(node, CALLER_FORM) === undefined) {
@@ -704,22 +707,31 @@ export function judgeDocument(input: JudgeInput, root: Document = document): Fin
     reported.set(key, [...(reported.get(key) ?? []), value]);
   }
   const everTrue = (keys: number[]) => keys.some((key) => reported.get(key)?.some(Boolean));
-  const isOperable = (control: Element) => {
-    if (control.closest('[inert], [hidden], [disabled], template') !== null) return false;
+  const isDrawn = (control: Element) => {
+    if (control.closest('[inert], [hidden], template') !== null) return false;
     const type = control.getAttribute('type')?.toLowerCase() ?? '';
     if (control.localName === 'button') return type === '' || type === 'submit';
     return !['hidden', 'button', 'reset', 'image'].includes(type);
   };
+  const isOperable = (control: Element) =>
+    isDrawn(control) && control.closest('[disabled]') === null;
   const controls = [...scope.querySelectorAll('input, select, textarea, button')];
-  for (const { component, nameKey, disabledKeys, lockedKeys } of input.fields) {
+  for (const { component, nameKey, disabledKeys, lockedKeys, loadingKeys } of input.fields) {
     if (everTrue(disabledKeys)) continue;
     const locked = everTrue(lockedKeys);
+    // Its control has to be drawn, disabled: a loading field that draws none is still reported.
+    const loading = everTrue(loadingKeys);
     for (const name of new Set(reported.get(nameKey) ?? [])) {
       if (typeof name !== 'string' || name === '') continue;
       // A composite field submits its parts under `<name>.<part>`.
       const submits = controls.some((control) => {
         const own = control.getAttribute('name') ?? '';
-        return (own === name || own.startsWith(`${name}.`)) && (locked || isOperable(control));
+        return (
+          (own === name || own.startsWith(`${name}.`)) &&
+          (locked ||
+            (loading && isDrawn(control) && control.matches(':disabled')) ||
+            isOperable(control))
+        );
       });
       if (!submits) {
         report(component, 'field-submits', `no operable control submits the field ${quoted(name)}`);

@@ -292,6 +292,18 @@ describe('the lines of a failed attempt Retry kept (B06, row 20b)', () => {
     );
   });
 
+  test('only the last turn’s line says that a Retry failed again, and that the next sends the message again (COR-3702)', () => {
+    // It stopped inside a call, which the Bureau does not answer as it stands.
+    const reworded = withStopLine(twoAttempts(), { tools, again: true, retry: 'answers' });
+    const reasonOf = (rowId: string) => {
+      const note = resolveMessageNotes(reworded.messages[rowId]!)?.[0];
+      return note?.kind === 'stopped' ? note.reason : '';
+    };
+    expect(reasonOf('s1')).toStartWith('Failed again: The reply stopped while Lookup order');
+    expect(reasonOf('s1')).toEndWith('nothing was changed. Retry sends your message again.');
+    expect(reasonOf('s0')).not.toContain('again');
+  });
+
   test('only the last turn’s line is the one Retry is offered beside', () => {
     expect(failedStopNoteId(twoAttempts())).toBe('stopped:run-2');
     const answered = appendLast(twoAttempts(), row({ id: 'u3', role: 'user', content: 'Thanks' }));

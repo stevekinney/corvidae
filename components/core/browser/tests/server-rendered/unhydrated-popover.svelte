@@ -12,6 +12,7 @@
   - `open`: one that starts open.
   - `sides`: forms beside triggers in the four corners of the screen.
   - `anchors`: a trigger with an `anchor-name` of its own, and one holding two buttons.
+  - `labelled`: one inside a `<label>`, holding words, a link and controls.
 
   Every popover writes what it reports to `data-reports` on the body.
 -->
@@ -41,7 +42,8 @@
     | 'anchors'
     | 'titled'
     | 'wordy'
-    | 'grouped';
+    | 'grouped'
+    | 'labelled';
 
   let { scenario = 'pair' }: { scenario?: Scenario } = $props();
 
@@ -269,6 +271,28 @@
       {/each}
     </Popover>
   </div>
+{:else if scenario === 'labelled'}
+  <!-- svelte-ignore a11y_label_has_associated_control (the control is in the component) -->
+  <label>
+    Notice
+    <Popover bind:open={shown} label="Notice" onOpenChange={(open) => report('notice', open)}>
+      {#snippet trigger(attributes)}
+        <Button
+          {...attributes}
+          label="Notice"
+          onclick={() => {
+            shown = !shown;
+            report('trigger', shown);
+          }}
+        />
+      {/snippet}
+      <span>Sent to everyone in the project.</span>
+      <a href="#rules">Read the rules</a>
+      <button type="button" onclick={() => report('preview', true)}>Preview</button>
+      <input type="checkbox" aria-label="Urgent" />
+      <input type="text" aria-label="Subject" />
+    </Popover>
+  </label>
 {:else}
   <Popover bind:open={lazy} lazy label="Deferred">
     {#snippet trigger(attributes)}

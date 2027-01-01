@@ -56,6 +56,8 @@ export interface LosingStore {
   readonly lost: readonly Loss[];
   /** Whether the store has gone since {@link leave}. */
   readonly away: () => boolean;
+  /** The same data as another host reaches it, whatever this one has lost. */
+  readonly elsewhere: () => Storage;
 }
 
 /** What loses a write for one kind of store. */
@@ -77,7 +79,11 @@ const writtenBy = (operations: readonly BatchOperation[]): string =>
     )
     .join('\n');
 
-function losing(target: Storage, connection: Connection): LosingStore {
+function losing(
+  target: Storage,
+  connection: Connection,
+  elsewhere: LosingStore['elsewhere'],
+): LosingStore {
   const lost: Loss[] = [];
   const losses: Array<{
     readonly how: Loss | 'away';
@@ -136,6 +142,7 @@ function losing(target: Storage, connection: Connection): LosingStore {
   return {
     storage,
     lost,
+    elsewhere,
     away: () => away,
     lose(how, picks, heard) {
       losses.push({ how, picks, heard });
@@ -175,18 +182,22 @@ export function openLosingSqlite(): LosingStore {
       };
     },
   });
-  return losing(target, {
-    async lose(how, _key, write) {
-      if (how === 'landed') await write();
-      throw unreachable();
+  return losing(
+    target,
+    {
+      async lose(how, _key, write) {
+        if (how === 'landed') await write();
+        throw unreachable();
+      },
+      leave() {
+        reachable = false;
+      },
+      async comeBack() {
+        reachable = true;
+      },
     },
-    leave() {
-      reachable = false;
-    },
-    async comeBack() {
-      reachable = true;
-    },
-  });
+    () => fixture.storage,
+  );
 }
 
 /** What one connection to the server is in the middle of. */
@@ -204,7 +215,8 @@ async function cuttingProxy(url: string) {
   const clients = new Set<Socket>();
   const upstreams = new Set<Socket>();
   let reachable = true;
-  let cut: { readonly how: Loss; readonly key: string } | undefined;
+  // More than one at a time: two writes that overlap may both be lost.
+  const cuts: Array<{ readonly how: Loss; readonly key: string }> = [];
 
   const listener = createServer((client) => {
     clients.add(client);
@@ -228,10 +240,10 @@ async function cuttingProxy(url: string) {
         wire.inTransaction = true;
       }
       const writes = wire.inTransaction || /INSERT INTO|DELETE FROM/.test(wire.sent);
-      if (cut !== undefined && writes && wire.sent.includes(cut.key)) {
-        const { how } = cut;
-        cut = undefined;
-        if (how === 'refused') {
+      const cut = writes ? cuts.findIndex(({ key }) => wire.sent.includes(key)) : -1;
+      if (cut !== -1) {
+        const [taken] = cuts.splice(cut, 1);
+        if (taken?.how === 'refused') {
           close();
           return;
         }
@@ -270,7 +282,7 @@ async function cuttingProxy(url: string) {
   return {
     url: through.href,
     cutAt(how: Loss, key: string) {
-      cut = { how, key };
+      cuts.push({ how, key });
     },
     leave() {
       reachable = false;
@@ -297,14 +309,22 @@ export async function openLosingPostgres(url: string, table: string): Promise<Lo
     await storage[Symbol.asyncDispose]();
     await proxy.close();
   });
-  return losing(storage, {
-    lose(how, key, write) {
-      proxy.cutAt(how, key);
-      return write();
+  return losing(
+    storage,
+    {
+      lose(how, key, write) {
+        proxy.cutAt(how, key);
+        return write();
+      },
+      leave: proxy.leave,
+      comeBack: proxy.comeBack,
     },
-    leave: proxy.leave,
-    comeBack: proxy.comeBack,
-  });
+    () => {
+      const direct = new PostgresStorage({ url, table });
+      cleanups.push(() => direct[Symbol.asyncDispose]());
+      return direct;
+    },
+  );
 }
 
 /** The writes of the start of a run that a start cannot do without, in their order. */

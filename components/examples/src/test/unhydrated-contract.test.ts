@@ -134,6 +134,43 @@ describe('the server rules', () => {
     ]);
   });
 
+  test('pass a field drawn disabled while it loads, and no other disabled or missing one', () => {
+    const loading = instrumentExample(
+      `<script lang="ts">
+  import { NumberInput } from '@lostgradient/cinder';
+</script>
+
+<NumberInput id="n" label="Seats" loading={true} />`,
+      components,
+    );
+    const { nameKey, loadingKeys } = loading.fields[0]!;
+    const rules = (html: string, isLoading: boolean) =>
+      judgeServerRender(
+        {
+          component: 'number-input',
+          path: '/repository/number-input/examples/basic.example.svelte',
+          sourcePath: '/repository/number-input/examples/basic.example.svelte',
+          ...loading,
+          html,
+          records: [
+            [nameKey, 'seats'],
+            [loadingKeys[0]!, isLoading],
+          ],
+          messages: [],
+        },
+        components,
+        (body) =>
+          new DOMParser().parseFromString(`<!doctype html><body>${body}</body>`, 'text/html'),
+      ).map(({ rule }) => rule);
+    const disabled = '<input type="radio" name="seats" disabled>';
+    expect(rules(disabled, true)).toEqual([]);
+    expect(rules(disabled, false)).toEqual(['field-submits']);
+    expect(rules('<button type="button" disabled></button>', true)).toEqual(['field-submits']);
+    const hidden = '<input type="hidden" name="seats" disabled>';
+    expect(rules(hidden, true)).toEqual(['field-submits']);
+    expect(rules(`<div hidden>${disabled}</div>`, true)).toEqual(['field-submits']);
+  });
+
   test("fail a component's own form that neither posts nor has an action", () => {
     const own = '<form class="cinder-newsletter-signup__form"></form>';
     expect(judge(`<p>${passed}</p>${CONTROL}${own}<form data-caller-form></form>`)).toEqual([

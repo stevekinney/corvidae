@@ -57,6 +57,14 @@ export const DISCARD_RECEIPT_OUTBOX_NAMESPACE = 'bureau.contexts.discardturn.v1'
 export const DISCARD_AUDIT_TYPE = 'context.turn-discarded';
 
 /**
+ * The session metadata key naming the last run whose turn was discarded, written by the commit that
+ * removes its rows (COR-3702). Without its rows a discarded turn that had failed reads exactly as
+ * one that failed before it wrote any, which a retry may answer again and this one may not. A chat
+ * whose turn was discarded before this key existed has none.
+ */
+export const DISCARDED_RUN_METADATA_KEY = 'bureau:discardedRun';
+
+/**
  * The metadata key a follow-up the run delivered into its turn carries (operative's
  * `SESSION_INPUT_COMMAND_ID_METADATA_KEY`): the row is the person's message, never the run's.
  */
@@ -344,6 +352,7 @@ export function removeSessionTurn(
   const history = session.conversationHistory;
   return {
     ...session,
+    metadata: { ...session.metadata, [DISCARDED_RUN_METADATA_KEY]: runId },
     conversationHistory: {
       ...history,
       ids: history.ids.filter((id) => !gone.has(id)),

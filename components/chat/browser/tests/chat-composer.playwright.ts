@@ -62,6 +62,82 @@ test.describe('the rich text composer', () => {
     expect(consoleErrors).toEqual([]);
   });
 
+  // The editor hears of a caret the browser moved only from `selectionchange`, and for 200 ms after
+  // a focus takes a caret at the start for the browser's own reset (COR-3751).
+  for (const [key, typed] of [
+    ['Home', 'XXRing the plumber'],
+    ['End', 'Ring the plumberXX'],
+    ['ArrowLeft', 'Ring the plumbeXXr'],
+  ] as const) {
+    test(`${key}, pressed right after the page focused it, keeps the caret`, async ({ page }) => {
+      await page.goto(DRAFT_HOST, { waitUntil: 'load' });
+      await composerOf(page).click();
+      await page.keyboard.type('Ring the plumber');
+      await expect(composerOf(page)).toHaveText('Ring the plumber');
+      await page.goto(`${DRAFT_HOST}&focus=1`, { waitUntil: 'load' });
+      await expect(composerOf(page)).toBeFocused();
+      await page.keyboard.press(key);
+      await page.waitForTimeout(300);
+      await page.keyboard.type('XX');
+      await expect(composerOf(page)).toHaveText(typed);
+    });
+  }
+
+  for (const pointer of ['a click', 'a tap'] as const) {
+    test.describe(() => {
+      test.use({ hasTouch: pointer === 'a tap' });
+      test(`${pointer} on a busy page keeps the caret where it lands`, async ({ page }) => {
+        await page.goto(DRAFT_HOST, { waitUntil: 'load' });
+        await composerOf(page).click();
+        await page.keyboard.type('Ring the plumber');
+        await expect(composerOf(page)).toHaveText('Ring the plumber');
+        await page.reload({ waitUntil: 'load' });
+        await expect(composerOf(page)).toHaveText('Ring the plumber');
+        await expect(composerOf(page)).not.toBeFocused();
+        await page.evaluate(() =>
+          document.addEventListener(
+            'focusin',
+            () => {
+              const end = performance.now() + 80;
+              while (performance.now() < end);
+            },
+            { capture: true },
+          ),
+        );
+        const line = (await composerOf(page).locator('p').boundingBox())!;
+        // At the start, because a composer opens with its caret at the end.
+        const at = [line.x + 1, line.y + line.height / 2] as const;
+        if (pointer === 'a tap') await page.touchscreen.tap(...at);
+        else await page.mouse.click(...at);
+        await page.waitForTimeout(300);
+        await page.keyboard.type('XX');
+        await expect(composerOf(page)).toHaveText('XXRing the plumber');
+      });
+    });
+  }
+
+  test('Enter right after Arrow Up into a list adds an item on a busy page, and sends nothing', async ({
+    page,
+  }) => {
+    await page.goto(fixtureRoute('chat-composer'), { waitUntil: 'load' });
+    const composer = composerOf(page);
+    await composer.click();
+    await page.keyboard.type('- milk');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('Thanks');
+    await expect(composer.locator('li')).toHaveText(['milk']);
+    await expect(composer.locator(':scope > p')).toHaveText('Thanks');
+    // Busy every time: the browser's report never comes before the next key.
+    await page.evaluate(() =>
+      window.addEventListener('selectionchange', (event) => event.stopImmediatePropagation(), true),
+    );
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('Enter');
+    await expect(composer.locator('li')).toHaveCount(2);
+    await expect(page.getByTestId('chat-composer-submitted')).toHaveCount(0);
+  });
+
   // A fill arrives in one piece, as Interborough's new-chat spec enters it: its Markdown is read
   // whole, so the bold it holds is drawn bold, heavier than the words around it, and sent as filled.
   test('draws the bold in a filled message and sends it as filled', async ({ page }) => {

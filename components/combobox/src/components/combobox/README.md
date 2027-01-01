@@ -130,7 +130,24 @@ With `name`, a submitted form carries these entries. "Unhydrated" is server HTML
 | `name.text` | The text in the field | The text in the field                                      |
 | `name`      | Not sent              | The chosen option's value, or empty when nothing is chosen |
 
-A disabled field sends nothing. Unhydrated, the options are offered by a `datalist` and the server reads `name.text`, which is an option's label rather than its value. Text typed before hydration is kept: text that names an enabled option (or any text, with `customValueAllowed`) is chosen at mount, and other text stays on screen, marked invalid, with `name` empty, until it is answered: an option is picked or a custom value committed, the text changes, the form is reset, the parent sets `value`, or options arrive that name it, which chooses that option. Filtering, the option list and its descriptions, `maxVisibleOptions` and the footer need the script, and so does `presentation="picker"`, which sends nothing without it.
+A disabled field sends nothing. Unhydrated, the options are offered by a `datalist` and the server reads `name.text`, which is an option's label rather than its value. Text typed before hydration is kept: text that names an enabled option (or any text, with `customValueAllowed`) is chosen at mount, and other text stays on screen, marked invalid, with `name` empty, until it is answered: an option is picked or a custom value committed, the text changes, the form is reset, the parent sets `value`, or options arrive that name it, which chooses that option. Filtering, the option list and its descriptions, `maxVisibleOptions` and the footer need the script.
+
+A `presentation="picker"` sends one entry, `name`, with the chosen option's value, unhydrated and mounted alike, and never sends `name.text`. Its list is in the server HTML as native radio buttons, so a person can open it, choose and submit with no script. The list stays open after a choice and shows it, because the closed field can't change its words until the script arrives. At mount the choice is kept, shown in the field and reported once through `onValueChange`. These parts of a picker need the script:
+
+- The search field, which is drawn at mount. Until then the list shows every option, up to `maxVisibleOptions`. A list that is open at mount gains the search field then, so its options move down.
+- Options past `maxVisibleOptions`. A served value among them is still sent.
+- Options loaded from a server after the page, and `onRetry`, whose button is hidden until mount.
+- A picker with no `name`: its list isn't in the server HTML.
+
+`customValueAllowed` belongs to the typed field and needs the script as well: without it the server reads the custom text from `name.text`.
+
+Name a picker with the `label` prop rather than a `<label>` around it. The list of a picker with a `name` is inside the field, so a `<label>` around both would add the open list's words to the field's name.
+
+The footer of a picker with a `name` is part of the form around it: its named fields are submitted while the list is closed, an empty `required` one makes the form invalid, and Enter in one submits it. Don't put a `<form>` in it. Keys typed in the search reach the elements around the field, but Enter there submits nothing.
+
+Until mount, two pickers with one `name` in one form are one group of radio buttons: an untouched form sends only the last one's value, choosing in one clears the other, and a choice in the second is lost at mount. Once mounted, both are sent. Give each its own `name`.
+
+Before the script arrives, a long list opens at its top rather than at the chosen option, and it stays open when Tab leaves it; Escape closes it. A long list that is open at mount scrolls to the chosen option, even when the person had already scrolled. In Firefox, before the script, the first Tab into a list that scrolls stops on the list, and the next one reaches the options.
 
 ## Props
 
