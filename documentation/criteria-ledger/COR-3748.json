@@ -1,7 +1,7 @@
 {
   "issue": "COR-3748",
   "branch": "steve/cor-3748-writes-outlive-page",
-  "checkedAt": "d93a0c859d3e9463bc00574008ce5278fad0cfe8",
+  "checkedAt": "33da7fa5a076fc4e866ee4249ccef733193d13db",
   "briefVersion": "853aaaf3aaee",
   "status": "READY",
   "criteria": [
@@ -13,7 +13,7 @@
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "Same spec: 'asks before the page is left by ... while it waits behind the change that allowed the tool' (3), '... while a save too large to outlive it is unanswered', 'asks before the document goes by ... after Back to another tab of the agent' (3), 'the question of the Access tab ends once every change is answered' (9), 'the Access tab says what leaving does while a change waits', 'Save in the agent editor waits for a reference document on its way in'; agent-access.test.ts, press-shield.test.ts, agent-editor-edit-form.test.ts."
+      "evidence": "Same spec: 'asks before the page is left by ... while it waits behind the change that allowed the tool' (3), '... while a save too large to outlive it is unanswered', 'asks before the document goes by ... after Back to another tab of the agent' (3), 'the question of the Access tab ends once every change is answered' (17, two of them by touch), 'the Access tab says what leaving does while a change waits', 'Save in the agent editor waits for a reference document on its way in', 'the agent editor says at Save that nothing was saved when the document could not be added' (3); agent-access.test.ts, press-shield.test.ts, agent-editor-edit-form.test.ts."
     },
     {
       "id": "AC3",
@@ -28,7 +28,7 @@
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "The refusal tests in agent-access.test.ts, settings-revert.test.ts, hooks-page.test.ts and schedule-writes.test.ts; 'and the page stays, and says so at the change, when they are refused' at 320, 390 and 1280 pixels in the same spec."
+      "evidence": "The refusal tests in agent-access.test.ts, settings-revert.test.ts, hooks-page.test.ts and schedule-writes.test.ts; 'and the page stays, and says so at the change, when they are refused' at 320, 390 and 1280 pixels in the same spec, and 'the page stays at the nearest change when both fail' (6)."
     },
     {
       "id": "AC6",
