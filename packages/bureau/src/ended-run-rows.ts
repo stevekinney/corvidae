@@ -47,6 +47,7 @@ export function createEndedRunRows(dependencies: {
       undefined,
       conversation.current,
       session.incarnation,
+      runId,
     );
   };
 }

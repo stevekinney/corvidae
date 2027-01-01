@@ -7,8 +7,72 @@ import {
 } from 'armorer';
 import type { AgentDefinitions } from './agent-catalog';
 import { canonicalJson } from './command-ledger';
-import { REVIEW_AUDIT_OUTBOX_NAMESPACE, type BureauCore } from './bureau-seams/core';
+import {
+  REVIEW_AUDIT_OUTBOX_NAMESPACE,
+  type BureauCore,
+  type ReviewAuditAttachment,
+} from './bureau-seams/core';
+import type { PendingReview } from './bureau-types/reviews';
 import type { DeletionReleaseClaim } from './review-decision-record';
+
+type ReviewedApproval = Extract<PendingReview, { kind: 'tool-approval' }>['approval'];
+
+/** An approval whose tool may have reserved something, by the agent and the run that asked. */
+interface ReleasableApproval {
+  readonly id: string;
+  readonly runId: string;
+  readonly agentName: string | undefined;
+  readonly round: number;
+  readonly approval: ReviewedApproval;
+}
+
+/** The release of what the call of `review` reserved. `undefined` for a tool that reserves nothing. */
+export function terminalReleaseOf<D extends AgentDefinitions>(
+  core: Pick<BureauCore<D>, 'terminalReviewReleases'>,
+  { id, runId, agentName, round, approval }: ReleasableApproval,
+): ReviewAuditAttachment['terminalRelease'] {
+  let found: ReviewAuditAttachment['terminalRelease'];
+  for (const [handler, { plugin, release }] of core.terminalReviewReleases ?? []) {
+    const toolRevision = approval.approvalBinding?.toolDefinitionRevision;
+    if (
+      agentName !== `${plugin}:${release.agent}` ||
+      approval.toolName !== release.tool ||
+      toolRevision !== release.toolRevision
+    )
+      continue;
+    const identifier = release.identifier(approval.arguments);
+    if (typeof identifier !== 'string' || identifier.length === 0)
+      throw new Error('Invalid terminal review release identifier');
+    found = { handler, identifier, runId, reviewId: id, round, toolRevision };
+  }
+  return found;
+}
+
+/**
+ * What the cancel of a run releases of an approval it closes. The update that takes the approval out
+ * of the chat carries it, since nothing after that update can say what the call reserved.
+ */
+export function releaseOfCanceled<D extends AgentDefinitions>(
+  core: Pick<BureauCore<D>, 'terminalReviewReleases'>,
+  review: ReleasableApproval,
+): ReviewAuditAttachment | undefined {
+  const { approvalBinding } = review.approval;
+  if (approvalBinding?.runId !== review.runId || approvalBinding.agentId !== review.agentName)
+    return undefined;
+  const terminalRelease = terminalReleaseOf(core, review);
+  if (terminalRelease === undefined) return undefined;
+  const { id, runId } = review;
+  return {
+    runId,
+    type: 'terminal-release.canceled',
+    principal: 'system:run-abort',
+    detail: {
+      review: { id, runId, kind: 'tool-approval', status: 'canceled' },
+      status: 'canceled',
+    },
+    terminalRelease,
+  };
+}
 
 /** Fence the review decision and transfer its terminal release to the session outbox. */
 export async function transferDeletionRelease<D extends AgentDefinitions>(
@@ -34,36 +98,7 @@ export async function transferDeletionRelease<D extends AgentDefinitions>(
   const binding = approval.approvalBinding;
   if (!binding || binding.runId !== review.runId || binding.agentId !== review.agentName)
     throw new Error('Deletion release approval binding does not match its review');
-  let attachment:
-    | {
-        handler: string;
-        identifier: string;
-        runId: string;
-        reviewId: string;
-        round: number;
-        toolRevision: string;
-      }
-    | undefined;
-  for (const [handler, contribution] of core.terminalReviewReleases ?? []) {
-    const release = contribution.release;
-    if (
-      review.agentName !== `${contribution.plugin}:${release.agent}` ||
-      approval.toolName !== release.tool ||
-      binding.toolDefinitionRevision !== release.toolRevision
-    )
-      continue;
-    const identifier = release.identifier(approval.arguments);
-    if (typeof identifier !== 'string' || identifier.length === 0)
-      throw new Error('Invalid terminal review release identifier');
-    attachment = {
-      handler,
-      identifier,
-      runId: review.runId,
-      reviewId: review.id,
-      round: review.round,
-      toolRevision: binding.toolDefinitionRevision,
-    };
-  }
+  const attachment = terminalReleaseOf(core, { ...review, approval });
   if (!attachment) throw new Error('Deletion release contribution is unavailable');
   const sessionStore = core.runtime.sessionStore;
   if (!sessionStore) throw new Error('Deletion release requires a durable session store');
@@ -86,8 +121,8 @@ export async function transferDeletionRelease<D extends AgentDefinitions>(
 }
 
 /**
- * Whether the saved chat holds a decision on this review. A canceled one is recorded as resolved
- * with no decision, and what it reserved is still released with the chat.
+ * Whether the saved chat holds a decision on this review. One of a schedule's canceled run is
+ * recorded as resolved with no decision, and what it reserved is still released with the chat.
  */
 function isDecided(session: AgentSession, reviewId: string): boolean {
   const decisions = session.metadata['resolvedReviewDecisions'];

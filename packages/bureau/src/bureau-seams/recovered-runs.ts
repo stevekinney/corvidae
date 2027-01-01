@@ -597,6 +597,8 @@ export function createRecoveredRuns<D extends AgentDefinitions>(
             lastRunId: runId,
             lastRunStatus: 'aborted',
             lastFinishReason: 'aborted',
+            // A closing host leaves a recovered run to the next one, so it never stops this one.
+            lastRunEndReason: null,
             lastError: serializeUnknownError(event.error),
           }),
         {

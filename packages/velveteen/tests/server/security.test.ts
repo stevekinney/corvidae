@@ -199,8 +199,8 @@ test("preserves internal method, body, headers and credential boundaries", async
   expect(observations[0]).toMatchObject({
     method: "POST",
     body: "bytes",
-    cookie: "ambient=1",
-    authorization: "ambient-token",
+    cookie: null,
+    authorization: null,
   });
   expect(observations[1]).toMatchObject({
     method: "POST",

@@ -26,14 +26,17 @@ const browser = createBrowserSignIn({
     workspaceId === authority.workspaceId ? { workspaceId } : null,
 });
 
+let reportedContact: unknown;
 const githubBrowser = createBrowserSignIn({
   publicOrigin: 'https://credentials.test',
   storage,
   workspaceId: authority.workspaceId,
   cookieName: 'credentials_github_session',
   provider: github({ clientId: 'github-credentials', clientSecret: 'github-secret' }),
-  resolveAccount: async ({ issuer, subject }) =>
-    issuer === 'https://github.com' && subject === '4242' ? authority.subject : null,
+  resolveAccount: async ({ issuer, subject }, contact) => {
+    reportedContact = contact;
+    return issuer === 'https://github.com' && subject === '4242' ? authority.subject : null;
+  },
   resolveMembership: async ({ workspaceId }) =>
     workspaceId === authority.workspaceId ? { workspaceId } : null,
 });
@@ -43,6 +46,7 @@ const json = (value: unknown, status = 200) => Response.json(value, { status });
 export default {
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
+    if (url.pathname === '/contact') return json(reportedContact ?? null);
     if (url.pathname.startsWith('/auth/')) {
       const publicRequest = new Request(
         `https://credentials.test${url.pathname}${url.search}`,

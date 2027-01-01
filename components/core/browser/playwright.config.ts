@@ -41,6 +41,16 @@ export default packageSuiteConfiguration({
       use: { ...devices['Desktop Safari'] },
     },
     {
+      name: 'firefox-carousel-drag',
+      testMatch: '**/carousel-drag.playwright.ts',
+      use: { ...devices['Desktop Firefox'] },
+    },
+    {
+      name: 'webkit-carousel-drag',
+      testMatch: '**/carousel-drag.playwright.ts',
+      use: { ...devices['Desktop Safari'] },
+    },
+    {
       name: 'firefox-popover',
       testMatch: '**/unhydrated-popover.playwright.ts',
       grepInvert: /@chromium/u,

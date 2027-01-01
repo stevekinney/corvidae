@@ -2191,6 +2191,9 @@ async function constructBureau<const D extends AgentDefinitions>(
     get saveSession() {
       return saveSession;
     },
+    get saveEndedRunRows() {
+      return saveEndedRunRows;
+    },
     get trackCatalogAssetRelease() {
       return trackCatalogAssetRelease;
     },
@@ -2537,6 +2540,9 @@ async function constructBureau<const D extends AgentDefinitions>(
     },
     get taskContinuationsIdle() {
       return taskContinuations.idle;
+    },
+    get closeCanceledApprovals() {
+      return closeCanceledApprovals;
     },
     get persistTaskApprovalExpiry() {
       return persistTaskApprovalExpiry;
@@ -2906,6 +2912,7 @@ async function constructBureau<const D extends AgentDefinitions>(
     durableEngine,
     waitForDurableRun,
     cancelDurableRun,
+    approvalsClosedOf,
     cancelParkedToolApproval,
     closeRunApprovals,
     listDurableRuns,
@@ -2937,6 +2944,7 @@ async function constructBureau<const D extends AgentDefinitions>(
     emitActionFrame,
   } = createReviewAnnouncements<D>(core, peers);
   const {
+    closeCanceledApprovals,
     persistTaskApprovalExpiry,
     reviewAuditOutboxAttachment,
     prunePersistedPendingApprovalOverrides,
@@ -4312,6 +4320,7 @@ async function constructBureau<const D extends AgentDefinitions>(
         }
       },
       cancelDurable: (taskId) => cancelDurableRun(taskId),
+      approvalsClosed: (taskId) => approvalsClosedOf(taskId),
       cancelParkedToolApproval: (taskId) => cancelParkedToolApproval(taskId),
       cancelsParkedTasks: options.approvalAuthority !== undefined,
       // COR-1868: a child run's task is stopped by the topology that owns the child.
@@ -4651,6 +4660,11 @@ async function constructBureau<const D extends AgentDefinitions>(
     displayClock,
   });
   const { loadConversation, saveSession, persistSessionUpdate } = sessionPersistence;
+  const saveEndedRunRows = createEndedRunRows({
+    durable: runtime.durable,
+    saveSession,
+    runtime: runtimeServices,
+  });
 
   /**
    * COR-1946 — settles the tasks of a process that is gone (see `process-lease.ts`). A lease that is
@@ -5503,6 +5517,7 @@ async function constructBureau<const D extends AgentDefinitions>(
         .toSorted((a, b) => b.decidedAt - a.decidedAt || (a.review.id < b.review.id ? -1 : 1));
     },
     listSessionReviews: listPendingReviews,
+    stillPending: filterSettledApprovals,
     mayRemember: grantLoosensReview,
     listRunHumanWaits: () => [
       ...runHumanWaits.list(),
@@ -6131,11 +6146,7 @@ async function constructBureau<const D extends AgentDefinitions>(
       },
       abortingTasks: listAbortingRuns,
       whenTaskRecorded: whenRunRecorded,
-      saveEndedRunRows: createEndedRunRows({
-        durable: runtime.durable,
-        saveSession,
-        runtime: runtimeServices,
-      }),
+      saveEndedRunRows,
       workflowRevisionSteps: async (type, workflowVersion) =>
         workflowRuntime?.revisionSteps(type, workflowVersion),
       // COR-3188: the management operations read and cancel an engine's runs through it too.

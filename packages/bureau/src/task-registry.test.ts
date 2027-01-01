@@ -803,6 +803,19 @@ describe('cancel', () => {
     expect(await registry.cancel('run-unknown', 0)).toBeUndefined();
   });
 
+  it('stays canceled when its run finishes on the host that held it', async () => {
+    const { registry } = build();
+    await admit(registry, 'run-1');
+    expect(await registry.cancel('run-1', 0)).toEqual({ receipt: 'canceled' });
+
+    await settle(registry, 'run-1');
+
+    expect(await registry.record('run-1')).toMatchObject({
+      settled: { status: 'canceled', finishReason: 'aborted' },
+      cleanup: 'canceled',
+    });
+  });
+
   it('answers cancel-requested without waiting, and then the settled cleanup state', async () => {
     const { registry, held } = build();
     await admit(registry, 'run-1');
