@@ -2636,20 +2636,21 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
       const identity = recordedHashOf(entry);
       if (identity === undefined) return { found: null, recorded: null };
       const { definition, documents } = entry;
-      const before = await revisions.read(id);
+      // What the save is judged by is the record this one was compared with, not an earlier reading.
+      let found: number | null = null;
       const record = await revisions.advance(id, identity, {
         version: versionOf(id, hash, definition!, documents),
         past,
+        compared: (before) => {
+          found = before?.hash === identity ? before.revision : null;
+        },
       });
       // An agent built at another revision is built again at the one recorded.
       const { definitionRevision } = entry;
       if (definitionRevision !== undefined && definitionRevision !== record.revision) {
         await refresh();
       }
-      return {
-        found: before?.hash === identity ? before.revision : null,
-        recorded: record.revision,
-      };
+      return { found, recorded: record.revision };
     } catch (error) {
       if (!(error instanceof AgentFileConflictError)) {
         options.diagnose(`Could not record the revision of agent file "${id}".`, error);

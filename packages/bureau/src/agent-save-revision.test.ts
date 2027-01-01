@@ -19,6 +19,7 @@ import { afterEach, describe, expect, it } from 'bun:test';
 
 import { AgentFileConflictError } from './agent-file';
 import { createAgentOverrideStore, hashAgentOverrides } from './agent-override-store';
+import { createAgentRevisionStore } from './agent-revision-store';
 import {
   type AgentFileFixture,
   agentFileText,
@@ -208,6 +209,37 @@ describe('the revision of the file a save replaces', () => {
     };
     return { state, revisionStore };
   }
+
+  it('is the one found in the step that records it, also when another host saved and put it back just before', async () => {
+    const store = newStore();
+    const state = { down: false, before: async (): Promise<void> => {} };
+    const revisionStore: ConditionalTextValueStore = {
+      ...store,
+      conditionalBatch: async (...batch) => {
+        if (state.down) throw new Error('the store is down');
+        const { before } = state;
+        state.before = async () => {};
+        await before();
+        return store.conditionalBatch(...batch);
+      },
+    };
+    const { fixture, read } = await seeded({ revisionStore, diagnose: () => {} });
+    // The file is one no host could record, which is what the page then names.
+    state.down = true;
+    const unrecorded = await fixture.catalog.update('helper', using('lookup-order'), read);
+    state.down = false;
+    const unrecordedRead = { expectedHash: unrecorded.hash, expectedRevision: null };
+    expect(await readOf(fixture)).toEqual(unrecordedRead);
+    const there = createAgentRevisionStore({ store });
+    state.before = async () => {
+      await there.advance('helper', 'f'.repeat(64));
+      await there.advance('helper', unrecorded.hash);
+    };
+
+    await expectRefused(fixture.catalog.update('helper', using(), unrecordedRead), unrecorded.hash);
+
+    expect(await readOf(fixture)).toEqual({ ...unrecordedRead, expectedRevision: 3 });
+  });
 
   it('is recorded by the next save when the one that made it could not', async () => {
     const { state, revisionStore } = failingStore();

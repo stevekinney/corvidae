@@ -104,6 +104,11 @@ export interface AgentRevisionStore {
 export interface AdvanceOptions {
   /** Answer `true` to write nothing now. Asked only when the record exists and differs. */
   readonly defer?: ((current: AgentRevisionRecord) => boolean) | undefined;
+  /**
+   * Told the record each attempt compares with, or `undefined` for none, in the same step that
+   * answers or writes: the last one told is the record that stood before this call.
+   */
+  readonly compared?: ((current: AgentRevisionRecord | undefined) => void) | undefined;
   /** The version to record with the revision this call raises. */
   readonly version?: AgentVersionInput | undefined;
   /** The revision the one this call records must be past, though the record describes `hash`. */
@@ -221,6 +226,7 @@ export function createAgentRevisionStore(options: AgentRevisionStoreOptions): Ag
         // The condition is the text exactly as it was read, not an encoding of the parsed record.
         const text = await readText(id);
         const current = text === null ? undefined : parse(id, text);
+        advanceOptions?.compared?.(current);
         if (current?.hash === hash && current.revision !== advanceOptions?.past) return current;
         if (current !== undefined && advanceOptions?.defer?.(current) === true) return current;
         const next: AgentRevisionRecord = { revision: (current?.revision ?? 0) + 1, hash };
