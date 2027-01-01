@@ -1,9 +1,9 @@
 {
   "issue": "COR-3739",
   "branch": "steve/cor-3739-key-page",
-  "checkedAt": "b2e578d0f75df4927355559e0d448463dc9c255d",
+  "checkedAt": "5207a7216ba7d975d68b50ab539b7dcfa679c6be",
   "briefVersion": "c040079604dd",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
       "id": "AC-1",
@@ -28,12 +28,12 @@
     {
       "id": "AC-5",
       "status": "met-on-branch",
-      "evidence": "packages/api-key-settings/src/ApiKeySettings.integration.test.ts, exit 0: \"leads with the label, names each fact and keeps the full ID out of the row\"; packages/api-key-settings/tests/installed-page.integration.test.ts, exit 0 on a Sprite at 8c234de9704308c74f229ba6765fd22dc6ce2a00, before main's Cinder icon change was merged. A retiring key names its end beside its label, once"
+      "evidence": "packages/api-key-settings/src/ApiKeySettings.integration.test.ts, exit 0: \"leads with the label, names each fact and keeps the full ID out of the row\"; packages/api-key-settings/tests/installed-page.integration.test.ts, exit 0 on a Sprite at 5207a7216ba7d975d68b50ab539b7dcfa679c6be. A retiring key names its end beside its label, once"
     },
     {
       "id": "AC-6",
       "status": "met-on-branch",
-      "evidence": "packages/api-key-settings/src/ApiKeySettings.integration.test.ts, exit 0: \"shows the secret in a panel that names the key, until it is closed\"; packages/api-key-settings/tests/installed-page.integration.test.ts, exit 0 on a Sprite at 8c234de9704308c74f229ba6765fd22dc6ce2a00, before main's Cinder icon change was merged"
+      "evidence": "packages/api-key-settings/src/ApiKeySettings.integration.test.ts, exit 0: \"shows the secret in a panel that names the key, until it is closed\"; packages/api-key-settings/tests/installed-page.integration.test.ts, exit 0 on a Sprite at 5207a7216ba7d975d68b50ab539b7dcfa679c6be"
     },
     {
       "id": "AC-7",
@@ -42,8 +42,8 @@
     },
     {
       "id": "AC-8",
-      "status": "not-met",
-      "evidence": "The design review of the corrected page is still to come. 320 pictures at 320, 390, 768 and 1440, light and dark, in Chromium and WebKit, none wider than its window; packages/api-key-settings/tests/installed-page.integration.test.ts, exit 0 on a Sprite at 8c234de9704308c74f229ba6765fd22dc6ce2a00, before main's Cinder icon change was merged"
+      "status": "met-on-branch",
+      "evidence": "The independent design review approved 6b882a882b, as the coordinator reported; after it, a permission breaks at its separators and the stacked buttons under a new secret share an edge. Pictures at 320, 390, 768 and 1440, light and dark, in Chromium and WebKit, none wider than its window; packages/api-key-settings/tests/installed-page.integration.test.ts, exit 0 on a Sprite at 5207a7216ba7d975d68b50ab539b7dcfa679c6be"
     },
     {
       "id": "AC-9",
