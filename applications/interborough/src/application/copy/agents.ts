@@ -941,6 +941,9 @@ export const AGENT_PAGE_COPY = {
     /** The same when more than one change was refused, under the last one's row. */
     changesElsewhere:
       'This agent was saved somewhere else, so your latest changes were not saved. The table shows its access as it is now.',
+    /** Under the row whose change could not be saved, once the table was filled again since. */
+    notSaved: (several: boolean): string =>
+      `${several ? 'Your latest changes were' : 'Your last change was'} not saved. The table shows this agent’s access as it is now.`,
     /** The toolbar over the table (row 38l): the search, the source segments, and the allowed count. */
     toolbarLabel: 'Filter tools',
     searchLabel: 'Search tools by name',

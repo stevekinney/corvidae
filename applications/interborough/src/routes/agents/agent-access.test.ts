@@ -6,7 +6,7 @@
  * because an update that leaves out `tools` removes them, and names the hash the tab holds.
  */
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 import { tick } from 'svelte';
 
 import { ConnectionMonitor } from '~/src/application/connection.svelte.ts';
@@ -871,6 +871,158 @@ describe('a change over the revision the tab holds (COR-3748)', () => {
     expect(container.contains(document.activeElement)).toBe(true);
     expect(router.pathname).toBe('/agents/researcher/access');
     await pressesArrive();
+  });
+});
+
+describe('two changes that both fail (COR-3748)', () => {
+  const FAILURES: readonly (readonly [string, () => Error])[] = [
+    ['a server error', () => new StubFault('Internal', 500, 'The disk is full.')],
+    ['a dropped connection', () => new TypeError('Failed to fetch')],
+  ];
+  /** The two rows, the upper one first. */
+  const ROWS = ['Lookup order', 'Issue refund'] as const;
+  const ORDERS: readonly (readonly [string, readonly string[]])[] = [
+    ['the lower row last', ROWS],
+    ['the upper row last', [...ROWS].reverse()],
+  ];
+
+  /** Both changes made, in `order`, the first on its way and the second waiting for it. */
+  async function twoChanges(order: readonly string[], detail = () => detailWith({ tools: [] })) {
+    landAt('/agents/researcher/access');
+    const answers: PromiseWithResolvers<unknown>[] = [];
+    const served = serve({
+      'bureau.agents.definitions.get': () => detail(),
+      [UPDATE]: () => {
+        const held = Promise.withResolvers<unknown>();
+        answers.push(held);
+        return held.promise;
+      },
+    });
+    const client = createQueryClient();
+    const view = mount(undefined, client);
+    for (const name of order) {
+      await fireEvent.click(await view.findByRole('checkbox', { name: `Allow ${name}` }));
+      await waitFor(() => expect(updatesOf(served)).toHaveLength(1));
+    }
+    /** Answers the change made as number `index` with `error`, once it was sent. */
+    const fail = async (index: number, error: Error): Promise<void> => {
+      await waitFor(() => expect(answers.length).toBeGreaterThan(index));
+      answers[index]?.reject(error);
+    };
+    const ask = async (): Promise<void> => {
+      await fireEvent.click(await view.findByRole('tab', { name: /^Instructions/ }));
+      await view.findByRole('dialog', { name: copy.leave.title });
+    };
+    const gone = () =>
+      waitFor(() =>
+        expect(view.queryByRole('dialog', { name: copy.leave.title }) === null).toBe(true),
+      );
+    return { ...view, client, fail, ask, gone };
+  }
+
+  for (const [failure, error] of FAILURES) {
+    for (const [which, order] of ORDERS) {
+      for (const asked of [false, true]) {
+        test(`are said at their own rows only, with ${failure}, ${which}${asked ? ', over the question' : ''}`, async () => {
+          const { container, ask, fail, gone } = await twoChanges(order);
+          const alerts: string[] = [];
+          const watching = new MutationObserver(() => {
+            for (const alert of container.querySelectorAll('.cinder-alert')) {
+              alerts.push(alert.textContent?.trim() ?? '');
+            }
+          });
+          watching.observe(container, { childList: true, subtree: true });
+          if (asked) await ask();
+          await fail(0, error());
+          await fail(1, error());
+
+          await waitFor(() =>
+            expect(container.querySelectorAll('[data-failed] .ib-access-failure')).toHaveLength(2),
+          );
+          if (asked) {
+            await gone();
+            await waitFor(() =>
+              expect(document.activeElement?.closest('[data-failed]') === null).toBe(false),
+            );
+            expect(document.activeElement?.textContent).toContain(copy.retry);
+            await pressesArrive();
+          }
+          await tick();
+          watching.disconnect();
+          expect(alerts).toEqual([]);
+          expect(
+            [...container.querySelectorAll('[data-failed]')].map((row) =>
+              row.textContent?.replace(/\s+/gu, ' ').trim(),
+            ),
+          ).toEqual(
+            ROWS.map((name) => `${copy.failed(name, copy.restoredNotAllowed)} ${copy.retry}`),
+          );
+          expect(router.pathname).toBe('/agents/researcher/access');
+        });
+      }
+    }
+  }
+
+  test('give the focus to the failed row that is nearest to what the person sees', async () => {
+    const { container, ask, fail, gone } = await twoChanges(['Issue refund', 'Lookup order']);
+    // The upper row, which failed last, is scrolled out of view above; the lower one is in view.
+    const places = spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
+      function (this: HTMLElement) {
+        const top = this.closest('[data-failed="lookup-order"]') === null ? 300 : -300;
+        return new DOMRect(0, top, 200, 20);
+      },
+    );
+    try {
+      await ask();
+      await fail(0, new TypeError('Failed to fetch'));
+      await fail(1, new TypeError('Failed to fetch'));
+      await gone();
+      await waitFor(() =>
+        expect(
+          document.activeElement?.closest('[data-failed]')?.getAttribute('data-failed') ?? null,
+        ).toBe('issue-refund'),
+      );
+      expect(container.contains(document.activeElement)).toBe(true);
+      await pressesArrive();
+    } finally {
+      places.mockRestore();
+    }
+  });
+
+  test('say that the agent was saved somewhere else when that refused one and the server failed the other', async () => {
+    let current: ReturnType<typeof detailWith> = detailWith({ tools: [] });
+    const { container, ask, fail, gone } = await twoChanges(
+      ['Lookup order', 'Issue refund'],
+      () => current,
+    );
+    await ask();
+    current = { ...detailWith({ tools: [] }), hash: 'hash-9' };
+    await fail(0, faults.stale('hash-9'));
+    await fail(1, new StubFault('Internal', 500, 'The disk is full.'));
+    await gone();
+
+    await waitFor(() => {
+      const row = document.activeElement?.closest('[data-failed]');
+      expect(row?.textContent?.trim() ?? null).toBe(copy.changesElsewhere);
+    });
+    expect(container.querySelectorAll('[data-failed]')).toHaveLength(1);
+    await pressesArrive();
+  });
+
+  test('that the server failed are still told once the table is filled from a later save', async () => {
+    let current: ReturnType<typeof detailWith> = detailWith({ tools: [] });
+    const { container, client, fail } = await twoChanges(
+      ['Lookup order', 'Issue refund'],
+      () => current,
+    );
+    await fail(0, new StubFault('Internal', 500, 'The disk is full.'));
+    await fail(1, new StubFault('Internal', 500, 'The disk is full.'));
+    await waitFor(() => expect(container.querySelectorAll('[data-failed]')).toHaveLength(2));
+
+    current = { ...detailWith({ tools: ['triage-refunds'] }), hash: 'hash-9' };
+    await client.invalidateQueries({ queryKey: queryKeys.agents.definition('researcher') });
+    await waitFor(() => expect(container.querySelectorAll('[data-failed]')).toHaveLength(1));
+    expect(container.querySelector('[data-failed]')?.textContent?.trim()).toBe(copy.notSaved(true));
   });
 });
 

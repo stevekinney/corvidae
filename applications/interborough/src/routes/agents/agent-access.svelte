@@ -79,7 +79,7 @@
   import { LeaveGuard, router } from '~/src/lib/router.svelte.ts';
   import { LIMIT_BOUNDS } from '~/src/routes/agent-editor/agent-editor-state.svelte.ts';
   import { humanizeName } from '~/src/lib/plugin-presentation.ts';
-  import AgentAccessFailure, { failureWords } from './agent-access-failure.svelte';
+  import AgentAccessFailure, { failureWords, lineToShow } from './agent-access-failure.svelte';
   import AgentAccessGroupRow from './agent-access-group-row.svelte';
   import AgentAccessSkills from './agent-access-skills.svelte';
   import {
@@ -301,7 +301,8 @@
     const ended = endedByItself;
     endedByItself = undefined;
     ended?.letPressesThrough();
-    if (ended?.failed === true) root?.querySelector<HTMLElement>('[data-refused]')?.focus();
+    if (ended?.failed !== true || root === undefined || form === undefined) return;
+    lineToShow(root, form)?.focus();
   }
   $effect(() => questionGone);
 

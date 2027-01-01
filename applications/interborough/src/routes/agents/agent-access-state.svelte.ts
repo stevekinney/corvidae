@@ -33,7 +33,6 @@
  * An agent the page cannot write (one defined in code, or a plugin's) gets a state too, with no
  * writer, so the tab shows the same table read-only.
  */
-import { untrack } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
 
 import {
@@ -152,7 +151,7 @@ export type RowSave =
 export interface AccessRefusal {
   /** The row's key. */
   readonly key: string;
-  /** The fault its write failed with. */
+  /** The fault its write failed with, or that of a change before it refused over a save elsewhere. */
   readonly error: unknown;
   /** Whether more than one change went back since none was in flight. */
   readonly several: boolean;
@@ -301,8 +300,13 @@ export class AgentAccessState {
    * fills the table with again.
    */
   refusal = $state.raw<AccessRefusal | undefined>();
-  /** How many rows show {@link refusal} now: none while its row is folded, filtered out or gone. */
-  #refusalShown = $state(0);
+  /** Whether a row shows {@link refusal} now: none does while its row is folded, filtered out or gone. */
+  #refusalShown = $state(false);
+  /**
+   * The rows that show it. Two are here while it passes from one to the other, in either order. Not
+   * reactive, because a row that stops showing it would read a reactive value as it was before.
+   */
+  readonly #showing = new Set<symbol>();
 
   private constructor(
     detail: AgentDetail,
@@ -580,13 +584,18 @@ export class AgentAccessState {
 
   /** Told by the row that shows {@link refusal}; call what it returns when the row no longer does. */
   showRefusal(): () => void {
-    untrack(() => (this.#refusalShown += 1));
-    return () => (this.#refusalShown -= 1);
+    const row = Symbol('row');
+    this.#showing.add(row);
+    this.#refusalShown = true;
+    return () => {
+      this.#showing.delete(row);
+      this.#refusalShown = this.#showing.size > 0;
+    };
   }
 
   /** What the last change that went back says when no row shows it. */
   get failureElsewhere(): AccessFailure | undefined {
-    if (this.refusal === undefined || this.#refusalShown > 0) return undefined;
+    if (this.refusal === undefined || this.#refusalShown) return undefined;
     return this.failureOf(this.refusal.key);
   }
 
@@ -667,8 +676,12 @@ export class AgentAccessState {
         void this.change(change);
       },
     });
-    const wentBack = [...this.#lastKeys].filter((last) => this.saves.get(last)?.kind === 'failed');
-    this.refusal = { key, error, several: wentBack.length > 1 };
+    const wentBack = [...this.#lastKeys]
+      .map((last) => this.saves.get(last))
+      .filter((save) => save?.kind === 'failed');
+    // A save elsewhere is why the table is filled again, so it is the reason once it refused one.
+    const elsewhere = wentBack.find((save) => agentFaultOf(save.error).kind === 'stale');
+    this.refusal = { key, error: elsewhere?.error ?? error, several: wentBack.length > 1 };
   }
 
   /**
