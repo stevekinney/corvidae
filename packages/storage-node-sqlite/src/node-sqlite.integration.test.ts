@@ -392,9 +392,9 @@ const scenario3 = await outcomeOf(async () => {
     },
   );
   expect(child.exitCode, describeChildFailure(child.stdout, child.stderr)).toBe(0);
-  // 23 integration cases, 28 contract cases, 7 durability cases, and the shim's own 5.
-  expect(child.stdout).toContain('# tests 63');
-  expect(child.passCount).toBe(63);
+  // 23 integration cases, 29 contract cases, 7 durability cases, and the shim's own 5.
+  expect(child.stdout).toContain('# tests 64');
+  expect(child.passCount).toBe(64);
   expect(child.stdout).toContain('# skipped 0');
   // Each shared suite registered against the adapter, so a count that matches by coincidence
   // cannot hide one that registered nothing.

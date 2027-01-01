@@ -25,6 +25,9 @@ export function bulkReadBlocks(keys: readonly string[]): string[][] {
 /**
  * One value per entry of `keys`, in that order: `null` for a key that `found` lacks, and a copy of
  * its own for each repeat of a key, as separate reads would give.
+ *
+ * A database stores a key as well-formed text, with U+FFFD for each lone surrogate, and answers
+ * with the stored key, so that is the key a value is found by.
  */
 export function valuesInKeyOrder(
   keys: readonly string[],
@@ -32,10 +35,11 @@ export function valuesInKeyOrder(
 ): (Uint8Array | null)[] {
   const answered = new Set<string>();
   return keys.map((key) => {
-    const value = found.get(key);
+    const stored = key.toWellFormed();
+    const value = found.get(stored);
     if (value === undefined) return null;
-    if (answered.has(key)) return value.slice();
-    answered.add(key);
+    if (answered.has(stored)) return value.slice();
+    answered.add(stored);
     return value;
   });
 }

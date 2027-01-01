@@ -37,6 +37,14 @@ export function describeBulkRead(name: string, create: () => Storage | Promise<S
       if (storage.getMany) expect(await storage.getMany([])).toEqual([]);
     });
 
+    it('answers a key with a lone surrogate as a single read does', async () => {
+      using storage = await create();
+      const key = 'many:\ud800';
+      await storage.put(key, bytes('surrogate'));
+      expect(await storage.get(key)).toEqual(bytes('surrogate'));
+      expect(await storageGetMany(storage, [key])).toEqual([bytes('surrogate')]);
+    });
+
     it('answers more keys than one statement takes', async () => {
       using storage = await create();
       const keys = Array.from({ length: 205 }, (_, index) => `many:${index}`);

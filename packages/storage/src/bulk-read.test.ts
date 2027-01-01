@@ -73,6 +73,14 @@ it('gives each repeat of a key a value of its own', () => {
   expect(second).toEqual(bytes('a'));
 });
 
+it('gives two keys that a database stores as one a value each', () => {
+  const found = new Map([['a\ufffd', bytes('a')]]);
+  const [first, second] = valuesInKeyOrder(['a\ud800', 'a\ufffd'], found);
+  expect(first).toEqual(bytes('a'));
+  first!.fill(0);
+  expect(second).toEqual(bytes('a'));
+});
+
 it('answers unusual keys by their own value', () => {
   const found = new Map([['__proto__', bytes('own')]]);
   expect(valuesInKeyOrder(['constructor', '__proto__'], found)).toEqual([null, bytes('own')]);
