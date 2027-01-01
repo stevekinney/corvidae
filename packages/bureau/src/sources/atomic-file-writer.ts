@@ -11,11 +11,9 @@
  * there, and for a create it cannot refuse an existing target. The window is the time between two
  * system calls.
  *
- * An agent's save can also name the revision it was made over (COR-3748). That number is in the
- * store and the bytes are here, or in a bucket (`object-source.ts`), so the two can't be compared and
- * written in one step: the number is compared first, and the write then compares only the bytes. Two
- * saves that another host starts and finishes between the two, the second of which brings the same
- * bytes back, are not detected.
+ * An agent's save can also name the revision it was made over (COR-3748). The revision is compared
+ * with the store's before the write starts, and the write compares the bytes, here or in a bucket
+ * (`object-source.ts`).
  *
  * @module atomic-file-writer
  */

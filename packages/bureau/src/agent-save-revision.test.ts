@@ -14,6 +14,7 @@ import {
   createTemporaryDirectory,
   removeTemporaryPath,
 } from '@lostgradient/testing/temporary-path';
+import { quietFor } from '@lostgradient/testing/wait-until';
 import { afterEach, describe, expect, it } from 'bun:test';
 
 import { AgentFileConflictError } from './agent-file';
@@ -247,6 +248,41 @@ describe('the revision of the file a save replaces', () => {
 
     const saved = await fixture.catalog.update('helper', using(), { expectedHash });
     expect(saved.hash).toBe(read.expectedHash);
+  });
+
+  it('is waited for when the catalog closes while it is read, and not read after that', async () => {
+    const store = newStore();
+    const answer = Promise.withResolvers<void>();
+    const asked = Promise.withResolvers<void>();
+    const state = { held: false, reads: 0 };
+    const revisionStore: ConditionalTextValueStore = {
+      ...store,
+      get: async (...key) => {
+        if (!state.held) return store.get(...key);
+        state.reads += 1;
+        asked.resolve();
+        await answer.promise;
+        return store.get(...key);
+      },
+    };
+    const fixture = await start({ revisionStore, unavailableTools: new Set(['notes:add']) });
+    await fixture.catalog.create('helper', using('notes:add'));
+    state.held = true;
+    const reading = readOf(fixture);
+    await asked.promise;
+
+    const order: string[] = [];
+    const closing = fixture.catalog.close().then(() => order.push('closed'));
+    const read = reading.then(({ expectedRevision }) => order.push(`read ${expectedRevision}`));
+    await quietFor(20);
+    expect(order).toEqual([]);
+    answer.resolve();
+    await Promise.all([closing, read]);
+    const reads = state.reads;
+
+    expect(order).toContain('read 1');
+    expect(await readOf(fixture)).toMatchObject({ expectedRevision: null });
+    expect(state.reads).toBe(reads);
   });
 
   it('is recorded for a file that waits for its setup, with who saved it', async () => {

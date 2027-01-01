@@ -2493,6 +2493,8 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
   let referenceTimer: unknown;
   /** The poll that is reading references now, so `close()` can wait for it. */
   let polling: Promise<void> | undefined;
+  /** The reads of a revision for {@link savedRevisionOf} under way, which `close()` waits for. */
+  const revisionReads = new Set<Promise<unknown>>();
 
   /**
    * Arms the next read of the references while any agent has some. A source reports changes to
@@ -2597,12 +2599,17 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
     if (hash === undefined) return null;
     const known = recorded.get(entry.id);
     if (known?.hash === hash && known.revision === entry.definitionRevision) return known.revision;
+    if (closing) return null;
+    const reading = revisions.read(entry.id);
+    revisionReads.add(reading);
     try {
-      const record = await revisions.read(entry.id);
+      const record = await reading;
       return record?.hash === hash ? record.revision : null;
     } catch (error) {
       options.diagnose(`Could not read the revision of agent file "${entry.id}".`, error);
       return null;
+    } finally {
+      revisionReads.delete(reading);
     }
   }
 
@@ -3171,6 +3178,7 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
       referenceTimer = undefined;
       await polling;
       await directoryWatcher.close();
+      await Promise.allSettled(revisionReads);
     },
   };
 }
