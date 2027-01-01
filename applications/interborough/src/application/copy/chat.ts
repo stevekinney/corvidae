@@ -326,7 +326,11 @@ export const CHAT_COPY = {
     action: 'Regenerate',
     running: 'Regenerating…',
     failed: 'Regeneration failed. Try again.',
-    readbackFailed: 'The regenerated answer was not available after the operation completed.',
+    /** While the page reads the answer the Bureau has written. Regenerate beside it reads it again. */
+    reading: 'Loading the new answer…',
+    /** Said when that read failed: the answer is kept, and `readAgain` only reads it. */
+    unread: 'The new answer is saved, but it couldn’t be loaded.',
+    readAgain: 'Load it again',
   },
   /** The chat's header and its strip of runs. */
   strip: {

@@ -197,7 +197,7 @@ const NEVER_REQUESTED = 'http://kept-interception.invalid/';
  * with no way out. Any request can be the one, also one no route of the test matched. Seen with
  * Playwright 1.63.0 in Chromium, and not in WebKit (COR-3742).
  */
-export function keepInterception(context: BrowserContext): void {
+function keepInterception(context: BrowserContext): void {
   let kept: Promise<unknown> | undefined;
   const keep = (page: Page): void => {
     const route = page.route.bind(page);

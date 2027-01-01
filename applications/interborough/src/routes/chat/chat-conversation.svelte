@@ -3493,24 +3493,28 @@
         <span class="weft-chat-live-follow-up">Sent while {agentShown} was working</span>
       {/if}
       {#if session.regeneration?.messageId === message.id}
-        <Alert variant={session.regeneration.status === 'failed' ? 'danger' : 'info'}>
-          <p class="weft-chat-approval__title">
-            {session.regeneration.status === 'running'
-              ? CHAT_COPY.regeneration.running
-              : CHAT_COPY.regeneration.failed}
-          </p>
-          {#if session.regeneration.status === 'failed'}
+        {@const status = session.regeneration.status}
+        {#snippet again()}
+          <Button
+            size="sm"
+            variant="secondary"
+            label={status === 'unread'
+              ? CHAT_COPY.regeneration.readAgain
+              : CHAT_COPY.regeneration.action}
+            onclick={() => void regenerateAnswer(message.id)}
+          />
+        {/snippet}
+        <Alert
+          variant={status === 'failed' || status === 'unread' ? 'danger' : 'info'}
+          {...status === 'unread' || (status === 'failed' && mayRegenerate)
+            ? { actions: again }
+            : {}}
+        >
+          <p class="weft-chat-approval__title">{CHAT_COPY.regeneration[status]}</p>
+          {#if status === 'failed'}
             <p class="weft-chat-approval__message">
               {session.regeneration.error ?? CHAT_COPY.regeneration.failed}
             </p>
-          {/if}
-          {#if session.regeneration.status === 'failed' && mayRegenerate}
-            <Button
-              size="sm"
-              variant="secondary"
-              label={CHAT_COPY.regeneration.action}
-              onclick={() => void regenerateAnswer(message.id)}
-            />
           {/if}
         </Alert>
       {/if}

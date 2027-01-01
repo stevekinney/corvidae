@@ -5,7 +5,7 @@ import { newThreadId, runToEnd } from './chat-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_BARRIER_URL, E2E_BASE_URL } from './e2e-constants.ts';
 import { expandToolCalls } from './expand-tool-calls.ts';
-import { expect, test } from './fixtures.ts';
+import { expect, loggedFailedResponse, test } from './fixtures.ts';
 import {
   EXPIRING_APPROVAL_AGENT,
   EXPIRING_APPROVAL_TOOL,
@@ -362,6 +362,74 @@ for (const viewport of VIEWPORTS) {
       );
       await expect(conversationRegion.locator('.chat-message-line').nth(3)).toBeVisible();
       expect(await textUnderLineActions(page)).toEqual([]);
+    });
+
+    test(`a new answer the page cannot read is said to be saved, and is loaded with no second request at ${viewport.label}`, async ({
+      page,
+      request,
+      checkA11y,
+      pageErrors,
+    }) => {
+      const original = 'The verified answer is retained after the real tool step.';
+      const regenerated = 'The regenerated answer is distinct after the real tool step.';
+      const threadId = newThreadId('regeneration-unread');
+      await runToEnd(request, REGENERATION_PROOF_AGENT, threadId, 'Verify the proof record');
+      await page.goto(`/chats/${threadId}`);
+      const conversationRegion = page.getByRole('region', {
+        name: 'Chat conversation',
+        exact: true,
+      });
+      const answer = conversationRegion.getByText(original, { exact: true });
+      await expect(answer).toBeVisible();
+      const requests = recordRequests(page);
+      // The Bureau writes the answer, and the page's first read of it is never answered. The second
+      // fails, and later ones wait for the press: the page also reads when it gets the focus back.
+      let reads = 0;
+      const pressed = Promise.withResolvers<void>();
+      await page.route('**/ag-ui/threads/*/messages', async (route) => {
+        reads += 1;
+        if (reads === 1) return;
+        if (reads === 2) return route.fulfill({ status: 500, body: '' });
+        await pressed.promise;
+        return route.fallback();
+      });
+      pageErrors.expect({
+        pattern: loggedFailedResponse(500, /\/messages/),
+        reason: 'the test fails the second read of the thread',
+      });
+      await answer.hover();
+      const regenerate = page.getByRole('button', { name: 'Regenerate', exact: true });
+      await regenerate.click();
+      await expect(conversationRegion).toContainText('Loading the new answer…');
+      await expect(conversationRegion).not.toContainText('Regenerating…');
+      await expect(answer).toBeVisible();
+      await captureForDesignReview(page, {
+        route: '/chats/:chat',
+        state: `a regenerated answer being read at ${viewport.label}`,
+        source: 'chat-regeneration-expiry.spec.ts',
+      });
+
+      // The button the person pressed reads it again, and that read fails.
+      await regenerate.click();
+      const unread = page
+        .getByRole('alert')
+        .filter({ hasText: 'The new answer is saved, but it couldn’t be loaded.' });
+      await expect(unread).toBeVisible();
+      await expect(answer).toBeVisible();
+      await checkA11y(`a regenerated answer not read at ${viewport.label}`);
+      await assertNoOverflow(page);
+      await captureForDesignReview(page, {
+        route: '/chats/:chat',
+        state: `a regenerated answer not read at ${viewport.label}`,
+        source: 'chat-regeneration-expiry.spec.ts',
+      });
+
+      await unread.getByRole('button', { name: 'Load it again', exact: true }).click();
+      pressed.resolve();
+      await expect(conversationRegion).toContainText(regenerated);
+      await expect(unread).toHaveCount(0);
+      await expect(answer).toHaveCount(0);
+      expect(requests.regeneration).toHaveLength(1);
     });
 
     test(`regenerates the latest ended answer through the real Bureau RPC at ${viewport.label}`, async ({
