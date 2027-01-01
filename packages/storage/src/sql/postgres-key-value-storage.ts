@@ -9,6 +9,7 @@ import {
   type Storage,
 } from '../interface.ts';
 import { scopedStorage } from '../scoped-storage.ts';
+import { bulkReadBlocks, valuesInKeyOrder } from './bulk-read.ts';
 import { conditionsHold, keysConditionedAbsent, writeBatchNetEffect } from './neon-batch.ts';
 import {
   affectedRowCount,
@@ -17,6 +18,7 @@ import {
   toBytea,
   toStorageValue,
 } from './neon-value-mapping.ts';
+import { assertPostgresKeyCollation } from './postgres-key-collation.ts';
 import {
   buildPostgresCreateSchema,
   buildPostgresKeyValueQueries,
@@ -153,7 +155,7 @@ export class PostgresKeyValueStorage implements Storage {
 
   async #initialize(): Promise<void> {
     await this.#createSchemaAndTable();
-    await this.#assertKeyCollation();
+    await assertPostgresKeyCollation(this.#pool, this.#queries);
   }
 
   /**
@@ -181,40 +183,6 @@ export class PostgresKeyValueStorage implements Storage {
     });
   }
 
-  /**
-   * Verify the configured table's `key` column uses the `C` collation. `CREATE
-   * TABLE IF NOT EXISTS` is a no-op against a pre-existing table, so a table
-   * created elsewhere with the database's default (locale) collation would
-   * silently break the lexicographic prefix scans the engine depends on. A table
-   * this adapter just created always has `COLLATE "C"`, so this only ever fails
-   * for a foreign, mis-collated table — fail loudly with an actionable message
-   * rather than corrupt scan results.
-   *
-   * The introspection is scoped to the configured table reference (passed as
-   * `to_regclass($1)`), so a `kv` table elsewhere on the search path cannot be
-   * inspected by mistake.
-   */
-  async #assertKeyCollation(): Promise<void> {
-    const result = await this.#pool.query(this.#queries.selectKeyCollation, [
-      this.#queries.tableReference,
-    ]);
-    const collation = result.rows[0]?.['collation'];
-    if (collation === 'C') return;
-    // No row means the table is absent (unexpected — it was just created — but
-    // treat an unknowable collation as a hard error rather than assume success).
-    // The introspection query always selects a text column, so a non-string value
-    // is impossible in practice; describe it generically if it ever occurs.
-    const found =
-      collation === undefined
-        ? 'no such table'
-        : typeof collation === 'string'
-          ? `"${collation}"`
-          : 'an unexpected collation value';
-    throw new Error(
-      `Postgres storage requires the ${this.#queries.tableReference} table's "key" column to use COLLATE "C" (found ${found}). A table created without COLLATE "C" sorts keys by the database locale, which breaks Weft's lexicographic prefix scans. Use a fresh table, or recreate it as: CREATE TABLE ${this.#queries.tableReference} (key TEXT COLLATE "C" PRIMARY KEY, value BYTEA NOT NULL).`,
-    );
-  }
-
   async get(key: string): Promise<Uint8Array | null> {
     await this.#ensureTable();
     const result = await this.#pool.query(this.#queries.selectValueByKey, [key]);
@@ -223,6 +191,19 @@ export class PostgresKeyValueStorage implements Storage {
     const raw = row['value'];
     if (raw === null || raw === undefined) return null;
     return toStorageValue(raw);
+  }
+
+  /** The values of `keys` in the order asked, read with one statement per block of keys. */
+  async getMany(keys: readonly string[]): Promise<(Uint8Array | null)[]> {
+    const requested = [...keys];
+    if (requested.length === 0) return [];
+    await this.#ensureTable();
+    const found = new Map<string, Uint8Array>();
+    for (const block of bulkReadBlocks(requested)) {
+      const result = await this.#pool.query(this.#queries.selectKeyValuesByKeys, [block]);
+      for (const row of result.rows) found.set(row['key'] as string, toStorageValue(row['value']));
+    }
+    return valuesInKeyOrder(requested, found);
   }
 
   async put(key: string, value: Uint8Array): Promise<void> {

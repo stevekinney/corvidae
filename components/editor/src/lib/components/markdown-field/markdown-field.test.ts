@@ -136,7 +136,15 @@ describe('MarkdownField', () => {
   });
 
   // A value this field writes differently from how it is stored is the same document.
-  for (const stored of ['one\n\n<br />\n\ntwo\n', 'one\n', '* one\n', '\n\none']) {
+  for (const stored of [
+    'one\n\n<br />\n\ntwo\n',
+    'one\n',
+    '* one\n',
+    '+ one',
+    '- one\n\n- two',
+    '- one\n\n* two',
+    '\n\none',
+  ]) {
     test(`loading ${JSON.stringify(stored)} leaves nothing to undo`, async () => {
       const field = await mount({ initialValue: stored });
       // load-proof: Undo must never come on, and a longer wait only gives it more time to.

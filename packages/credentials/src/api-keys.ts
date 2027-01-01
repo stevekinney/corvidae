@@ -1,4 +1,4 @@
-import { storageConditionalBatch, type Storage } from '@lostgradient/storage';
+import { storageConditionalBatch, storageGetMany, type Storage } from '@lostgradient/storage';
 import { digestApiKey, findConstantTimeDigestMatch } from './api-key-verification.ts';
 
 /** What may be shown about a key. It never includes the key. */
@@ -74,7 +74,13 @@ const random = () =>
 const recordKey = (id: string) => `api-keys:record:${id}`;
 const indexKey = (workspaceId: string, subject: string, id: string) =>
   `api-keys:index:${encodeURIComponent(workspaceId)}:${encodeURIComponent(subject)}:${id}`;
-const metadata = ({ verifier: _verifier, ...value }: Record): ApiKeyMetadata => value;
+/** Every ID this service issues. Any other text names no key, so the store is never asked for it. */
+const issuedId = /^[0-9a-f]{64}$/;
+const parseRecord = (raw: Uint8Array) => JSON.parse(decoder.decode(raw)) as Record;
+const metadata = (
+  { verifier: _verifier, ...value }: Record,
+  lastUsedAt: number | undefined,
+): ApiKeyMetadata => ({ ...value, ...(lastUsedAt === undefined ? {} : { lastUsedAt }) });
 const lastUseKey = (id: string) => `api-keys:last-use:${id}`;
 const lastUseWindow = 60_000;
 /** A missing or malformed last-use value reads as never used. */
@@ -110,7 +116,13 @@ export function createApiKeys<Actor>(options: ApiKeyOptions<Actor>) {
   }
   async function read(id: string) {
     const raw = await storage.get(recordKey(id));
-    return raw ? { raw, record: JSON.parse(decoder.decode(raw)) as Record } : null;
+    return raw ? { raw, record: parseRecord(raw) } : null;
+  }
+  /** The key `id` of this owner, or `null` alike for another owner's key and an ID of no key. */
+  async function readOwned(target: { workspaceId: string; subject: string; id: string }) {
+    const found = issuedId.test(target.id) ? await read(target.id) : null;
+    if (!found || found.record.workspaceId !== target.workspaceId) return null;
+    return found.record.subject === target.subject ? found : null;
   }
   async function readLastUsedAt(id: string) {
     // Last use is telemetry: failing to read it must not fail the inventory.
@@ -118,6 +130,18 @@ export function createApiKeys<Actor>(options: ApiKeyOptions<Actor>) {
       return parseLastUsedAt(await storage.get(lastUseKey(id)));
     } catch {
       return undefined;
+    }
+  }
+  /** The last use of each of `ids`, in order. */
+  async function readLastUses(ids: string[]) {
+    try {
+      const stored = await storageGetMany(storage, ids.map(lastUseKey));
+      return stored.map(parseLastUsedAt);
+    } catch {
+      // One value that cannot be read must not hide the others, so read them one by one.
+      const lastUses: (number | undefined)[] = [];
+      for (const id of ids) lastUses.push(await readLastUsedAt(id));
+      return lastUses;
     }
   }
   // When each id's failed or still pending last-use write started. Such a write stores nothing to
@@ -211,23 +235,33 @@ export function createApiKeys<Actor>(options: ApiKeyOptions<Actor>) {
       ))
     )
       throw new Error('Credential collision');
-    return { ...metadata(record), secret };
+    return { ...metadata(record, undefined), secret };
+  }
+  /**
+   * One key of this service account by its ID, as `list` shows it and under the same `list`
+   * authorization, without reading the account's other keys. Another owner's key and an ID that
+   * was never issued are both `null`.
+   */
+  async function find(
+    actor: Actor,
+    target: { workspaceId: string; subject: string; id: string },
+  ): Promise<ApiKeyMetadata | null> {
+    const { workspaceId, subject, id } = target;
+    await authorize(actor, 'list', { workspaceId, subject, scopes: [] });
+    const found = await readOwned({ workspaceId, subject, id });
+    return found && metadata(found.record, await readLastUsedAt(found.record.id));
   }
   async function list(actor: Actor, target: { workspaceId: string; subject: string }) {
     target = { ...target };
     await authorize(actor, 'list', { ...target, scopes: [] });
     const prefix = indexKey(target.workspaceId, target.subject, '');
-    const result: ApiKeyMetadata[] = [];
-    for await (const [key] of storage.scan(prefix)) {
-      const found = await read(key.slice(prefix.length));
-      if (!found) continue;
-      const lastUsedAt = await readLastUsedAt(found.record.id);
-      result.push({
-        ...metadata(found.record),
-        ...(lastUsedAt === undefined ? {} : { lastUsedAt }),
-      });
-    }
-    return result;
+    const recordKeys: string[] = [];
+    for await (const [key] of storage.scan(prefix))
+      recordKeys.push(recordKey(key.slice(prefix.length)));
+    const stored = await storageGetMany(storage, recordKeys);
+    const records = stored.flatMap((raw) => (raw ? [parseRecord(raw)] : []));
+    const lastUses = await readLastUses(records.map(({ id }) => id));
+    return records.map((record, index) => metadata(record, lastUses[index]));
   }
   async function rotate(
     actor: Actor,
@@ -235,11 +269,9 @@ export function createApiKeys<Actor>(options: ApiKeyOptions<Actor>) {
   ) {
     target = { ...target };
     await authorize(actor, 'rotate', { ...target, scopes: [] });
-    const found = await read(target.id);
+    const found = await readOwned(target);
     if (
       !found ||
-      found.record.workspaceId !== target.workspaceId ||
-      found.record.subject !== target.subject ||
       found.record.revokedAt !== undefined ||
       found.record.retiresAt !== undefined ||
       (found.record.expiresAt !== undefined && now() >= found.record.expiresAt) ||
@@ -280,7 +312,7 @@ export function createApiKeys<Actor>(options: ApiKeyOptions<Actor>) {
       ],
     );
     if (!applied) throw new Error('Credential changed');
-    return { ...metadata(record), secret };
+    return { ...metadata(record, undefined), secret };
   }
   async function revoke(
     actor: Actor,
@@ -288,13 +320,8 @@ export function createApiKeys<Actor>(options: ApiKeyOptions<Actor>) {
   ) {
     target = { ...target };
     await authorize(actor, 'revoke', { ...target, scopes: [] });
-    const found = await read(target.id);
-    if (
-      !found ||
-      found.record.workspaceId !== target.workspaceId ||
-      found.record.subject !== target.subject
-    )
-      throw new Error('Credential unavailable');
+    const found = await readOwned(target);
+    if (!found) throw new Error('Credential unavailable');
     if (found.record.revokedAt !== undefined) return;
     if (
       !(await storageConditionalBatch(
@@ -367,5 +394,5 @@ export function createApiKeys<Actor>(options: ApiKeyOptions<Actor>) {
       return authenticateSession(request);
     };
   }
-  return { issue, list, rotate, revoke, verify, withSession };
+  return { issue, find, list, rotate, revoke, verify, withSession };
 }

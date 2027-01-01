@@ -15,6 +15,7 @@ import {
   storageConditionalBatch,
   storageCount,
   storageDeletePrefix,
+  storageGetMany,
   storageHas,
   storageKeys,
   type BatchOperation,
@@ -144,6 +145,14 @@ export class ScopedStorage implements Storage {
 
   async get(key: string): Promise<Uint8Array | null> {
     return this.#storage.get(this.#toInnerKey(key));
+  }
+
+  /** The values of the scoped `keys` in the order asked; the inner store's bulk read when it has one. */
+  async getMany(keys: readonly string[]): Promise<(Uint8Array | null)[]> {
+    return storageGetMany(
+      this.#storage,
+      keys.map((key) => this.#toInnerKey(key)),
+    );
   }
 
   async put(key: string, value: Uint8Array): Promise<void> {
