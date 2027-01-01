@@ -74,7 +74,7 @@
    * text hanging in the air and nothing says the region is a scroller. A hairline inset edge, drawn
    * only while some content lies past an edge, bounds it. It is an inset shadow, so it adds no
    * layout, and the focus ring replaces it while the region is focused. */
-  .cinder-scroll-area[data-cinder-scroll-fade]:is(
+  .cinder-scroll-area[data-cinder-scroll-fade]:not(:focus-visible):is(
       [data-cinder-overflows],
       [data-cinder-overflows-start],
       [data-cinder-overflows-inline-start],
