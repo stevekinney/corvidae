@@ -2847,7 +2847,8 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
     refresh: directoryWatcher.reload,
     recordRevision,
     async lastRevision(id) {
-      return (await revisions.read(id))?.revision;
+      const record = await revisions.read(id);
+      return record?.revision;
     },
     expectSave(id, hash, savedBy) {
       const key = `${id}:${hash}`;

@@ -329,7 +329,8 @@ describe('bureau.schedules.unskip', () => {
     type Skip = { occurrence: string; identity: string };
     const skip = async () => {
       await rpc(opened.handler, 'bureau.schedules.skipnext', { scheduleId: id }, 'alice-key');
-      return ((await viewOf(opened, id))['skipIdentities'] as Skip[])[0]!;
+      const view = await viewOf(opened, id);
+      return (view['skipIdentities'] as Skip[])[0]!;
     };
     const unskip = ({ occurrence, identity }: Skip) =>
       rpc(
@@ -338,9 +339,10 @@ describe('bureau.schedules.unskip', () => {
         { scheduleId: id, occurrence, skipIdentity: identity },
         'alice-key',
       );
+    const taken = { result: { id, status: 'active', revision: 1 } };
 
     const first = await skip();
-    expect((await unskip(first)).result).toEqual({ id, status: 'active', revision: 1 });
+    expect(await unskip(first)).toMatchObject(taken);
     expect(await viewOf(opened, id)).toMatchObject({ skippedOccurrences: [], skipIdentities: [] });
 
     const second = await skip();
@@ -352,7 +354,7 @@ describe('bureau.schedules.unskip', () => {
       skippedOccurrences: [second.occurrence],
       skipIdentities: [second],
     });
-    expect((await unskip(second)).result).toEqual({ id, status: 'active', revision: 1 });
+    expect(await unskip(second)).toMatchObject(taken);
   });
 
   it('refuses a fire that has passed, a stale revision, a bad occurrence, and a caller without the scope', async () => {

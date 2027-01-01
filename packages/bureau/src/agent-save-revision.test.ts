@@ -167,7 +167,7 @@ describe('a save that names only the hash', () => {
     const saved = await fixture.catalog.update('helper', using('lookup-order'), { expectedHash });
 
     expect(Object.keys(saved)).toEqual(['id', 'hash']);
-    expect((await readOf(fixture)).expectedRevision).toBe(4);
+    expect(await readOf(fixture)).toMatchObject({ expectedRevision: 4 });
   });
 });
 
@@ -185,7 +185,7 @@ describe('the revision of the file a save replaces', () => {
       savedBy: ALICE,
     });
 
-    expect((await readOf(fixture)).expectedRevision).toBe(3);
+    expect(await readOf(fixture)).toMatchObject({ expectedRevision: 3 });
     const versions = await fixture.catalog.versions.list('helper');
     expect(versions.map(({ revision, savedBy }) => [revision, savedBy])).toEqual([
       [3, ALICE],
@@ -216,7 +216,7 @@ describe('the revision of the file a save replaces', () => {
       expectedHash: read.expectedHash,
       savedBy: ALICE,
     });
-    expect((await readOf(fixture)).expectedRevision).toBeNull();
+    expect(await readOf(fixture)).toMatchObject({ expectedRevision: null });
     state.down = false;
 
     const back = await fixture.catalog.update('helper', using(), {
@@ -243,7 +243,7 @@ describe('the revision of the file a save replaces', () => {
       fixture.catalog.update('helper', using(), { expectedHash, expectedRevision: null }),
     );
     expect(String(error)).toContain('the store is down');
-    expect((await readOf(fixture)).expectedHash).toBe(expectedHash);
+    expect(await readOf(fixture)).toMatchObject({ expectedHash });
 
     const saved = await fixture.catalog.update('helper', using(), { expectedHash });
     expect(saved.hash).toBe(read.expectedHash);

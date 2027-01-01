@@ -24,12 +24,14 @@ import {
 import { bureauCall } from './task-support.ts';
 
 const TOOL = 'demo:lookup-order';
+const OTHER_TOOL = 'demo:issue-refund';
 const CODE_AGENT = 'demo:echo';
 const UPDATE_AGENT = 'bureau.agents.definitions.update';
 const UPDATE_OVERRIDES = 'bureau.agents.overrides.update';
 const access = AGENT_PAGE_COPY.access;
 
-const allowBox = (page: Page) => page.locator(`[data-tool="${TOOL}"] input[type="checkbox"]`);
+const allowBox = (page: Page, tool = TOOL) =>
+  page.locator(`[data-tool="${tool}"] input[type="checkbox"]`);
 
 /**
  * Leaves `page` by `way` with a call held on its way, opens another page, by which time the browser
@@ -419,14 +421,14 @@ for (const way of WAYS_TO_LEAVE) {
 }
 
 test.describe('the question of the Access tab ends once every change is answered', () => {
-  /** Allows a tool and turns it off again, with the first change held, and asks to go to Hooks. */
+  /** Allows two tools, with the first change held, and asks to go to Hooks. */
   async function askOverTwoChanges(context: BrowserContext, page: Page, id: string) {
     const held = await holdCallsTo(context, UPDATE_AGENT);
     await page.goto(`/agents/${id}/access`);
     held.hold();
     await allowBox(page).check();
     await held.arrived;
-    await allowBox(page).uncheck();
+    await allowBox(page, OTHER_TOOL).check();
     await page.getByRole('link', { name: 'Hooks', exact: true }).first().click();
     const question = page.getByRole('dialog', { name: access.leave.title });
     await expect(question).toBeVisible();
@@ -447,7 +449,7 @@ test.describe('the question of the Access tab ends once every change is answered
       await expect(question).toHaveCount(0);
       expect(held.bodies).toHaveLength(2);
       const { definition } = await readAgent(request, id);
-      expect(definition?.tools).toEqual([]);
+      expect(definition?.tools.toSorted()).toEqual([OTHER_TOOL, TOOL]);
       await held.close();
     } finally {
       await removeAgent(request, id);
@@ -475,6 +477,7 @@ test.describe('the question of the Access tab ends once every change is answered
       await expect(page).toHaveURL(new RegExp(`/agents/${id}/access$`));
       await expect(page.getByText(access.changedElsewhere)).toBeVisible();
       await expect(allowBox(page)).not.toBeChecked();
+      await expect(allowBox(page, OTHER_TOOL)).not.toBeChecked();
       await held.close();
     } finally {
       await removeAgent(request, id);
