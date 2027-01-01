@@ -6,7 +6,7 @@ export type ServerCookie = {
   domain?: string;
   path?: string;
   expires?: Date | undefined;
-  maxAge?: number;
+  maxAge?: number | undefined;
   httpOnly?: boolean;
   secure?: boolean;
   sameSite?: "strict" | "lax" | "none";
@@ -191,11 +191,10 @@ export function parseSetCookie(header: string): ServerCookie | undefined {
         if (!Number.isNaN(expires.getTime())) cookie.expires = expires;
         break;
       }
-      case "max-age": {
-        const maxAge = Number.parseInt(value, 10);
-        if (Number.isFinite(maxAge)) cookie.maxAge = maxAge;
+      case "max-age":
+        // The last one decides, and counts as absent unless it is a whole number of seconds.
+        cookie.maxAge = /^-?\d+$/.test(value) ? Number(value) : undefined;
         break;
-      }
       case "secure":
         cookie.secure = true;
         break;
