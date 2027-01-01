@@ -1,0 +1,44 @@
+{
+  "issue": "COR-3717",
+  "branch": "steve/cor-3717-served-select-lists",
+  "checkedAt": "2688f6752c71c8952ed28572836d29d2cd048a33",
+  "briefVersion": "9d7bb7a5470d",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "components/core/browser/tests/unhydrated-lists.playwright.ts: \"opens, chooses and submits by pointer\" and \"by keyboard\" in three engines. Failed on the base. \"a disabled option that was chosen cannot be chosen again\"."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "components/core/browser/tests/unhydrated-lists.playwright.ts: the same cases, \"a press on its words / chevron / edge, then Tab, reaches the options\" and \"draws the focus and the choice in the list\". Failed on the base."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "components/core/browser/tests/unhydrated-lists.playwright.ts: \"keeps the option chosen before the script\" (failed on the base), \"untouched, submits the same once mounted\"; select and combobox hydration.integration.test.ts."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "components/core/browser/tests/unhydrated-lists.playwright.ts: \"a served list looks as one drawn outside the page\", \"Tab leaves an open list for the next control\", \"Tab goes through the footer of an open list, then leaves it\" and \"inside a label, presses do what they do in a list drawn outside the page\", on desktop and phone; \"its search is as tall in a Modal as one drawn outside it\"; the browser suites of both components."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "components/combobox/src/components/combobox/README.md, 'Native forms', and components/select/src/components/select/README.md."
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "Both field-submits exemptions are gone from select.meta.json and combobox.meta.json. The judge accepts a loading field whose named control is drawn and disabled."
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "20 lists of 50 options: Select 26,366 to 522,918 bytes, Combobox 25,615 to 603,678 bytes. In the pull request."
+    }
+  ]
+}

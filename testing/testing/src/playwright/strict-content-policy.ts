@@ -39,7 +39,10 @@ export async function serveWithStrictContentPolicy(
  */
 export async function paints(mark: Locator): Promise<boolean> {
   await mark.page().mouse.move(0, 0);
-  const owner = mark.locator('..');
+  // A Popover's wrapper around its trigger is `display: contents`, so it has no box to capture.
+  const owner = mark.locator(
+    'xpath=ancestor::*[not(contains(@class, "cinder-popover__trigger"))][1]',
+  );
   const shown = await owner.screenshot({ animations: 'disabled' });
   const style = await mark.evaluate((element) => {
     const before = element.getAttribute('style');
