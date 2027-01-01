@@ -463,7 +463,9 @@ export interface BureauContexts {
    * Lets the context's last stopped turn go on (COR-2437): a continuation run starts on the stored
    * conversation, the partial reply included, with no message from the person, and writes a new
    * assistant turn after the partial reply. The turn must be the context's last, and its run must
-   * have been stopped by the person or have failed on finish reason `error`. The start is one
+   * have been stopped by the person or have failed on finish reason `error`. One that failed so
+   * before it wrote a row goes on too (COR-3702): the continuation answers the person's message,
+   * which must be the context's last visible row. The start is one
    * atomic session write that appends a hidden continuation row naming the stopped run and the
    * command, names the new run as the chat's last, and judges the history again inside its update,
    * so a message, a discard or another resume that lands first wins. A repeated `commandId`

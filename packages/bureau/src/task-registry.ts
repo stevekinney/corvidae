@@ -318,6 +318,13 @@ export interface TaskRecord {
    * A2A task of its own or none at all: no other run continues it.
    */
   readonly a2aTask?: string | undefined;
+  /**
+   * COR-3702 — the run whose turn this one was started to go on with, for a Retry or a Continue. The
+   * chat names that run again when this one's start is taken back. Written with the admission, so it
+   * holds before anything of the run can launch. A record without it is of a run that goes on from no
+   * other, or was written before the field.
+   */
+  readonly continuesRunId?: string | undefined;
   readonly createdAt: string;
   readonly history: readonly TaskMessage[];
   readonly settled?: TaskSettlement | undefined;
@@ -487,6 +494,8 @@ export interface TaskAdmission {
   readonly startedBy?: RunStarter | undefined;
   /** See {@link TaskRecord.a2aTask}. */
   readonly a2aTask?: string | undefined;
+  /** See {@link TaskRecord.continuesRunId}. */
+  readonly continuesRunId?: string | undefined;
   /** The originating user message's text, when the request had one. */
   readonly message: string | undefined;
   /** See {@link TaskRecord.tools}. */
@@ -1432,6 +1441,7 @@ function isTaskRecord(value: unknown): value is TaskRecord {
     (value['external'] === undefined || value['external'] === true) &&
     (value['startedBy'] === undefined || isRunStarter(value['startedBy'])) &&
     (value['a2aTask'] === undefined || typeof value['a2aTask'] === 'string') &&
+    (value['continuesRunId'] === undefined || typeof value['continuesRunId'] === 'string') &&
     (value['ownerProcess'] === undefined || typeof value['ownerProcess'] === 'string') &&
     (value['pendingWakeup'] === undefined || isPendingWakeup(value['pendingWakeup'])) &&
     (value['attention'] === undefined || isStoredTaskAttention(value['attention'])) &&
@@ -2528,6 +2538,9 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
         ...(admission.origin === undefined ? {} : { origin: admission.origin }),
         ...startedByField(admission.startedBy),
         ...(admission.a2aTask === undefined ? {} : { a2aTask: admission.a2aTask }),
+        ...(admission.continuesRunId === undefined
+          ? {}
+          : { continuesRunId: admission.continuesRunId }),
         ...(options.processId === undefined ? {} : { ownerProcess: options.processId }),
         createdAt,
         history,

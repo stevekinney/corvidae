@@ -117,6 +117,18 @@ export function stopSentence(
   return `${COPY.whileRunning(interrupted.name, cause)} ${outcome}`;
 }
 
+/** `sentence` with what a Retry was before it, and what the next one does where it keeps nothing. */
+function ofRetry(
+  sentence: string,
+  { again, sendsAgain }: { readonly again: boolean; readonly sendsAgain: boolean },
+): string {
+  const line = again ? COPY.failedAgain(sentence) : sentence;
+  // A cause that says to send the message again has said it.
+  return sendsAgain && !line.includes('Send the message again')
+    ? `${line} ${COPY.retrySendsAgain}`
+    : line;
+}
+
 function notesOf(row: ConversationHistory['messages'][string]): MessageNoteInfo[] {
   return resolveMessageNotes(row) ?? [];
 }
@@ -131,9 +143,18 @@ export function withStopLine(
   conversation: ConversationHistory,
   options: {
     readonly tools: ReadonlyMap<string, ToolInfo>;
+    /** Whether the run the last turn's line is about was itself started by a Retry (COR-3702). */
+    readonly again?: boolean;
+    /**
+     * What Retry does with the last turn, when it is offered (COR-3702): the Bureau `answers` the
+     * message, or the page `sends` it again, which the line then says. A turn that stopped inside a
+     * call is always sent again.
+     */
+    readonly retry?: 'answers' | 'sends';
   },
 ): ConversationHistory {
   let current = conversation;
+  const lastId = failedStopNoteId(conversation);
   for (const [index, id] of conversation.ids.entries()) {
     const row = conversation.messages[id];
     if (row === undefined) continue;
@@ -147,7 +168,20 @@ export function withStopLine(
       note.kind === 'stopped' &&
       note.failed === true &&
       chatgptRunFailure(note.reason) === undefined
-        ? { ...note, reason: stopSentence(note.reason, interrupted, wroteReply) }
+        ? {
+            ...note,
+            reason: ofRetry(
+              stopSentence(note.reason, interrupted, wroteReply),
+              note.id === lastId
+                ? {
+                    again: options.again === true,
+                    sendsAgain:
+                      options.retry === 'sends' ||
+                      (options.retry === 'answers' && interrupted !== undefined),
+                  }
+                : { again: false, sendsAgain: false },
+            ),
+          }
         : note,
     );
     current = {

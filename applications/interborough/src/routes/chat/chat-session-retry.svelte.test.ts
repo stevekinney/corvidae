@@ -1,8 +1,10 @@
 /**
- * Running the last turn again after a run stopped partway (COR-2014, rows 19r, 19x, 20a, 20b and
- * 20c): `retryTurn` sends the person's message again as a new turn after the failed attempt, which
- * stays on record, in the page and in the thread the Bureau holds (the snapshot that ends the run,
- * and a thread read again). It never resumes a call the run was in the middle of, and a tool that
+ * Running the last turn again when the Bureau does not go on with it (COR-2014, COR-3702): a run
+ * that stopped inside a call, reached a limit, or took a follow-up. `retryTurn` then sends the
+ * person's message again as a new turn after the failed attempt, which stays on record, in the page
+ * and in the thread the Bureau holds (the snapshot that ends the run, and a thread read again). A
+ * failed turn the Bureau does answer again keeps one message: `chat-session-answer-again.svelte.test.ts`.
+ * It never resumes a call the run was in the middle of, and a tool that
  * may change things and was interrupted goes back through its approval because its remembered
  * grant is forgotten first (`bureau.contexts.forgetgrants`).
  *
@@ -81,6 +83,14 @@ function bureau(thread: readonly WireMessage[], forgetAnswer: () => Response | u
       method?: string;
       params?: Forget;
     };
+    if (body.method === 'bureau.contexts.resumeturn') {
+      state.order.push('resume');
+      const data = { weftCode: 'Conflict', reason: 'turn-interrupted-call' };
+      return Response.json(
+        { jsonrpc: '2.0', id: 1, error: { code: -32000, message: 'refused', data } },
+        { status: 409 },
+      );
+    }
     if (body.method !== 'bureau.contexts.forgetgrants' || body.params === undefined) {
       throw new Error(`Unexpected Bureau call: ${String(body.method)}`);
     }
@@ -170,25 +180,44 @@ const toolRows = (session: ChatSessionState) =>
     (id) => session.conversation.messages[id]?.toolCall !== undefined,
   );
 
+/** The line that says why the run of a failed turn stopped. */
+const FAILED_LINE: MessageNoteInfo = {
+  kind: 'stopped',
+  id: 'stopped:task-1',
+  reason: 'The model provider dropped the connection.',
+  failed: true,
+};
+const failedAt = (rowId: string, history: ConversationHistory): ConversationHistory => {
+  const row = history.messages[rowId]!;
+  const metadata = { ...row.metadata, [CINDER_NOTES_METADATA_KEY]: [FAILED_LINE] };
+  return { ...history, messages: { ...history.messages, [rowId]: { ...row, metadata } } };
+};
+
 /** A chat opened on a run that stopped partway: the person's message and the reply that stopped. */
 const stopped = (empty: ConversationHistory) =>
-  appendMessages(
-    empty,
-    { id: 'u1', role: 'user', content: 'Please refund 4471' },
-    { id: 'a1', role: 'assistant', content: 'Order 4471 is' },
+  failedAt(
+    'a1',
+    appendMessages(
+      empty,
+      { id: 'u1', role: 'user', content: 'Please refund 4471' },
+      { id: 'a1', role: 'assistant', content: 'Order 4471 is' },
+    ),
   );
 
 /** A chat opened on a run that stopped on a call of `issue-refund` that has no answer. */
 const stoppedOnCall = (empty: ConversationHistory) =>
-  appendMessages(
-    empty,
-    { id: 'u1', role: 'user', content: 'Please refund 4471' },
-    {
-      id: 'a1',
-      role: 'tool-call',
-      content: '',
-      toolCall: { id: 'call-1', name: 'issue-refund', arguments: { orderId: '4471' } },
-    },
+  failedAt(
+    'a1',
+    appendMessages(
+      empty,
+      { id: 'u1', role: 'user', content: 'Please refund 4471' },
+      {
+        id: 'a1',
+        role: 'tool-call',
+        content: '',
+        toolCall: { id: 'call-1', name: 'issue-refund', arguments: { orderId: '4471' } },
+      },
+    ),
   );
 
 /**
@@ -312,29 +341,14 @@ describe('running the last turn again', () => {
   });
 
   test('keeps the failed attempt’s status line on its row through the run’s snapshot and a thread read again', async () => {
-    const line: MessageNoteInfo = {
-      kind: 'stopped',
-      id: 'stopped:task-1',
-      reason: 'The model provider dropped the connection.',
-      failed: true,
-    };
-    const { session } = open(FAILED_ON_CALL, (empty) => {
-      const history = stoppedOnCall(empty);
-      const row = history.messages['a1']!;
-      return {
-        ...history,
-        messages: {
-          ...history.messages,
-          a1: { ...row, metadata: { ...row.metadata, [CINDER_NOTES_METADATA_KEY]: [line] } },
-        },
-      };
-    });
+    const { session, state } = open(FAILED_ON_CALL, stoppedOnCall);
 
     await session.retryTurn();
-    expect(resolveMessageNotes(session.conversation.messages['a1']!)).toEqual([line]);
+    expect(state.bodies).toHaveLength(1);
+    expect(resolveMessageNotes(session.conversation.messages['a1']!)).toEqual([FAILED_LINE]);
 
     expect(await session.refresh()).toBe(true);
-    expect(resolveMessageNotes(session.conversation.messages['a1']!)).toEqual([line]);
+    expect(resolveMessageNotes(session.conversation.messages['a1']!)).toEqual([FAILED_LINE]);
   });
 
   test('has the Bureau forget the grant of an unanswered call that may change things before the turn is sent, so it asks again', async () => {
@@ -346,7 +360,7 @@ describe('running the last turn again', () => {
     await session.retryTurn({ tools });
 
     expect(state.forgets).toEqual([{ contextId: THREAD, tools: ['issue-refund'] }]);
-    expect(state.order).toEqual(['forget', 'start']);
+    expect(state.order).toEqual(['resume', 'forget', 'start']);
   });
 
   test('keeps the grant of a changing call that finished in the failed turn, whose result is on record', async () => {
