@@ -36,7 +36,7 @@ test.beforeAll(async () => {
   }
 });
 
-// Only Chromium draws a clear button of its own that a press reaches here.
+// Chromium drew the second button. Firefox draws none of its own, so the last step would fail there.
 test('the picker of a Combobox imported alone has one clear button, Cinder’s @chromium', async ({
   page,
 }) => {
