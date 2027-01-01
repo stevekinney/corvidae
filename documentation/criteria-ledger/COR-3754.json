@@ -1,14 +1,14 @@
 {
   "issue": "COR-3754",
   "branch": "steve/cor-3754-rewritten-requests",
-  "checkedAt": "449452938689ba8057d74e969bdff447c1c2ef4f",
+  "checkedAt": "567c91428c9bf05c61f97a7152413d0ecc0769aa",
   "briefVersion": "bc7eb6d13cea",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "packages/velveteen/tests/server/nested-requests.test.ts (Bun) and packages/velveteen/tests/workerd/nested-requests.integration.test.ts (workerd), 123 pass each, exit 0: each way to rewrite a request to another host, port, subdomain or scheme, and a redirect afterwards. nested-requests-network.integration.test.ts covers a redirect each way between two local servers."
+      "evidence": "packages/velveteen/tests/server/nested-requests.test.ts (Bun) and packages/velveteen/tests/workerd/nested-requests.integration.test.ts (workerd), 145 pass each, exit 0: each way to rewrite a request to another host, port, subdomain or scheme, and a redirect afterwards. nested-requests-network.integration.test.ts covers a redirect each way between two local servers."
     },
     {
       "id": "AC2",
@@ -23,7 +23,7 @@
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "The same table: ten values, five sets of attributes, several cookies in one response and three deletions. A cookie without a Path gets the path its nested address implies."
+      "evidence": "The same table: values, attributes, several cookies in one response in order, scopes and deletions. Accepted addition: a cookie without a Path gets the folder of its nested address, up to a semicolon."
     },
     {
       "id": "AC5",
