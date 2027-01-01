@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3747",
+  "branch": "steve/cor-3747-github-username",
+  "checkedAt": "7674498379db97341b788eaea0e2b02f827d1e70",
+  "briefVersion": "195fb6b5b4dd",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "status": "met-on-branch",
+      "evidence": "browser-sign-in.test.ts: github reports the account's current login at every sign-in, to the same account; workerd.integration.test.ts: reports GitHub's login to the application in workerd"
+    },
+    {
+      "id": "AC-2",
+      "status": "met-on-branch",
+      "evidence": "README GitHub section and the GithubContact, resolveAccount and github() doc comments"
+    },
+    {
+      "id": "AC-3",
+      "status": "met-on-branch",
+      "evidence": "browser-sign-in.test.ts: github sign-in leaves out a login that is ... cases and github reports a login of 255 characters"
+    }
+  ]
+}

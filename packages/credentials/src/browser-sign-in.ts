@@ -22,6 +22,21 @@ type Session = { subjectId: string; workspaceId: string; expires: number; consen
 export type GithubEmail =
   { status: 'verified'; address: string } | { status: 'none' } | { status: 'unreadable' };
 
+/**
+ * What `github()` tells `resolveAccount` about the person, beside their identity. The package
+ * stores none of it, and none of it identifies anybody: never match or join accounts by it.
+ */
+export type GithubContact = {
+  /**
+   * The account's GitHub username at this sign-in, for display only: a login can be changed and
+   * then taken by somebody else. Left out when GitHub sends no non-empty string of at most 255
+   * characters.
+   */
+  login?: string;
+  /** The person's email address, there only with `github({ email: true })`. */
+  email?: GithubEmail;
+};
+
 /** Why a verified sign-in produced no session: no account for the identity, or no membership. */
 export type SignInRefusal = 'account' | 'membership';
 
@@ -38,11 +53,11 @@ export type BrowserSignInOptions = {
   /** The identity provider, discovered or given. */
   provider: Promise<client.Configuration> | (() => Promise<client.Configuration>) | GithubProvider;
   /**
-   * The application's account for a verified identity, or `null` to refuse it. With
-   * `github({ email: true })` it also receives the person's email address, for contact only: an
-   * address can change hands, so never look an account up by it.
+   * The application's account for a verified identity, or `null` to refuse it. With GitHub it
+   * also receives a `GithubContact`, for display and contact only: a login and an address can
+   * both change hands, so never look an account up by either.
    */
-  resolveAccount: (identity: Identity, contact?: { email: GithubEmail }) => Promise<string | null>;
+  resolveAccount: (identity: Identity, contact?: GithubContact) => Promise<string | null>;
   /** The account's current membership, or `null` when it has none. */
   resolveMembership: (identity: {
     subjectId: string;
@@ -92,6 +107,8 @@ const githubEmailScope = 'user:email';
 /** How long a sign-in waits for the email address before it goes on without it, in seconds. */
 const githubEmailTimeout = 5;
 const githubUserAgent = 'lostgradient-credentials';
+/** The longest login passed on to the application, in characters. */
+const githubLoginLength = 255;
 
 /** A GitHub OAuth app registration, created by `github()`. */
 export type GithubProvider = {
@@ -106,8 +123,9 @@ export type GithubProvider = {
 
 /**
  * Sign in with a GitHub OAuth app. GitHub issues no ID token, so the account is the numeric user
- * ID from `GET /user`, reported with the issuer `https://github.com`. Email is read only with
- * `email: true`.
+ * ID from `GET /user`, reported with the issuer `https://github.com`. The login from the same
+ * answer goes to `resolveAccount` for display only, since it can change and be taken by somebody
+ * else. Email is read only with `email: true`.
  */
 export function github(options: {
   clientId: string;
@@ -161,11 +179,16 @@ const githubGet = (configuration: client.Configuration, accessToken: string, url
 async function githubIdentity(configuration: client.Configuration, accessToken: string) {
   const response = await githubGet(configuration, accessToken, githubUserUrl);
   if (!response.ok) throw new Error('Invalid identity');
-  const user = (await response.json()) as { id?: unknown } | null;
+  const user = (await response.json()) as { id?: unknown; login?: unknown } | null;
   const id = user?.id;
   if (typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0)
     throw new Error('Invalid identity');
-  return { issuer: githubIssuer, subject: String(id) };
+  const login = user?.login;
+  return {
+    identity: { issuer: githubIssuer, subject: String(id) },
+    login:
+      typeof login === 'string' && login && login.length <= githubLoginLength ? login : undefined,
+  };
 }
 
 /**
@@ -378,13 +401,15 @@ export function createBrowserSignIn(options: BrowserSignInOptions) {
         ...(githubRegistration ? {} : { expectedNonce: transaction.nonce }),
       });
       let identity: Identity;
-      let email: GithubEmail | undefined;
+      let contact: GithubContact | undefined;
       if (githubRegistration) {
         if (typeof result.access_token !== 'string' || !result.access_token)
           throw new Error('Invalid identity');
-        identity = await githubIdentity(configuration, result.access_token);
+        const user = await githubIdentity(configuration, result.access_token);
+        identity = user.identity;
+        contact = user.login === undefined ? {} : { login: user.login };
         if (githubRegistration.email)
-          email = await githubEmail(githubRegistration, result.access_token, result.scope);
+          contact.email = await githubEmail(githubRegistration, result.access_token, result.scope);
       } else {
         const claims = result.claims();
         if (
@@ -396,8 +421,8 @@ export function createBrowserSignIn(options: BrowserSignInOptions) {
           throw new Error('Invalid identity');
         identity = { issuer: claims.iss, subject: claims.sub };
       }
-      const subjectId = await (email
-        ? options.resolveAccount(identity, { email })
+      const subjectId = await (contact
+        ? options.resolveAccount(identity, contact)
         : options.resolveAccount(identity));
       if (!subjectId) return await refuse(request, state, 'account');
       const membership = await options.resolveMembership({

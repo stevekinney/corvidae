@@ -18,17 +18,21 @@ export function loadRequest(
     "keepalive",
   ] as const;
   const source = input instanceof Request ? input : undefined;
+  const address =
+    input instanceof Request ? input : new URL(String(input), baseURL);
+  // A Request passed as the options keeps its fields on its prototype, where a spread misses them.
+  const options = init instanceof Request ? undefined : init;
   const request = new Request(
-    input instanceof Request ? input : new URL(String(input), baseURL),
+    init instanceof Request ? new Request(address, init) : address,
     signal
       ? {
-          ...init,
+          ...options,
           signal: AbortSignal.any([
             init?.signal ?? source?.signal ?? new AbortController().signal,
             signal,
           ]),
         }
-      : init,
+      : options,
   );
   // Bun 1.4.4 currently normalizes some Request policy fields; retain explicit
   // caller intent on the request object so replay keys remain exact.

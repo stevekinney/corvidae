@@ -31,6 +31,7 @@ import type { Bureau } from '../bureau-types/facade.ts';
 import type { BureauContexts } from '../bureau-types/contexts.ts';
 import type { BureauReviews, PendingToolApprovalReview } from '../bureau-types/reviews.ts';
 import type { BureauTasks, StartTaskOptions } from '../bureau-types/tasks.ts';
+import { wasCanceled } from '../canceled-approvals.ts';
 import type { RunStarter, SaysHowRunsBegin } from '../run-starter.ts';
 import { isChatOrigin } from '../task-origin.ts';
 import { releaseQuietly } from './ag-ui-lease.ts';
@@ -169,6 +170,7 @@ export type ReviewContinuationBureau = {
 /** Why a continuation that should have started did not, as a person reads it. */
 const NOT_STARTED_REASONS = {
   noAgent: 'The run names no agent to continue it as',
+  canceled: 'The run was canceled while the call was going, so nothing continues it',
   outcomeNotWritten:
     'The conversation still shows the decided call as waiting on approval, so no run continued it',
   failed: 'The run that continues the chat could not be started',
@@ -227,6 +229,9 @@ export function createReviewContinuation(bureau: ReviewContinuationBureau): Revi
       } catch {
         return { status: 'not-started', reason: NOT_STARTED_REASONS.threadBusy };
       }
+      const record = await bureau.internals.taskRegistry.record(decided.runId);
+      if (session !== undefined && wasCanceled(session.metadata, decided.runId, record))
+        return { status: 'not-started', reason: NOT_STARTED_REASONS.canceled };
       const startedBy = await bureau.internals.runStarter(decided.runId);
       // Admission alone decides. When it refuses, the same rule is asked again only to word the
       // reason: a newer read can change the words, never whether a run started.

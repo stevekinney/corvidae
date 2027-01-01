@@ -1,0 +1,34 @@
+{
+  "issue": "COR-3754",
+  "branch": "steve/cor-3754-rewritten-requests",
+  "checkedAt": "ab08feac4ee8c71647f8891894f75b76312b3ff6",
+  "briefVersion": "bc7eb6d13cea",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "packages/velveteen/tests/server/nested-requests.test.ts (Bun) and packages/velveteen/tests/workerd/nested-requests.integration.test.ts (workerd), 149 pass each, exit 0: each way to rewrite a request to another host, port, subdomain or scheme, and a redirect afterwards. nested-requests-network.integration.test.ts covers a redirect each way between two local servers."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "The same table in both runtimes, and request-cookies.test.ts (77 pass) and request-cookies.integration.test.ts (86 pass), unchanged, exit 0."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "The same table: a cookie or authorization header that is set, appended or passed to event.fetch, to an own and to another origin, and beside a second request."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "The same table: values, attributes, several cookies in one response in order, scopes and deletions. Accepted addition: a cookie without a Path gets the folder of its nested address, up to a semicolon."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "The README says who decides. The existing cookie and fetch tests pass unchanged, except for one assertion in tests/server/security.test.ts that the coordinator approved: handleFetch receives a request without the person's headers, and they are added where the request is sent."
+    }
+  ]
+}
