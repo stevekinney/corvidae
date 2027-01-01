@@ -14,6 +14,7 @@ Update tests that read the page:
 
 - Rotate now asks first. Press "Rotate key" in the dialog, as you press "Revoke key" after Revoke.
 - Rotate shows only for an active key, even if `allowedActions` still returns `rotate`.
+- After a lost answer the page names the key, such as "“sync” may or may not have been issued."
 - "Dismiss" is now "Close and discard the secret".
 - The new secret's region is named "New API key: " and the key's label.
 - The row buttons are named for their key, such as "Rotate sync" and "Revoke sync".
