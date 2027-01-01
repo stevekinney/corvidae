@@ -140,6 +140,24 @@ test('runs API keys and browser sign-in in workerd', async () => {
       headers: { cookie: sessionCookie },
     });
     expect(authenticated.status).toBe(200);
+    // Only a space or a tab around a cookie is ignored. A browser sends the rest as UTF-8.
+    const onTheWire = (text: string) => Buffer.from(text).toString('latin1');
+    const statusOf = async (header: string) => {
+      const response = await dispatchFetch('https://credentials.test/protected', {
+        headers: { cookie: header },
+      });
+      await response.text();
+      return response.status;
+    };
+    expect(await statusOf(`a=1;  \t${sessionCookie}`)).toBe(200);
+    for (const character of ['\u00a0', '\u2000', '\u3000', '\ufeff']) {
+      const other = onTheWire(`${character}${sessionCookie}`);
+      expect([character, await statusOf(other)]).toEqual([character, 401]);
+      expect([character, await statusOf(`${other}; ${sessionCookie}`)]).toEqual([character, 200]);
+    }
+    // The byte 0xA0 alone, which is no UTF-8.
+    expect(await statusOf(`\u00a0${sessionCookie}`)).toBe(401);
+    expect(await statusOf(`\u00a0${sessionCookie}; ${sessionCookie}`)).toBe(200);
     expect(requests).toEqual(
       new Set(['/.well-known/openid-configuration', '/authorize', '/token', '/jwks']),
     );
@@ -227,5 +245,36 @@ test('runs GitHub sign-in end to end in workerd without network access', async (
     expect(failed.status).toBe(400);
     expect(cookie(failed, 'credentials_github_session')).toBeUndefined();
     expect(requests.every((request) => request.startsWith('https://'))).toBe(true);
+  });
+});
+
+test("reports GitHub's login to the application in workerd", async () => {
+  const outboundService = async (request: Request) => {
+    const url = new URL(request.url);
+    if (url.pathname === '/login/oauth/access_token')
+      return Response.json({ access_token: 'gho_workerd', token_type: 'bearer', scope: '' });
+    if (url.origin === 'https://api.github.com' && url.pathname === '/user')
+      return Response.json({ id: 4242, login: 'octocat' });
+    return new Response('Not Found', { status: 404 });
+  };
+
+  await withWorker({ entry, outboundService }, async ({ dispatchFetch }) => {
+    const github = { 'x-provider': 'github' };
+    const signIn = await dispatchFetch('https://credentials.test/auth/sign-in', {
+      headers: github,
+      redirect: 'manual',
+    });
+    expect(signIn.status, await signIn.text()).toBe(303);
+    const state = new URL(signIn.headers.get('location')!).searchParams.get('state');
+    const signedIn = await dispatchFetch(
+      `https://credentials.test/auth/callback?code=code&state=${state}`,
+      {
+        headers: { ...github, cookie: signIn.headers.getSetCookie()[0].split(';', 1)[0] },
+        redirect: 'manual',
+      },
+    );
+    expect(signedIn.status).toBe(303);
+    const contact = await dispatchFetch('https://credentials.test/contact');
+    expect(await contact.json()).toEqual({ login: 'octocat' });
   });
 });

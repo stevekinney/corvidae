@@ -17,6 +17,7 @@ import type {
 import {
   createCodexDelegationTool,
   createCodexSessionRunner,
+  createOwnFolders,
   type CodexBoundStarts,
 } from '@lostgradient/operative-codex';
 import { openAIResponsesRows } from '@lostgradient/operative-openai';
@@ -55,6 +56,11 @@ export interface CodexHostOptions {
   /** Home directory for the managed installation. */
   readonly home: string | undefined;
   /**
+   * The folders the host loads files from, some of which can lie outside its home. They are asked
+   * for at each change, and every change is put to a person while they cannot be listed.
+   */
+  readonly loadedFolders?: () => Promise<readonly string[]>;
+  /**
    * Why this host never runs Codex, as a person reads it (COR-3660). While it is set no part of
    * Codex starts, whatever the home holds and whatever is configured.
    */
@@ -87,6 +93,7 @@ function translated(runner: ExternalRunner, billing: CodexBilling): ExternalRunn
   const resumeTurn = runner.resumeTurn?.bind(runner);
   return {
     name: runner.name,
+    directory: runner.directory,
     runTurn: (input: ExternalTurnInput) => drain(runner.runTurn(input)),
     ...(resumeTurn === undefined
       ? {}
@@ -119,10 +126,15 @@ export function createCodexHost(options: CodexHostOptions) {
   let models: readonly CodexModelChoice[] = [];
   const baseDescriptor = openAIResponsesRows().find((row) => row.model === 'gpt-4o');
   /**
-   * The chats in which a person allowed file changes for the rest of the chat. An agent's runner is
-   * made again whenever its file is read, so the host holds them, in memory only.
+   * What a person allowed for the rest of a chat. An agent's runner is made again whenever its file
+   * is read, so the host holds it, in memory only.
    */
-  const rememberedFileChanges = new Set<string>();
+  const rememberedAnswers = new Set<string>();
+  /** The home and what the host loads from: a person is asked about each change that lands there. */
+  const ownFolders = createOwnFolders(async () => [
+    ...(options.home === undefined ? [] : [options.home]),
+    ...((await options.loadedFolders?.()) ?? []),
+  ]);
 
   async function locate(): Promise<CodexExecutableResolution> {
     const { executableVersion } = await import('./codex-process.ts');
@@ -339,7 +351,8 @@ export function createCodexHost(options: CodexHostOptions) {
           ...(definition.codex?.approvals === undefined
             ? {}
             : { approvals: definition.codex.approvals }),
-          rememberedFileChanges,
+          ownFolders,
+          rememberedAnswers,
           client: { codexHome },
           connectTurn: (configuration) => direct((bound) => bound.start(configuration)),
           reconnectTurn: (configuration) => direct((bound) => bound.reconnect(configuration)),
@@ -466,6 +479,7 @@ export function createCodexHost(options: CodexHostOptions) {
             },
           },
     resolveFileAgent,
+    ownFolders,
     restoreModels,
     refreshAccount,
     disconnectPlan: connections.disconnectPlan,

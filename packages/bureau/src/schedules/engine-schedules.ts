@@ -196,7 +196,7 @@ export function routeEngineSchedules(
       agentName: (id) => (owned(id) ? engine.agentName(id) : weft.agentName(id)),
       inputPreview: (id) => (owned(id) ? engine.inputPreview(id) : weft.inputPreview(id)),
       continuesChat: (id) => (owned(id) ? engine.continuesChat(id) : weft.continuesChat(id)),
-      // An agent schedule has no blocker; only a workflow file's schedule does.
+      // The engine holds the chats its schedules continue, and says of none why it can't go on.
       blocker: async (id) => (owned(id) ? undefined : weft.blocker(id)),
     },
   };

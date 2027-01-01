@@ -1055,8 +1055,8 @@ describe('bureau.children across a process restart', () => {
         expect(audit?.filter((record) => record.type === 'child.completed')).toHaveLength(1);
       } finally {
         await bureauB.dispose();
+        await bureauA.dispose();
       }
-      await bureauA.dispose();
     } finally {
       await pathFixture.dispose();
     }
@@ -1105,8 +1105,8 @@ describe('bureau.children across a process restart', () => {
         expect(durableChild?.status).toBe('cancelled');
       } finally {
         await bureauB.dispose();
+        await bureauA.dispose();
       }
-      await bureauA.dispose();
     } finally {
       await pathFixture.dispose();
     }

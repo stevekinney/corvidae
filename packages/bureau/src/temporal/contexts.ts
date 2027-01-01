@@ -33,6 +33,7 @@ import {
   BureauError,
   ContextArchivedError,
   ContextBusyError,
+  ContextDeletedError,
   ContextNotArchivableError,
   toBadRequest,
 } from '../bureau-errors';
@@ -47,6 +48,7 @@ import {
 import {
   childSessionWorkflowName,
   commandMemoKey,
+  contextDeletionMemoKey,
   contextRecordMemoKey,
   contextRecordWorkflowName,
   contextRefusalMemoKey,
@@ -163,6 +165,14 @@ const reservationSchema = z.object({
 });
 
 type CommandReservation = z.infer<typeof reservationSchema>;
+
+/** What a deletion leaves at `<context>-deleted` (COR-3729), until Temporal's retention removes it. */
+const deletionSchema = z.object({
+  version: z.literal(1),
+  scope: z.string().min(1),
+  contextId: z.string().min(1),
+  principal: z.string().min(1),
+});
 
 /** What a listing and a description both say of an execution, which is all a context reads. */
 export type WorkflowExecutionInfo = Pick<
@@ -673,6 +683,82 @@ export function createTemporalContexts({ scope, client, taskQueue }: TemporalCon
     }
   }
 
+  function deletionId(contextId: string) {
+    return `${contextId}-deleted`;
+  }
+
+  /**
+   * The owner of the context `contextId` when it was deleted (COR-3729), or `undefined` when it was
+   * not, or when Temporal's retention removed what says so. It is read by Workflow ID, never from
+   * visibility, so it answers as soon as the deletion is recorded.
+   */
+  async function deletedOwner(contextId: string): Promise<string | undefined> {
+    if (typeof contextId !== 'string' || !temporalContextPattern.test(contextId)) return undefined;
+    const info = await describe(deletionId(contextId));
+    if (info?.type !== contextRecordWorkflowName) return undefined;
+    const deletion = deletionSchema.safeParse(info.memo?.[contextDeletionMemoKey]);
+    return deletion.success &&
+      deletion.data.scope === scope &&
+      deletion.data.contextId === contextId
+      ? deletion.data.principal
+      : undefined;
+  }
+
+  /** Leaves what {@link deletedOwner} reads. */
+  async function recordDeletion(contextId: string, principal: string): Promise<void> {
+    try {
+      await workflows.start(contextRecordWorkflowName, {
+        workflowId: deletionId(contextId),
+        taskQueue,
+        args: [],
+        memo: {
+          [contextDeletionMemoKey]: {
+            version: 1,
+            scope,
+            contextId,
+            principal,
+          } satisfies z.infer<typeof deletionSchema>,
+        },
+        workflowIdReusePolicy: 'REJECT_DUPLICATE',
+        workflowExecutionTimeout: RECORD_EXECUTION_TIMEOUT,
+      });
+    } catch (error) {
+      if (!(error instanceof WorkflowExecutionAlreadyStartedError)) throw error;
+    }
+  }
+
+  /** Deletes one Workflow Execution, ending it first when it runs; one already gone is no failure. */
+  async function removeExecution(workflowId: string, runId: string): Promise<void> {
+    try {
+      await workflows.workflowService.deleteWorkflowExecution({
+        namespace: workflows.options.namespace,
+        workflowExecution: { workflowId, runId },
+      });
+    } catch (error) {
+      if (!(error instanceof WorkflowNotFoundError) && !isNotFound(error)) throw error;
+    }
+  }
+
+  /**
+   * Refuses a command whose context was deleted (COR-3729). The ID is derived from the owner and the
+   * command, so whoever sends it is the owner. It answers before the root is looked for, which
+   * Temporal may keep for a while after the deletion.
+   */
+  async function assertNotDeleted(contextId: string): Promise<void> {
+    if ((await deletedOwner(contextId)) !== undefined) throw new ContextDeletedError(contextId);
+  }
+
+  /**
+   * Refuses a root that was started beside a deletion of its context, and removes it (COR-3729). A
+   * deletion is recorded before the old root goes, so a root that could take its Workflow ID finds
+   * the record here.
+   */
+  async function withdrawIfDeleted(contextId: string, rootRunId: string): Promise<void> {
+    if ((await deletedOwner(contextId)) === undefined) return;
+    await removeExecution(contextId, rootRunId);
+    throw new ContextDeletedError(contextId);
+  }
+
   /** A continuing start's hold on its command ID, or `undefined` for anything else. */
   function reservationOf(info: WorkflowExecutionInfo | undefined) {
     if (info?.type !== contextRecordWorkflowName) return undefined;
@@ -865,6 +951,9 @@ export function createTemporalContexts({ scope, client, taskQueue }: TemporalCon
     runSlot,
     reservationOf,
     reserveCommand,
+    deletedOwner,
+    assertNotDeleted,
+    withdrawIfDeleted,
     writeRecord,
     latestRecord,
     describe,
@@ -994,6 +1083,7 @@ export function createTemporalContexts({ scope, client, taskQueue }: TemporalCon
         }
         return forked;
       };
+      await assertNotDeleted(forkId);
       const existing = await describe(forkId);
       if (existing !== undefined) return replay(existing);
       const parent = await resolve(contextId);
@@ -1041,8 +1131,9 @@ export function createTemporalContexts({ scope, client, taskQueue }: TemporalCon
         }
         history = historyThroughMessage(session, throughMessageId);
       }
+      let root: { readonly firstExecutionRunId: string };
       try {
-        await workflows.start(contextRecordWorkflowName, {
+        root = await workflows.start(contextRecordWorkflowName, {
           workflowId: forkId,
           taskQueue,
           args: [history],
@@ -1055,19 +1146,21 @@ export function createTemporalContexts({ scope, client, taskQueue }: TemporalCon
           workflowIdReusePolicy: 'REJECT_DUPLICATE',
           workflowExecutionTimeout: RECORD_EXECUTION_TIMEOUT,
         });
-        return forked;
       } catch (error) {
         if (!(error instanceof WorkflowExecutionAlreadyStartedError)) throw error;
         const raced = await describe(forkId);
         if (raced === undefined) throw error;
         return replay(raced);
       }
+      await withdrawIfDeleted(forkId, root.firstExecutionRunId);
+      return forked;
     },
 
     /**
      * Deletes a context (COR-3189): first a `deleted` revision, which every later start, input and
-     * read meets as a context that does not exist; then it cancels every Run still going and deletes
-     * every Workflow of the context but that revision, which Temporal removes with its retention.
+     * read meets as a context that does not exist; then the record that keeps the context's ID taken
+     * (COR-3729); then it cancels every Run still going and deletes every Workflow of the context but
+     * those two, which Temporal removes with its retention.
      * It resolves when every Run it canceled has ended.
      */
     async delete(
@@ -1085,6 +1178,8 @@ export function createTemporalContexts({ scope, client, taskQueue }: TemporalCon
       );
       if (written === undefined) return { deleted: false, tasks: [] };
       const fenced = written.context;
+      // Before anything is removed: the ID of a deleted context stays taken.
+      await recordDeletion(contextId, fenced.principal);
       // Every claimed Run the read did not find, so a Run a start brought up meanwhile ends too.
       const known = new Set(fenced.runs.map(({ info }) => info.workflowId));
       const claimed = await Promise.all(
@@ -1113,24 +1208,17 @@ export function createTemporalContexts({ scope, client, taskQueue }: TemporalCon
         return { taskId: `${info.workflowId}@${info.runId}`, closed };
       });
       await Promise.all(tasks.map(({ closed }) => closed));
-      const tombstone = recordId(contextId, fenced.incarnation, fenced.record?.revision ?? 0);
-      const service = workflows.workflowService;
-      const namespace = workflows.options.namespace;
+      const kept = new Set([
+        recordId(contextId, fenced.incarnation, fenced.record?.revision ?? 0),
+        deletionId(contextId),
+      ]);
       const owned = await listed(`WorkflowId STARTS_WITH ${quoted(`${contextId}-`)}`);
       for (const info of [
         ...(fenced.root === undefined ? [] : [fenced.root.info]),
         ...owned,
         ...extra,
       ]) {
-        if (info.workflowId === tombstone) continue;
-        try {
-          await service.deleteWorkflowExecution({
-            namespace,
-            workflowExecution: { workflowId: info.workflowId, runId: info.runId },
-          });
-        } catch (error) {
-          if (!(error instanceof WorkflowNotFoundError) && !isNotFound(error)) throw error;
-        }
+        if (!kept.has(info.workflowId)) await removeExecution(info.workflowId, info.runId);
       }
       return { deleted: true, tasks };
     },

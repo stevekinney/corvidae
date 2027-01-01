@@ -12,7 +12,8 @@
  */
 import type { ScheduleSpec, ScheduleSummary, ScheduleUpdateOptions } from '@lostgradient/weft';
 
-import type { AgentScheduleUpdate } from '~/src/lib/bureau-schedules.ts';
+import { SCHEDULE_COPY } from '~/src/application/copy/schedules.ts';
+import type { AgentScheduleUpdate, ScheduleChatCause } from '~/src/lib/bureau-schedules.ts';
 import { AGENT_RUN_TYPE } from '~/src/lib/schedule-kinds.ts';
 import { AgentScheduleFormState } from './agent-schedule-form-state.svelte.ts';
 import { cadenceOf, cadenceToScheduleValue } from './cadence.ts';
@@ -30,7 +31,25 @@ export type EditTarget = {
   readonly message: string | null;
   /** Whether every run of a chat continues one chat, which the Bureau says without naming the chat. */
   readonly continuesChat?: boolean;
+  /** What is wrong with that chat, when the schedule can't go on in it. */
+  readonly chatCause?: ScheduleChatCause | undefined;
 };
+
+/**
+ * Why the schedule would still have no runs coming once the draft is saved, as a sentence, or
+ * `undefined` when it would: it can't go on in its chat, and the draft keeps it there.
+ */
+export function noRunsReasonOf(
+  target: EditTarget,
+  draft: NewScheduleDraft,
+  opened: NewScheduleDraft,
+): string | undefined {
+  if (target.chatCause === undefined) return undefined;
+  const { continueChat, sessionId } = agentUpdateOf(target, draft, opened);
+  return continueChat === true || sessionId === null
+    ? undefined
+    : `${SCHEDULE_COPY.chatCauses[target.chatCause]}.`;
+}
 
 /**
  * Whether the message the Bureau showed is only the start of the message: it serves at most 500

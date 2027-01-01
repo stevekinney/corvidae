@@ -51,10 +51,12 @@ function file(trigger: Record<string, unknown> | null): WorkflowFileListing {
 
 describe('hasNoNextRun', () => {
   test('is a schedule that is not paused, which its status says, and will not run again', () => {
-    expect(hasNoNextRun(schedule(), { status: 'active' })).toBe(false);
-    expect(hasNoNextRun(schedule({ nextFireAt: null }), { status: 'active' })).toBe(true);
-    expect(hasNoNextRun(schedule(), { status: 'cancelled' })).toBe(true);
-    expect(hasNoNextRun(schedule({ nextFireAt: null }), { status: 'paused' })).toBe(false);
+    const row = { status: 'active', stoppedForChat: false } as const;
+    expect(hasNoNextRun(schedule(), row)).toBe(false);
+    expect(hasNoNextRun(schedule({ nextFireAt: null }), row)).toBe(true);
+    expect(hasNoNextRun(schedule(), { ...row, status: 'cancelled' })).toBe(true);
+    expect(hasNoNextRun(schedule({ nextFireAt: null }), { ...row, status: 'paused' })).toBe(false);
+    expect(hasNoNextRun(schedule(), { ...row, stoppedForChat: true })).toBe(true);
   });
 });
 

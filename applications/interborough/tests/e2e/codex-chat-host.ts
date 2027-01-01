@@ -36,7 +36,12 @@ export async function startCodexChatHost(
     plan !== undefined ? 'plan' : reconnectable ? 'restartable' : 'fixed',
   );
   const executable = join(home, 'codex', PINNED_CODEX_VERSION, 'node_modules', '.bin', 'codex');
-  const workspace = join(home, 'workspace');
+  // A person's project folder lies outside the home.
+  const workspace = `${home}-workspace`;
+  const removeFolders = async () => {
+    await rm(home, { recursive: true, force: true });
+    await rm(workspace, { recursive: true, force: true });
+  };
   const lent = join(home, 'lent.log');
   const refusal = join(home, 'refuse-daemon');
   // In a capture the chat's times hold still, across a restart too; otherwise there is no such clock.
@@ -50,7 +55,7 @@ export async function startCodexChatHost(
       ...(plan === undefined ? {} : { chatgptPlan: plan.options }),
     });
   let host = await openHost(0).catch(async (error: unknown) => {
-    await rm(home, { recursive: true, force: true });
+    await removeFolders();
     throw error;
   });
   const runningCommands = new Set<() => void>();
@@ -156,13 +161,13 @@ export async function startCodexChatHost(
           await host.close();
         } finally {
           await daemon?.stop(true);
-          await rm(home, { recursive: true, force: true });
+          await removeFolders();
         }
       },
     };
   } catch (error) {
     await Promise.allSettled([host.close(), daemon?.stop(true)]);
-    await rm(home, { recursive: true, force: true });
+    await removeFolders();
     throw error;
   }
 }

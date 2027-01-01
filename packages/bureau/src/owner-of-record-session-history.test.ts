@@ -18,6 +18,7 @@ import { createBureau } from './create-bureau';
 import { waitForCondition } from './test';
 import type { AgentDefinitions } from './agent-catalog';
 import { createSqliteStorageFixture } from './test/storage-fixtures';
+import { deleteUnrecorded, dropDeletionRecord } from './testing/unrecorded-deletion.test-support';
 
 const generate: GenerateFunction = async () => ({ content: 'Done.', toolCalls: [] });
 const ALICE = 'api-key:alice';
@@ -89,7 +90,7 @@ describe('the history of a deleted session (COR-718)', () => {
     const { bureau, database } = await openBureau();
     try {
       await settled(bureau, ALICE, 'reused');
-      await bureau.contexts.delete('reused');
+      await deleteUnrecorded(bureau, 'reused');
       const former = eventsOf(await read(bureau, 'reused'));
       const lastFormerSequence = Math.max(...sequences(former));
       const firstFormerCursor = former[0]!.cursor;
@@ -118,7 +119,7 @@ describe('the history of a deleted session (COR-718)', () => {
     const { bureau, database } = await openBureau();
     try {
       await settled(bureau, ALICE, 'paged');
-      await bureau.contexts.delete('paged');
+      await deleteUnrecorded(bureau, 'paged');
       const lastFormerSequence = Math.max(...sequences(eventsOf(await read(bureau, 'paged'))));
       await settled(bureau, BOB, 'paged');
       const wanted = eventsOf(await read(bureau, 'paged', { principal: BOB }));
@@ -149,7 +150,7 @@ describe('the history of a deleted session (COR-718)', () => {
     const { bureau, database } = await openBureau();
     try {
       await settled(bureau, ALICE, 'followed');
-      await bureau.contexts.delete('followed');
+      await deleteUnrecorded(bureau, 'followed');
       const lastFormerSequence = Math.max(...sequences(eventsOf(await read(bureau, 'followed'))));
       await settled(bureau, BOB, 'followed');
       const wanted = eventsOf(await read(bureau, 'followed', { principal: BOB }));
@@ -186,7 +187,7 @@ describe('the history of a deleted session (COR-718)', () => {
     const { bureau, database } = await openBureau();
     try {
       await settled(bureau, ALICE, 'gone');
-      await bureau.contexts.delete('gone');
+      await deleteUnrecorded(bureau, 'gone');
       const former = eventsOf(await read(bureau, 'gone'));
       const lastFormerSequence = Math.max(...sequences(former));
 
@@ -332,7 +333,7 @@ describe('the history of a deleted session (COR-718)', () => {
       );
       try {
         await reached.promise;
-        await bureau.contexts.delete('raced');
+        await deleteUnrecorded(bureau, 'raced');
         await settled(bureau, BOB, 'raced');
         const ownEvents = eventsOf(await read(bureau, 'raced', { principal: BOB }));
         release.resolve();
@@ -382,6 +383,7 @@ describe('the history of a deleted session (COR-718)', () => {
       const deletion = bureau.contexts.delete('pending');
       await claimReached.promise;
       expect(await store.load('pending')).toBeUndefined();
+      await dropDeletionRecord(bureau, 'pending');
       const run = await bureau.tasks.start('default', 'hello', {
         contextId: 'pending',
         principal: BOB,
@@ -465,7 +467,7 @@ describe('the history of a deleted session (COR-718)', () => {
 
       const pending = read(bureau, 'swapped', { principal: BOB });
       await reachedPostLoad.promise;
-      await bureau.contexts.delete('swapped');
+      await deleteUnrecorded(bureau, 'swapped');
       await settled(bureau, BOB, 'swapped');
       release.resolve();
 

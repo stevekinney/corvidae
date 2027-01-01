@@ -97,6 +97,7 @@ import { ownerOrLocal } from '../owner-of-record';
 import { startedByField } from '../run-starter';
 import { scheduledRunStarter } from '../workflow-run-start';
 import { ContextArchivedError } from '../bureau-errors';
+import { readContextTombstone } from '../context-tombstone';
 import { registerTrailingOnStep, scheduledFireApprovalMetadata } from '../bureau-invariant-hooks';
 import { scheduledAgentRunOptions } from '../session-agent-options';
 import { serializeUnknownError } from '../serialization';
@@ -163,6 +164,55 @@ function firedDefinitions(
 }
 
 /**
+ * COR-3729 — why a fire can't go on in the chat its schedule continues, as the end of the sentence
+ * its refusal says, or `undefined` when it can. `readScheduleChat` answers the same for a schedule.
+ */
+function scheduledChatRefusal(fire: {
+  readonly sessionId: string;
+  readonly existing: AgentSession | undefined;
+  readonly tombstone: Awaited<ReturnType<typeof readContextTombstone>>;
+  readonly owner: string;
+  readonly runId: string;
+  /** The agent the fire runs, or `undefined` when no agent is bound to it. */
+  readonly agentName: string | undefined;
+  readonly renamedSessionAgentName: unknown;
+}): string | undefined {
+  const { sessionId, existing, tombstone, owner, runId, agentName } = fire;
+  // The ID of a deleted chat stays taken: only its owner of record is told it was deleted.
+  if (tombstone !== undefined) {
+    const told = tombstone !== 'unreadable' && tombstone.owner === owner;
+    return `names session "${sessionId}", which was ${told ? 'deleted (context-deleted)' : 'not found'}`;
+  }
+  if (existing === undefined) return undefined;
+  // COR-718 — a fire's run is owned by the schedule's owner, and so is the
+  // session it creates. A fire into a session another principal owns would write
+  // into a conversation its owner never shared, so it is refused, worded as a
+  // session that is not there so the schedule owner learns nothing about whose it is.
+  if (!isSessionAuthorityAuthorized(existing.metadata, owner)) {
+    return `names session "${sessionId}", which was not found`;
+  }
+  // COR-2285 — an archived context takes no new work, a schedule's fire included. A replay of a
+  // fire that already wrote to it is let through, so a fire recovered after a crash finishes.
+  if (
+    sessionArchivedAtOf(existing.metadata) !== null &&
+    existing.metadata['lastScheduledFireRunId'] !== runId
+  ) {
+    return `names session "${sessionId}", which is archived (context-archived)`;
+  }
+  // COR-323 — a fire runs as its named agent, and a continued session keeps the system prompt
+  // of the agent that began it, so a session another agent owns is refused rather than run
+  // under instructions that are not the fire's own.
+  if (
+    agentName !== undefined &&
+    existing.agentName !== agentName &&
+    fire.renamedSessionAgentName !== existing.agentName
+  ) {
+    return `runs agent "${agentName}" but session "${sessionId}" belongs to agent "${existing.agentName}"`;
+  }
+  return undefined;
+}
+
+/**
  * Builds the scheduled run services of one composition. Synchronous, and registers nothing.
  */
 export function createScheduledRunServices(
@@ -181,6 +231,7 @@ export function createScheduledRunServices(
     pendingTaintKey,
     durableStorage,
     durable,
+    kv,
     skillsConfigured,
     bureauChildInvariants,
   } = core;
@@ -786,47 +837,27 @@ export function createScheduledRunServices(
         reason: `scheduled fire ${info.workflowId} names session "${sessionId}", which belongs to a durable goal`,
       };
     }
-    // COR-718 — a fire's run is owned by the schedule's owner, and so is the
-    // session it creates. A fire into a session another principal owns would write
-    // into a conversation its owner never shared, so it is refused, worded as a
-    // session that is not there so the schedule owner learns nothing about whose it is.
-    if (existing !== undefined && !isSessionAuthorityAuthorized(existing.metadata, owner)) {
-      return {
-        status: 'unavailable',
-        reason: `scheduled fire ${info.workflowId} names session "${sessionId}", which was not found`,
-      };
-    }
-    // COR-2285 — an archived context takes no new work, a schedule's fire included. A replay of a
-    // fire that already wrote to it is let through, so a fire recovered after a crash finishes.
-    if (
-      existing !== undefined &&
-      sessionArchivedAtOf(existing.metadata) !== null &&
-      existing.metadata['lastScheduledFireRunId'] !== runId
-    ) {
-      return {
-        status: 'unavailable',
-        reason: `scheduled fire ${info.workflowId} names session "${sessionId}", which is archived (context-archived)`,
-      };
-    }
-    // COR-323 — a fire runs as its named agent, and a continued session keeps the system prompt
-    // of the agent that began it, so a session another agent owns is refused rather than run
-    // under instructions that are not the fire's own.
+    // COR-3729 — a fire that can't go on in the schedule's chat is refused before any work, and the
+    // Bureau is told, which holds the schedule.
     const renamedSessionAgentName: unknown = Object.hasOwn(
       scheduledInput,
       'renamedSessionAgentName',
     )
       ? Reflect.get(scheduledInput, 'renamedSessionAgentName')
       : undefined;
-    if (
-      fireAgent !== undefined &&
-      existing !== undefined &&
-      existing.agentName !== agentName &&
-      renamedSessionAgentName !== existing.agentName
-    ) {
-      return {
-        status: 'unavailable',
-        reason: `scheduled fire ${info.workflowId} runs agent "${agentName}" but session "${sessionId}" belongs to agent "${existing.agentName}"`,
-      };
+    const chatRefusal = scheduledChatRefusal({
+      sessionId,
+      existing,
+      tombstone: kv === undefined ? undefined : await readContextTombstone(kv, sessionId),
+      owner,
+      runId,
+      agentName: fireAgent === undefined ? undefined : agentName,
+      renamedSessionAgentName,
+    });
+    if (chatRefusal !== undefined) {
+      if (recurring && recoveredScheduleId !== undefined)
+        dependencies.onScheduleChatRefused?.(recoveredScheduleId);
+      return { status: 'unavailable', reason: `scheduled fire ${info.workflowId} ${chatRefusal}` };
     }
     // The session's own metadata — not `info.schedule` — is the source of
     // truth for "have we already run this exact fire": `info.schedule` is

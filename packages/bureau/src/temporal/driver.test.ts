@@ -6,12 +6,14 @@ import { Conversation } from 'conversationalist';
 
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 
+import { ContextDeletedError } from '../bureau-errors';
 import { BureauLedgerConflictError } from '../command-ledger';
 import { canonicalJson } from '../canonical-json';
 import type { AgentExecutionReference, AgentExecutionStart } from '../weft-execution-driver';
 import {
   contextRecordWorkflowName,
   contextSessionWorkflowName,
+  sessionWorkflowName,
   unstartableScheduledRunWorkflowName,
 } from './contract';
 import { createTemporalBureauExecution, startScheduledRun } from './driver';
@@ -86,9 +88,10 @@ const principal = 'owner';
 
 /**
  * A driver over the fake client whose `echo` agent starts Runs only the test completes. With
- * `hold`, the first continuing Run's start waits, after its claim, until the test releases it.
+ * `hold`, the first start of a `holdType` Workflow, by default a continuing Run's after its claim,
+ * waits until the test releases it.
  */
-function harness({ hold = false } = {}) {
+function harness({ hold = false, holdType = contextSessionWorkflowName } = {}) {
   const held = Promise.withResolvers<string>();
   const released = Promise.withResolvers<void>();
   let holding = !hold;
@@ -107,7 +110,7 @@ function harness({ hold = false } = {}) {
         await armed.released.promise;
         return;
       }
-      if (type !== contextSessionWorkflowName || holding) return;
+      if (type !== holdType || holding) return;
       holding = true;
       held.resolve(workflowId);
       await released.promise;
@@ -321,7 +324,7 @@ describe('a start on a context racing an archive', () => {
 describe('a change naming an incarnation', () => {
   for (const change of ['archive', 'rename', 'delete'] as const) {
     it(`leaves the context restarted under its command untouched when a stale ${change} loses a revision`, async () => {
-      const { driver, context, holdNextRecord } = harness();
+      const { temporal, driver, context, holdNextRecord } = harness();
       const contexts = driver.contexts!;
       const contextId = await context('root');
       const read = await contexts.get(contextId);
@@ -334,8 +337,10 @@ describe('a change naming an incarnation', () => {
             ? contexts.rename(contextId, 'stale', { incarnation: stale })
             : contexts.delete(contextId, { incarnation: stale });
       await record.held;
-      // While the change waits to write its revision, the context is deleted and started again.
+      // While the change waits to write its revision, the context is deleted, Temporal's retention
+      // removes the record of that, and the command starts the context again.
       expect(await contexts.delete(contextId)).toMatchObject({ deleted: true });
+      expect(temporal.executions.delete(`${contextId}-deleted`)).toBe(true);
       expect(await context('root')).toBe(contextId);
       const restarted = await contexts.get(contextId);
       expect(restarted?.incarnation).not.toBe(stale);
@@ -349,6 +354,87 @@ describe('a change naming an incarnation', () => {
       expect(after?.metadata).toEqual(restarted?.metadata);
     });
   }
+});
+
+describe('the ID of a deleted context', () => {
+  it('stays taken for the start command that made it, and only its owner is told why', async () => {
+    const { temporal, driver, start, context } = harness();
+    const contextId = await context('root');
+    expect(await driver.contexts!.delete(contextId)).toMatchObject({ deleted: true });
+
+    for (const refused of [start('root'), start('next', contextId)]) {
+      const error = await rejectionOf(refused);
+      expect(error).toBeInstanceOf(ContextDeletedError);
+      expect(error).toMatchObject({ contextId, reason: 'context-deleted' });
+    }
+    expect(
+      await driver.start({
+        principal: 'another',
+        agentName: 'echo',
+        commandId: 'next',
+        input: 'hi',
+        contextId,
+      }),
+    ).toEqual({ status: 'not-found' });
+    expect(temporal.executions.has(contextId)).toBe(false);
+    expect(await driver.contexts!.get(contextId)).toBeUndefined();
+  });
+
+  it('stays taken for a start that a deletion overtakes before its first Run exists', async () => {
+    const { temporal, driver, start, context, held, release } = harness({
+      hold: true,
+      holdType: sessionWorkflowName,
+    });
+    const pending = start('root');
+    const contextId = await held;
+    // The same command starts the context meanwhile, and its owner deletes it.
+    expect(await context('root')).toBe(contextId);
+    expect(await driver.contexts!.delete(contextId)).toMatchObject({ deleted: true });
+
+    release.resolve();
+    expect(await rejectionOf(pending)).toBeInstanceOf(ContextDeletedError);
+    expect(temporal.executions.has(contextId)).toBe(false);
+  });
+
+  it('stays taken for the command that branched it', async () => {
+    const { temporal, driver, context } = harness();
+    const contexts = driver.contexts!;
+    const parent = await context('root');
+    const branch = () =>
+      contexts.fork(parent, { owner: principal, commandId: 'branch', throughMessageId: null });
+    const { contextId } = await branch();
+    expect(await contexts.delete(contextId)).toMatchObject({ deleted: true });
+    expect(await rejectionOf(branch())).toBeInstanceOf(ContextDeletedError);
+    expect(temporal.executions.has(contextId)).toBe(false);
+  });
+
+  it('stays taken for a schedule, whose occurrence fails and makes no context', async () => {
+    const { temporal, driver, finish } = harness();
+    const occurrence = (commandId: string, contextId?: string) =>
+      startScheduledRun(driver, {
+        scheduleId: 'schedule',
+        agentName: 'echo',
+        input: 'report',
+        principal,
+        commandId,
+        manual: false,
+        ...(contextId === undefined ? { chatCommandId: 'chat' } : { contextId }),
+      });
+    const made = await occurrence('first');
+    if (made.status !== 'started') throw new Error('the first occurrence did not start');
+    finish({ session: { id: made.sessionId }, run: { id: made.runId } } as never);
+    const contextId = made.sessionId;
+    expect(await driver.contexts!.delete(contextId)).toMatchObject({ deleted: true });
+
+    for (const after of [await occurrence('second'), await occurrence('third', contextId)]) {
+      if (after.status !== 'started') throw new Error('the occurrence was not recorded');
+      expect(after.unstartable).toBe(true);
+      expect(temporal.executions.get(after.runId.split('@')[0]!)?.args).toMatchObject([
+        { reason: expect.stringContaining(`names session "${contextId}", which was not found`) },
+      ]);
+    }
+    expect(temporal.executions.has(contextId)).toBe(false);
+  });
 });
 
 describe('a command ID', () => {

@@ -8,6 +8,7 @@
  */
 import { MAX_BATCH_OPERATIONS, storageConditionalBatch, type Storage } from '@lostgradient/storage';
 
+import { readCookie } from './cookie-header.ts';
 import {
   equalHash,
   hashText as hashSecret,
@@ -46,7 +47,10 @@ export interface OriginCookie {
   set(value: string, maximumAgeSeconds: number): string;
   /** The `Set-Cookie` value that removes the cookie: an empty value with `Max-Age=0`. */
   clear(): string;
-  /** The value the request sent under this name, or `null` if none or several. */
+  /**
+   * The value the request sent under this name, or `null` if none or several. Only a space or a tab
+   * around a cookie is ignored; every other character belongs to its name or its value.
+   */
   read(request: Request): string | null;
 }
 
@@ -84,13 +88,7 @@ export function originCookie(publicOrigin: string, name: string): OriginCookie {
       return header(value, maximumAgeSeconds);
     },
     clear: () => header('', 0),
-    read(request: Request) {
-      const matches = (request.headers.get('cookie') ?? '')
-        .split(';')
-        .map((part) => part.trim())
-        .filter((part) => part.startsWith(`${wireName}=`));
-      return matches.length === 1 ? matches[0]!.slice(wireName.length + 1) : null;
-    },
+    read: (request: Request) => readCookie(request.headers.get('cookie'), wireName),
   });
 }
 

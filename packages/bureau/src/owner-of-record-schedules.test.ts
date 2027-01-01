@@ -154,17 +154,21 @@ describe('the owner of a schedule and of its fires (COR-718)', () => {
   it('refuses a fire into a recurring session another principal owns', async () => {
     const bureau = await openBureau();
     try {
-      const run = await bureau.tasks.start('default', 'mine', { principal: 'api-key:bob' });
-      await until(() => bureau.tasks.detail(run.id)?.status !== 'running', 'the run to finish');
-      const failed: string[] = [];
-      bureau.addEventListener('schedule.failed', (event) => failed.push(event.runId));
+      // Alice's schedule names a chat that isn't made yet, and Bob makes it before the first fire.
       const summary = await bureau.schedules.create({
         agentName: 'default',
         input: 'tick',
         spec: '1m',
-        sessionId: run.contextId,
+        sessionId: 'taken-by-bob',
         principal: 'api-key:alice',
       });
+      const run = await bureau.tasks.start('default', 'mine', {
+        contextId: 'taken-by-bob',
+        principal: 'api-key:bob',
+      });
+      await until(() => bureau.tasks.detail(run.id)?.status !== 'running', 'the run to finish');
+      const failed: string[] = [];
+      bureau.addEventListener('schedule.failed', (event) => failed.push(event.runId));
       await tick(bureau, summary!.id);
 
       expect(await until(() => failed.length >= 1, 'the fire to finish')).toBe(true);
@@ -298,14 +302,6 @@ describe('the owner of a schedule and of its fires (COR-718)', () => {
   it('records a fire refused because its session belongs to a goal, with its owner and audit entry', async () => {
     const bureau = await openBureau();
     try {
-      await bureau.internals.sessionStore?.save(
-        createAgentSession({
-          id: 'plain-session-with-goal',
-          agentName: 'default',
-          conversationHistory: createConversationHistory({ id: 'plain-session-with-goal' }),
-          metadata: { goalRunId: 'some-goal' },
-        }),
-      );
       const failed: string[] = [];
       bureau.addEventListener('schedule.failed', (event) => failed.push(event.runId));
       const summary = await bureau.schedules.create({
@@ -315,6 +311,14 @@ describe('the owner of a schedule and of its fires (COR-718)', () => {
         sessionId: 'plain-session-with-goal',
         principal: 'api-key:alice',
       });
+      await bureau.internals.sessionStore?.save(
+        createAgentSession({
+          id: 'plain-session-with-goal',
+          agentName: 'default',
+          conversationHistory: createConversationHistory({ id: 'plain-session-with-goal' }),
+          metadata: { goalRunId: 'some-goal' },
+        }),
+      );
       await tick(bureau, summary!.id);
 
       expect(await until(() => failed.length >= 1, 'the fire to finish')).toBe(true);

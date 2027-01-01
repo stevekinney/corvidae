@@ -25,9 +25,16 @@ type Options = { readonly signal?: AbortSignal; readonly fetch?: Fetcher };
  * cron cadence is read in, `UTC` for an interval; `skippedOccurrences` are the upcoming fires a
  * person asked to skip, as ISO 8601 instants, soonest first; `blocker` is why the schedule will not
  * start, or `null` when nothing blocks it: a workflow file's schedule whose file stopped parsing is
- * kept from the file's last good version and starts nothing until the file parses again.
+ * kept from the file's last good version and starts nothing until the file parses again, and a
+ * schedule that can't go on in its chat starts nothing until it is given another.
  */
 export type BureauSchedule = BureauOutput<'bureau.schedules.get'>;
+
+/** Why a schedule will not start, as the Bureau serves it. */
+export type ScheduleBlocker = NonNullable<BureauSchedule['blocker']>;
+
+/** What is wrong with the chat of a schedule that can't go on in it. */
+export type ScheduleChatCause = Exclude<ScheduleBlocker['kind'], 'workflow-cannot-load'>;
 
 /**
  * A schedule as a Bureau that does not say has it: not continuing a chat, and with nothing blocking

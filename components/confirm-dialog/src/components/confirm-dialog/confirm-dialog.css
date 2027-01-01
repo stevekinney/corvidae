@@ -40,9 +40,10 @@
     display: none;
   }
 
-  /* The description, the options and the typed field are one column, a step apart. */
-  .cinder-confirm-dialog .cinder-modal__body > * + *:not(:empty) {
-    margin-block-start: var(--cinder-space-4);
+  /* Options that render nothing take no room, so Modal's step between the body's children does not
+   * leave a gap under the description. */
+  .cinder-confirm-dialog__options:empty {
+    display: none;
   }
 
   /* The footer holds the failure above the actions, outside the scrolling body, so a failure is
