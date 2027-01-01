@@ -782,11 +782,13 @@
 
   /* A panel opened on a wide window and then narrowed docks itself, with its title inside its own
      padding. The rows run to the sheet's edges there too, and their words start under the title. */
-  .weft-notification-popover[data-cinder-sheet='docked'] {
-    inline-size: auto;
-    max-inline-size: none;
+  :is(.weft-notification-popover, .weft-quick-settings-popover)[data-cinder-sheet='docked'] {
     padding: var(--cinder-space-3);
     padding-block-end: max(var(--cinder-space-3), env(safe-area-inset-bottom));
+  }
+
+  .weft-quick-settings-popover[data-cinder-sheet='docked'] .weft-quick-settings {
+    padding: 0;
   }
 
   .weft-notification-popover[data-cinder-sheet='docked'] .weft-notification-panel {

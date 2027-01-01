@@ -32,7 +32,7 @@
   let color = $state('#22c55e');
   // `popover` takes focus and is drawn on opening, `served` has its panel in the page,
   // `arrow` points at its button and `preserve` leaves the focus there.
-  const served = kind === 'served' || kind === 'arrow-served';
+  const served = kind === 'served' || kind.endsWith('-served');
 </script>
 
 {#snippet content()}
@@ -117,6 +117,7 @@
       placement="bottom-start"
       arrowVisible={kind.startsWith('arrow')}
       focusManagement={kind === 'preserve' ? 'preserve' : 'panel'}
+      class={kind.startsWith('sized') ? 'sized' : ''}
     >
       {#snippet trigger(attributes)}<Button
           {...attributes}
@@ -136,6 +137,12 @@
     gap: var(--cinder-space-4);
     /* Far enough down that a tall panel under its trigger ends below a phone's screen. */
     padding-block-start: calc(var(--cinder-space-4) * 8);
+  }
+
+  /* A page's own width for the anchored panel. */
+  :global(.sized) {
+    inline-size: calc(var(--cinder-space-4) * 16);
+    max-inline-size: calc(100vw - var(--cinder-space-8));
   }
 
   .form {

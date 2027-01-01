@@ -2,7 +2,7 @@
 
 ## 0.45.1
 
-- An open `Popover` follows the window across `sheetBelow`. One opened wide docks to the bottom edge when the window narrows, where it stayed beside its trigger and could run off the screen, and it goes back to its trigger when the window widens. Focus, typed text and scrolled content stay. So do the calendars, color pickers and lists that open in one. A popover that opened in a bottom `Drawer` stays in it until it closes.
+- An open `Popover` follows the window across `sheetBelow`. One opened wide docks to the bottom edge when the window narrows, where it stayed beside its trigger and could run off the screen, and it goes back to its trigger when the window widens. The docked sheet fills the window's width, whatever width your `class` gives the panel. Focus, typed text and scrolled content stay. So do the calendars, color pickers and lists that open in one. A popover that opened in a bottom `Drawer` stays in it until it closes.
 
 - A `Citation` with `inPlace` keeps its open list when the window crosses the phone width, where the list vanished.
 

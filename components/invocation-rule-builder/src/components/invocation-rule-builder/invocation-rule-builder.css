@@ -397,7 +397,7 @@
     gap: var(--cinder-space-4);
   }
 
-  .cinder-popover.cinder-invocation-rule-builder__editor-panel {
+  .cinder-popover.cinder-invocation-rule-builder__editor-panel:not([data-cinder-sheet]) {
     inline-size: min(22rem, calc(100vw - var(--cinder-space-4)));
     padding: var(--cinder-space-4);
   }

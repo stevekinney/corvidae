@@ -18,6 +18,9 @@ const SURFACES = {
   arrow: { trigger: 'Open settings', panel: '.cinder-popover', phone: 'drawer' },
   'arrow-served': { trigger: 'Open settings', panel: '.cinder-popover', phone: 'docked' },
   preserve: { trigger: 'Open settings', panel: '.cinder-popover', phone: 'docked' },
+  // The page gives the anchored panel a width of its own.
+  sized: { trigger: 'Open settings', panel: '.cinder-popover', phone: 'drawer' },
+  'sized-served': { trigger: 'Open settings', panel: '.cinder-popover', phone: 'docked' },
   'color-picker': { trigger: 'Any color', panel: '.cinder-popover', phone: 'drawer' },
   'color-field': {
     trigger: '.cinder-color-field__swatch-button',
@@ -131,6 +134,10 @@ for (const kind of KINDS) {
     await resizeTo(page, surface, PHONE);
     await expectOnScreen(surface, PHONE);
     expect(await unreachable(surface)).toEqual([]);
+    if (SURFACES[kind].phone !== 'anchored') {
+      // A sheet leaves no strip of the page beside it.
+      expect((await surface.boundingBox())!.width).toBeCloseTo(PHONE.width, 0);
+    }
 
     await resizeTo(page, surface, DESKTOP);
     await expectOnScreen(surface, DESKTOP);
