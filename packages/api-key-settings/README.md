@@ -2,6 +2,8 @@
 
 `@lostgradient/api-key-settings/backchannel` exposes API key management operations and a Fetch handler. Supply the existing Credentials API key service, a session authenticator, current manager and target policy, row actions, an overlap cutoff, a public origin, and a browser write guard. Policies must use current authority for each invocation; service credentials are not management actors.
 
+The key service must come from `@lostgradient/credentials` 0.8.0 or later, because revoke and rotate look up one key with its `find`. Update both packages together; the handler throws at setup when `find` is missing.
+
 `api.keys.list` carries each key's `lastUsedAt` from the Credentials service, in epoch milliseconds, and omits it when the key has never been used. The standard page shows it as "Last used", with "Never used" when it is absent. The value is written at most once a minute, so it can trail the latest request.
 
 Mount the handler at `/key-admin/jsonrpc`. Its responses are private and non-cacheable. If composing the operations into another catalog, the host must apply the same session admission, origin and write-guard checks and response cache policy.

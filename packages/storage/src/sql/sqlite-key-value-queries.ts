@@ -68,7 +68,7 @@ export type SqliteBuiltQuery = {
   sql: string;
 };
 
-/** A whole-prefix statement: only the prefix bounds are bound, and they are always strings. */
+/** A whole-prefix or by-key statement: only prefix bounds or keys are bound, always strings. */
 export type SqlitePrefixQuery = { parameters: string[]; sql: string };
 
 /**
@@ -85,6 +85,17 @@ export function buildSqlitePrefixRange(prefix: string): {
   return prefixEnd === undefined
     ? { condition: 'key >= ?', parameters: [prefix] }
     : { condition: 'key >= ? AND key < ?', parameters: [prefix, prefixEnd] };
+}
+
+/** A `SELECT key, value` of exactly `keys`, one bound parameter each, over the `kv`-shaped `table`. */
+export function buildSqliteKeyValueSelectByKeys(
+  keys: readonly string[],
+  table: string = 'kv',
+): SqlitePrefixQuery {
+  return {
+    parameters: [...keys],
+    sql: `SELECT key, value FROM ${table} WHERE key IN (${keys.map(() => '?').join(', ')})`,
+  };
 }
 
 /** A `COUNT(*)` of every key under `prefix`, over the `kv`-shaped `table`. */

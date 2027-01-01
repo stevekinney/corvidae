@@ -1,4 +1,4 @@
-import type { Node as ProseMirrorNode } from '@milkdown/kit/prose/model';
+import { Slice, type Node as ProseMirrorNode } from '@milkdown/kit/prose/model';
 import { $inputRule, $prose, $remark, replaceAll } from '@milkdown/kit/utils';
 import { Plugin, EditorState as ProseMirrorState, Selection } from 'prosemirror-state';
 import {
@@ -14,10 +14,11 @@ import {
   trimBlankEnds,
   withoutEmptyBlocks,
   type EmptyBlocksOption,
-  type ValueComparison,
+  type ValueFromOutside,
 } from './empty-blocks.ts';
 import { createFlankingMarkInputRules } from './flanking-input-rules.ts';
 import { createEditorKeymap } from './keymap-plugin.ts';
+import { takeListMarkers } from './list-markers.ts';
 import { markdownTextSlice, type MarkdownParser } from './markdown-text.ts';
 import { preloadLazyPluginRuntime } from './milkdown-plugin-runtime.js';
 import { isLiteralAutolink, minimizeEscapes, type MinimalEscapeNode } from './minimal-escapes.ts';
@@ -189,6 +190,15 @@ function literalAutolinksAsText(node: MarkdownTreeNode, markdown: string): void 
   for (const child of node.children) literalAutolinksAsText(child, markdown);
 }
 
+/**
+ * Give an image that has no title an empty one. Milkdown before 7.22.3 hands on the parser's
+ * `null`, which `prosemirror-model` refuses since 1.25.12.
+ */
+function titleImages(node: MarkdownTreeNode & { title?: string | null }): void {
+  if (node.type === 'image') node.title ??= '';
+  for (const child of node.children ?? []) titleImages(child);
+}
+
 function withAriaLabel(
   attributes:
     | Record<string, string>
@@ -308,77 +318,37 @@ function isDomReader(value: unknown): value is { flush(): void } {
 }
 
 /**
- * How to take in where the caret is now. ProseMirror hears that a click moved it only from
- * `selectionchange`, which a busy page reports after the keys already queued behind the click, so
- * Enter would act on the old selection and delete what it held, such as a picture just dropped.
- * `forceFlush()` does not read it (it only runs a flush already scheduled), and `domObserver` is
- * not in the view's public type, so an upgrade that drops it fails here as the editor is made.
+ * Take in where the caret is now. ProseMirror hears that a click or a key moved it only from
+ * `selectionchange`, which a busy page reports after the keys already queued behind it. Since
+ * 1.43.0 it reads the caret itself before its own key handling, but the host's hook, the completion
+ * popup and Escape come before that, and Chat would send a message at an Enter meant for a list.
+ *
+ * `domObserver` is not in the view's public type and no public method does this. A version without
+ * it leaves ProseMirror's own reading.
  */
-function caretReader(view: EditorState['view']): () => void {
+function readCaret(view: EditorState['view']): void {
   const observer: unknown = Reflect.get(view, 'domObserver');
-  if (!isDomReader(observer)) throw new Error('The editor view cannot read the browser selection');
-  return () => observer.flush();
-}
-
-/** How long after a focus ProseMirror compares the browser's caret with the one it knows. */
-const FOCUS_CHECK_MILLISECONDS = 20;
-
-/** The parts of a view that take a focus, which its public type leaves out. */
-type FocusInternals = {
-  focused: boolean;
-  input: { lastFocus: number };
-  domObserver: {
-    stop(): void;
-    start(): void;
-    currentSelection: { eq(selection: unknown): boolean };
-  };
-  domSelectionRange(): unknown;
-};
-
-/** An upgrade that drops one of the parts fails as the editor is made, not at a person's key. */
-function hasFocusInternals(view: object): view is FocusInternals {
-  const has = (value: unknown, ...names: string[]) =>
-    typeof value === 'object' && value !== null && names.every((name) => name in value);
-  const observer: unknown = Reflect.get(view, 'domObserver');
-  return (
-    has(view, 'focused', 'domSelectionRange') &&
-    has(Reflect.get(view, 'input'), 'lastFocus') &&
-    has(observer, 'stop', 'start', 'currentSelection')
-  );
+  if (isDomReader(observer)) observer.flush();
 }
 
 /**
- * Keep the caret where the person put it right after the editor took focus. ProseMirror moves it
- * back twice: 20 ms after a focus it writes the caret it knows over the browser's, which on a busy
- * page is one it has not heard of yet, and for 200 ms it takes a caret at the start of the document
- * for the browser's reset on focus and undoes it, a Home included. The first is met by taking the
- * focus here, with a check that reads the browser's caret before it compares, in one task, so no
- * key comes between the two. The second is met by ending that time at the first key.
+ * Keep a caret the person moves to the start right after the editor took focus. For 200 ms after a
+ * focus ProseMirror takes a caret there for the browser's reset and undoes it, a Home included, so
+ * the first key ends that time.
+ *
+ * `input` is not in the view's public type, and `adjustSelectionFromDOM` cannot tell the two
+ * apart. A version without it leaves ProseMirror's own handling.
  */
-function caretKeeper(view: EditorState['view'], readCaret: () => void) {
-  const internals: object = view;
-  if (!hasFocusInternals(internals)) throw new Error('The editor view hides how it takes focus');
-  const { input, domObserver } = internals;
-  return {
-    /** What ProseMirror's own handler does, which then finds the focus taken and sets no check. */
-    focused(isDestroyed: () => boolean): void {
-      if (internals.focused) return;
-      domObserver.stop();
-      view.dom.classList.add('ProseMirror-focused');
-      domObserver.start();
-      internals.focused = true;
-      setTimeout(() => {
-        if (isDestroyed() || view.composing || !view.hasFocus()) return;
-        readCaret();
-        // Still another caret than the document's: one the view cannot read, such as none at all.
-        if (!domObserver.currentSelection.eq(internals.domSelectionRange())) view.focus();
-      }, FOCUS_CHECK_MILLISECONDS);
-    },
-    keyPressed(): void {
-      input.lastFocus = 0;
-    },
-  };
+function endFocusReset(view: EditorState['view']): void {
+  const input: unknown = Reflect.get(view, 'input');
+  if (typeof input === 'object' && input !== null && 'lastFocus' in input) input.lastFocus = 0;
 }
+
+/**
+ * How long after a focus ProseMirror writes the caret it knows over the browser's. In Firefox a tap
+ * on a busy page is not reported by then, and typing would land at the old caret.
+ */
+const FOCUS_CHECK_MILLISECONDS = 20;
 
 /**
  * Offer Escape to the plugins as ProseMirror would, and leave it alone when none takes it.
@@ -407,13 +377,14 @@ function installKeyHook(
   onbeforekeydown: EditorConfig['onbeforekeydown'],
   isDestroyed: () => boolean,
 ): void {
-  const readCaret = caretReader(view);
-  const caret = caretKeeper(view, readCaret);
   view.setProps({
     handleDOMEvents: {
       ...view.props.handleDOMEvents,
-      focus: () => {
-        if (!isDestroyed()) caret.focused(isDestroyed);
+      focus: (editorView) => {
+        // Set before ProseMirror sets its own, so it runs first and leaves that nothing to undo.
+        setTimeout(() => {
+          if (!isDestroyed() && !editorView.composing) readCaret(editorView);
+        }, FOCUS_CHECK_MILLISECONDS);
         return false;
       },
       keydown: (editorView, event) => {
@@ -421,8 +392,8 @@ function installKeyHook(
         // An input method's keys are left alone, as ProseMirror leaves them.
         const composing = editorView.composing || event.keyCode === 229;
         if (!composing) {
-          readCaret();
-          caret.keyPressed();
+          readCaret(editorView);
+          endFocusReset(editorView);
         }
         if (onbeforekeydown?.(event) !== true) {
           if (event.key !== 'Escape' || composing || !editorView.editable) return false;
@@ -631,6 +602,7 @@ export async function createEditor(
   builder.config((ctx) =>
     installMinimalEscapes(ctx, core.remarkCtx, core.remarkStringifyOptionsCtx),
   );
+  builder.use($remark('titleImages', () => () => titleImages));
   if (config.bareAddressesAsText === true) {
     builder.use(
       $remark('literalAutolinksAsText', () => () => (tree, file) => {
@@ -699,22 +671,39 @@ export async function createEditor(
     hasPendingInternalChange = false;
   }
 
-  const state: EditorState & ValueComparison = {
+  const state: EditorState & ValueFromOutside = {
     editor,
     view,
 
-    writesAsLiveDocument(content: string) {
+    takeValue(content: string, loading: boolean) {
       // Newlines at either end are no part of a document, so a value that differs only there
       // needs no parsing, which a long text would feel.
       const bare = (text: string): string => text.replace(/^\n+|\n+$/g, '');
       const live = writtenMarkdown();
-      if (bare(content) === bare(live)) return true;
-      // A parser that cannot read it leaves the answer to `setMarkdown`.
+      if (bare(content) === bare(live)) return;
+      let document: ProseMirrorNode | undefined;
+      // A value the parser cannot read is left to `setMarkdown`.
       try {
-        const document = editor.ctx.get(parserCtx)(content);
-        return !!document && written(document) === live;
+        document = editor.ctx.get(parserCtx)(content);
+        if (document && written(document) === live) return;
       } catch {
-        return false;
+        document = undefined;
+      }
+      const transaction = view.state.tr.setMeta('addToHistory', false);
+      const onlyMarkers = document !== undefined && takeListMarkers(transaction, document);
+      if (!document || (!onlyMarkers && !loading)) {
+        state.setMarkdown(content);
+        return;
+      }
+      if (!onlyMarkers) {
+        transaction.replace(0, transaction.doc.content.size, new Slice(document.content, 0, 0));
+        transaction.setSelection(Selection.atStart(transaction.doc));
+      }
+      isExternalUpdate = true;
+      try {
+        view.dispatch(transaction);
+      } finally {
+        isExternalUpdate = false;
       }
     },
 

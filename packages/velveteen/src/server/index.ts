@@ -322,12 +322,14 @@ async function createGeneration(
   const dispatch = async (
     input: RequestInfo | URL,
     init?: RequestInit,
-    // Set only by `event.fetch`: the application's own request, which the write rule exempts.
+    // Set only by `event.fetch`: the application's own request, which the write rule exempts
+    // unless a foreign address led to it.
     parent?: AbortController,
     background?: BackgroundContext,
     // For `event.fetch`: tells the request that made this one that it used a private route, and
     // answers whether that request's response can still be kept out of shared caches.
     reachParent?: () => boolean,
+    crossSite = false,
   ): Promise<Response> => {
     const received =
       input instanceof Request && !init ? input : new Request(input, init);
@@ -364,7 +366,7 @@ async function createGeneration(
         : misdirected();
     }
     const request = addressed.request;
-    if (!parent && !allowsWrite(request, publicOrigin)) {
+    if ((!parent || crossSite) && !allowsWrite(request, publicOrigin)) {
       const refusal = writeRefusal(publicOrigin);
       return requestUrl.pathname.startsWith(`${base}/_remote/`)
         ? remoteFailure(403, refusal)
@@ -433,9 +435,14 @@ async function createGeneration(
       request,
       url,
       controller.signal,
-      (internalInput, internalOptions) =>
-        dispatch(internalInput, internalOptions, controller, background, () =>
-          expose("private"),
+      (internalInput, internalOptions, fromForeign) =>
+        dispatch(
+          internalInput,
+          internalOptions,
+          controller,
+          background,
+          () => expose("private"),
+          fromForeign,
         ),
       options,
       { original: received, waitUntil },
