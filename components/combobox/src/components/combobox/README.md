@@ -147,7 +147,7 @@ The footer of a picker with a `name` is part of the form around it: its named fi
 
 Until mount, two pickers with one `name` in one form are one group of radio buttons: an untouched form sends only the last one's value, choosing in one clears the other, and a choice in the second is lost at mount. Once mounted, both are sent. Give each its own `name`.
 
-Before the script arrives, a long list opens at its top rather than at the chosen option, and it stays open when Tab leaves it; Escape closes it. In Firefox the first Tab into a list that scrolls stops on the list, and the next one reaches the options.
+Before the script arrives, a long list opens at its top rather than at the chosen option, and it stays open when Tab leaves it; Escape closes it. A long list that is open at mount scrolls to the chosen option, even when the person had already scrolled. In Firefox, before the script, the first Tab into a list that scrolls stops on the list, and the next one reaches the options.
 
 ## Props
 

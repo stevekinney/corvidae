@@ -44,6 +44,7 @@ const SCENARIOS = [
   'titled',
   'wordy',
   'grouped',
+  'labelled',
 ] as const;
 type Scenario = (typeof SCENARIOS)[number];
 
@@ -535,6 +536,42 @@ test.describe('hydration', () => {
           expect(served.warnings).toEqual([]);
         },
       );
+    });
+  }
+
+  for (const width of [PHONE_WIDTH, DESKTOP_WIDTH]) {
+    // A label hands a press on what it holds to its first control, here the panel's own trigger.
+    test(`inside a label, a press in the panel does not press its trigger, at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: HEIGHT });
+      const served = await openForHydration(page, { scenario: 'labelled' });
+      await served.hydrate();
+      const own = panel(page, 'Notice');
+      const urgent = own.getByRole('checkbox', { name: 'Urgent' });
+      const subject = own.getByRole('textbox', { name: 'Subject' });
+      await page.locator('label button[aria-expanded]').click();
+      await expect(own).toBeVisible();
+
+      await own.getByText('Sent to everyone').click();
+      await settle(page);
+      await expect(own).toBeVisible();
+      await expect(urgent).not.toBeChecked();
+      expect(await reports(page)).toBe('notice:true');
+
+      await own.getByRole('link', { name: 'Read the rules' }).click();
+      await expect(page).toHaveURL(/#rules$/);
+      await own.getByRole('button', { name: 'Preview' }).click();
+      await urgent.click();
+      await expect(urgent).toBeChecked();
+      await subject.click();
+      await expect(subject).toBeFocused();
+      await page.keyboard.type('Outage');
+      await expect(subject).toHaveValue('Outage');
+      await settle(page);
+      await expect(own).toBeVisible();
+      expect(await reports(page)).toBe('notice:true preview:true');
+      expect(served.warnings).toEqual([]);
     });
   }
 
