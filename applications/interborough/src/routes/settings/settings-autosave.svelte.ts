@@ -7,7 +7,7 @@
  * read. Saves run one after another, so the revision each names is the one the save before it
  * produced, and a change to one row never waits on or throws away another's. A save the Bureau
  * refuses as stale (the settings changed elsewhere in between) reads the settings again and goes
- * once more. A value that fails its own check is never sent; a save that does not go through keeps
+ * once more, unless this setting itself was changed elsewhere: then it did not go through. A value that fails its own check is never sent; a save that does not go through keeps
  * the typed value in its field, says so on its row, and can be tried again.
  */
 import { SvelteMap } from 'svelte/reactivity';
@@ -134,6 +134,7 @@ export class SettingsAutosave {
       this.#states.delete(key);
       return;
     }
+    const replaced = form.baseline(key);
     for (let attempt = 0; attempt < 2; attempt += 1) {
       try {
         const sent = form.draft(key);
@@ -149,7 +150,8 @@ export class SettingsAutosave {
       } catch (error) {
         const fault = settingsFaultOf(error);
         if (fault.kind === 'stale' && attempt === 0) {
-          // The settings moved on: read them again and send the same value against the new revision.
+          // The settings moved on: read them again, and send the same value against the new revision
+          // while it still replaces the value the person saw.
           try {
             form.rebase(await read());
           } catch {
@@ -159,7 +161,7 @@ export class SettingsAutosave {
             });
             return;
           }
-          continue;
+          if (sameValue(form.baseline(key), replaced)) continue;
         }
         this.#states.set(key, {
           phase: 'failed',

@@ -57,7 +57,19 @@ function harness(answers: Array<() => unknown>) {
     dismiss: (id) => dismissed.push(id),
     fail: (message) => failures.push(message),
   });
-  return { revert, sent, sentBy, toasts, dismissed, failures, snapshot: () => current };
+  const changeElsewhere = (values: Record<string, unknown>): void => {
+    current = snapshotAt(current.revision + 1, { ...current.values, ...values });
+  };
+  return {
+    revert,
+    sent,
+    sentBy,
+    toasts,
+    dismissed,
+    failures,
+    snapshot: () => current,
+    changeElsewhere,
+  };
 }
 
 describe('Revert', () => {
@@ -91,6 +103,30 @@ describe('Revert', () => {
     expect(sent).toHaveLength(2);
     expect(failures).toEqual([]);
     expect(revert.isReverted(KEY)).toBe(true);
+  });
+
+  test('does not go once more over a value somebody else chose meanwhile, in Revert and in Undo', async () => {
+    const chosenElsewhere = (value: number) => () => {
+      changeElsewhere({ [KEY]: value });
+      throw stale(2);
+    };
+    const { revert, sent, failures, toasts, snapshot, changeElsewhere } = harness([
+      chosenElsewhere(9),
+      () => undefined,
+      chosenElsewhere(5),
+    ]);
+    await revert.revert([KEY], snapshot());
+    expect(sent).toHaveLength(1);
+    expect(failures).toEqual([SETTINGS_COPY.general.reverted.revertFailed]);
+
+    await revert.revert([KEY], snapshot());
+    expect(sent).toHaveLength(2);
+    // Undo is pressed, and the page left while it is on its way.
+    toasts[0]?.undo();
+    revert.dispose();
+    await waitUntil(() => failures.length === 2, { message: 'the refused Undo to be said' });
+    expect(sent).toHaveLength(3);
+    expect(snapshot().values[KEY]).toBe(5);
   });
 
   test('says so, and marks nothing, when the Bureau refuses it', async () => {

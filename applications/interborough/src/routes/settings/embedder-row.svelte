@@ -216,7 +216,10 @@
       staleTime: 0,
     });
 
-  /** Writes the setting; a write the Bureau refuses as stale is read again and sent once more. */
+  /**
+   * Writes the setting. A write the Bureau refuses as stale is read again and sent once more, unless
+   * this setting itself was changed meanwhile.
+   */
   async function write(target: string): Promise<void> {
     const patch = { [name]: target };
     const first = await readSettings();
@@ -225,6 +228,7 @@
     } catch (error) {
       if (settingsFaultOf(error).kind !== 'stale') throw error;
       const latest = await readSettings();
+      if (latest.values[name] !== first.values[name]) throw error;
       await updateSettings(patch, latest.revision);
     }
   }
