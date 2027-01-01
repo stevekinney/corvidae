@@ -55,12 +55,12 @@ async function openAt(page: Page, kind: Kind, size: typeof DESKTOP): Promise<Loc
       ? page.locator('dialog.cinder-drawer')
       : page.locator(panel);
   await expect(surface).toBeVisible();
-  await settled(page, surface);
+  await settled(surface);
   return surface;
 }
 
 /** Waits until the surface has kept one box for twelve frames. */
-async function settled(page: Page, surface: Locator): Promise<void> {
+async function settled(surface: Locator): Promise<void> {
   await expect(surface).toBeVisible();
   await surface.evaluate(
     (element) =>
@@ -82,7 +82,7 @@ async function settled(page: Page, surface: Locator): Promise<void> {
 
 async function resizeTo(page: Page, surface: Locator, size: typeof DESKTOP): Promise<void> {
   await resizeAndSettle(page, size);
-  await settled(page, surface);
+  await settled(surface);
 }
 
 /** The controls of the surface that no scrolling brings onto the screen where a press reaches them. */
