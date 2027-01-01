@@ -12,9 +12,9 @@
 
 - `@lostgradient/editor` needs `prosemirror-view` 1.41.3 or newer within version 1, as before, and is tested with 1.41.3 and 1.46.0.
 
-- Breaking: `@lostgradient/editor` needs `@milkdown/ctx`, `@milkdown/kit` and `@milkdown/prose` 7.22.0 or newer within version 7, where it took 7.17.3. With an older one beside `prosemirror-model` 1.25.12 or newer, a stored list disappeared at the first edit.
+- Breaking: `@lostgradient/editor` needs `@milkdown/ctx`, `@milkdown/kit` and `@milkdown/prose` 7.22.2 or newer within version 7, where it took 7.17.3. An older one dropped a `<br />` inside a line at any edit, and one before 7.22.0, beside `prosemirror-model` 1.25.12 or newer, a whole stored list.
 
-- An image without a title no longer stops a `MarkdownField`, `MarkdownEditor` or Chat's composer from reading its Markdown, as it did with `prosemirror-model` 1.25.12 or newer and `@milkdown/kit` 7.22.0 to 7.22.2.
+- An image without a title no longer stops a `MarkdownField`, `MarkdownEditor` or Chat's composer from reading its Markdown, as it did with `prosemirror-model` 1.25.12 or newer and `@milkdown/kit` older than 7.22.3.
 
 - Loading a value in a `MarkdownField` or `MarkdownEditor` leaves nothing to undo, and `MarkdownEditor` reports no change for it, where a list with blank lines between its items did both, and with `@milkdown/kit` 7.24.0 or newer any list written with `*` or `+`. The caret starts at the beginning of such a value too.
 

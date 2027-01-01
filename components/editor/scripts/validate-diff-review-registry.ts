@@ -206,9 +206,9 @@ interface FixtureDefinition {
 
 const PEER_VERSIONS = {
   svelte: '^5.56.7',
-  milkdownCtx: '^7.22.0',
-  milkdownKit: '^7.22.0',
-  milkdownProse: '^7.22.0',
+  milkdownCtx: '^7.22.2',
+  milkdownKit: '^7.22.2',
+  milkdownProse: '^7.22.2',
   prosemirrorInputrules: '^1.5.1',
   prosemirrorModel: '^1.25.4',
   prosemirrorState: '^1.4.4',
