@@ -1,0 +1,19 @@
+{
+  "issue": "COR-3750",
+  "branch": "steve/cor-3750-harness-hang",
+  "checkedAt": "95b5028c702ed861548cee22bf17498b5b848c73",
+  "briefVersion": "ba5fc4eed686",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "Caught once in 628 unforced rounds on main's helper and product code: the click on the tool group returned success while the transcript moved between press and release, the group stayed closed, and the click on its row waited on 'element is not visible' until the limit. The page answered, drew frames and had no open requests. The wait is in the test, not in Chat or Cinder, so no product test applies; the harness now reports the pending call and its log."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "The repaired case passes 50 of 50 at 320 pixels in light and 50 of 50 in dark on a Sprite (exit 0), and 20 of 20 under the timing that hangs the old helper. No timeout, retry or limit changed."
+    }
+  ]
+}
