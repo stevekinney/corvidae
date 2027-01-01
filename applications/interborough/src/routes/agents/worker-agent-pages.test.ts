@@ -16,6 +16,7 @@ import { agentFileDirectory } from '@lostgradient/bureau/sources';
 import { createAgent as createCodeAgent, withBackendDescriptors } from '@lostgradient/operative';
 import { anthropicRows } from '@lostgradient/operative-anthropic';
 import { MemoryStorage } from '@lostgradient/storage';
+import { stubPrototypeMethod } from '@lostgradient/testing';
 import { AUTHORIZATION_SCOPES } from '@lostgradient/weft';
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import { createTool } from 'armorer';
@@ -929,7 +930,8 @@ describe('the text of a file that was changed outside Interborough', () => {
       shownHash: hash!,
     });
     const changed = lines.with(1, 'Second').with(18, 'Nineteenth').join('\n');
-    await put('helper', (await bytes('helper')).replace(lines.join('\n'), changed));
+    const text = await bytes('helper');
+    await put('helper', text.replace(lines.join('\n'), changed));
     const view = await openSettings();
     expect(shownIn(view)).toContain(file.leftOut(10));
     const label = file.change('helper.md', 2);
@@ -939,7 +941,8 @@ describe('the text of a file that was changed outside Interborough', () => {
   test('is read again after a refused save on Settings, which keeps what was typed', async () => {
     await changedByHand();
     const view = await openSettings();
-    await put('helper', (await bytes('helper')).replace('Answer in one', 'Answer in a'));
+    const text = await bytes('helper');
+    await put('helper', text.replace('Answer in one', 'Answer in a'));
     const steps = await view.findByLabelText('Step limit');
     await type(steps, '20');
     await fireEvent.blur(steps);
@@ -961,12 +964,16 @@ describe('the text of a file that was changed outside Interborough', () => {
   test('brings the reason of a refused save in the editor into view', async () => {
     await changedByHand();
     const view = await openEditor();
-    await put('helper', (await bytes('helper')).replace('Answer in one', 'Answer in a'));
+    const text = await bytes('helper');
+    await put('helper', text.replace('Answer in one', 'Answer in a'));
     const seen: string[] = [];
-    const original = Element.prototype.scrollIntoView;
-    Element.prototype.scrollIntoView = function (this: Element) {
-      seen.push(this.textContent ?? '');
-    };
+    const restoreScroll = stubPrototypeMethod(
+      Element.prototype,
+      'scrollIntoView',
+      function (this: Element) {
+        seen.push(this.textContent ?? '');
+      },
+    );
     try {
       for (const attempt of [1, 2]) {
         await fireEvent.click(view.getByRole('button', { name: edit.saveAction }));
@@ -975,7 +982,7 @@ describe('the text of a file that was changed outside Interborough', () => {
         );
       }
     } finally {
-      Element.prototype.scrollIntoView = original;
+      restoreScroll();
     }
   });
 
