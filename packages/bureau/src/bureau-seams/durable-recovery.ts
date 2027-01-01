@@ -664,28 +664,50 @@ export function createDurableRecovery<D extends AgentDefinitions>(
           return 'unknown';
         }
       };
-      // Whether it canceled a run that was prepared and left. A process that only stalled may launch
-      // the run still, and then has it, so the cancel holds only while the run waits for its launch.
-      const cancelPrepared = async (runId: string): Promise<boolean> => {
-        let refused: number | null | undefined;
+      // What became of a run that was prepared and left. The cancel holds only for the run as it was
+      // read: a process that only stalled may launch it still, and another may take it up. Once that
+      // has happened the run is theirs, and is not canceled at the claim they have now.
+      const cancelPrepared = async (runId: string): Promise<'canceled' | 'taken' | 'kept'> => {
+        let claim = await durable.engine.claimHolder(runId);
         for (;;) {
-          const claim = await durable.engine.claimHolder(runId);
           const claimEpoch = claim?.epoch ?? null;
-          if (claimEpoch === refused) {
-            diagnose({
-              level: 'error',
-              scope: 'recovery',
-              message: `[bureau] Left run "${runId}" as it was: ${serializeUnknownError(claimUnreadableError(runId))}`,
-            });
-            return false;
-          }
           const expected = { status: 'pending', claimEpoch } as const;
           const { status } = await durable.engine.cancel(runId, { expected });
-          if (status !== 'changed') return true;
+          if (status !== 'changed') return 'canceled';
           const record = await durable.engine.get(runId);
-          if (record?.status !== 'pending') return false;
-          refused = claimEpoch;
+          if (record?.status !== 'pending') return 'kept';
+          claim = await durable.engine.claimHolder(runId);
+          if (claim === undefined || claim.epoch === claimEpoch) break;
+          // This host's own engine takes claims that have run out, and then the run is this host's.
+          if (!claim.heldByThisProcess) return 'taken';
         }
+        diagnose({
+          level: 'error',
+          scope: 'recovery',
+          message: `[bureau] Left run "${runId}" as it was: ${serializeUnknownError(claimUnreadableError(runId))}`,
+        });
+        return 'kept';
+      };
+      // Another boot may have said on the session that the run did not start, and not have canceled
+      // it: it stopped, or found it taken. So it is canceled here for the same reason.
+      const asSaidBefore = async (
+        runId: string,
+        load: SessionLoadOutcome,
+        classified: ReturnType<typeof classifyRecoveredRunDetailed>,
+      ): Promise<ReturnType<typeof classifyRecoveredRunDetailed>> => {
+        const session = load.ok ? load.session : null;
+        if (
+          classified.rejection !== 'session-not-running' ||
+          session?.lastRunId !== runId ||
+          session.lastError !== NEXT_RUN_DID_NOT_START_MESSAGE
+        ) {
+          return classified;
+        }
+        const prepared = await preparedState(runId);
+        if (prepared === 'never-launched') {
+          return { verdict: 'cancel', rejection: 'prepared-not-launched' };
+        }
+        return prepared === 'preparing-elsewhere' ? { verdict: 'skip' } : classified;
       };
       const cancelNeverLaunched = (runId: string, cancel: Promise<void>): void => {
         orphanCancellations.push({ runId, cancel });
@@ -881,6 +903,7 @@ export function createDurableRecovery<D extends AgentDefinitions>(
             classification = { verdict: 'skip' };
           }
         }
+        classification = await asSaidBefore(handle.id, sessionLoad, classification);
         if (classification.rejection === 'session-not-running') {
           classification = await peers.skipRunFinishedByPeer(
             handle.id,
@@ -1121,12 +1144,14 @@ export function createDurableRecovery<D extends AgentDefinitions>(
                 return true;
               }
               await core.tasks.recordLaunchFailed(handle.id, true);
-              const canceled = await cancelPrepared(handle.id);
-              if (!canceled) {
+              const became = await cancelPrepared(handle.id);
+              // A run that was taken has not begun, so what was said of it holds still. The host
+              // that has it may be saying the same, which is not to be taken off behind its back.
+              if (became === 'kept') {
                 await core.tasks.recordLaunchFailed(handle.id, false);
                 await takeBack();
               }
-              return canceled;
+              return became === 'canceled';
             };
             const cancel = cancelIt().then(async (canceled) => {
               if (!canceled) return undefined;

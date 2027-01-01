@@ -42,14 +42,12 @@ export function guardCancel(
   expected: CancelWorkflowExpectation,
   stopLocally: () => boolean,
 ): CancelGuard {
-  // Without a claim no holder is recorded, while the epoch of an earlier claim stays.
-  const condition: ConditionalBatchCondition =
-    expected.claimEpoch === null
-      ? { key: KEYS.workflowOwnerHolder(workflowId), expectedValue: null }
-      : {
-          key: KEYS.workflowOwnerEpoch(workflowId),
-          expectedValue: encodeEpoch(expected.claimEpoch),
-        };
+  // The epoch stays stored when its claim is released, so it also tells of an engine that took the
+  // run and let go of it again. No epoch is stored for a run that no engine ever claimed.
+  const condition: ConditionalBatchCondition = {
+    key: KEYS.workflowOwnerEpoch(workflowId),
+    expectedValue: expected.claimEpoch === null ? null : encodeEpoch(expected.claimEpoch),
+  };
   let stopped = false;
   let droppedLaunch = false;
   const stop = (): void => {

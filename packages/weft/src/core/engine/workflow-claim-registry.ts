@@ -145,7 +145,7 @@ export type WorkflowClaimHolderStatus = {
   heldByThisProcess: boolean;
   /** Whether ANY engine process currently holds a live (non-expired) claim. */
   heldByAnyProcess: boolean;
-  /** The claim's epoch, live or expired: each engine that takes the workflow raises it. */
+  /** The epoch of the claim, or of the last one: each engine that takes the workflow raises it. */
   epoch: number;
 };
 
@@ -246,21 +246,21 @@ export class WorkflowClaimRegistry {
    * Cross-process read of `wf-owner-holder:<workflowId>`'s CURRENT liveness —
    * the same durable key and {@link isWorkflowClaimExpired} judgment
    * {@link takeover} uses to decide whether it would be fenced by a still-live
-   * holder right now. `undefined` when no claim record exists (never claimed,
-   * already released, or terminal) or the stored bytes fail to decode —
-   * treated the same as absent, fail-closed, matching every other holder read
-   * in this file.
+   * holder right now. A claim that was released reads as not held, with its
+   * epoch. `undefined` when the workflow was never claimed, or the stored bytes
+   * fail to decode. The epoch is read first, so it is never newer than the holder.
    *
-   * A storage read, not a lock: another process holding the claim can renew,
-   * release, or lose it the instant after this resolves. `heldByAnyProcess:
-   * true` means a `takeover` attempt would have been fenced AT THE MOMENT this
-   * read completed — evidence for a caller to avoid pruning state a live claim
-   * still depends on, not a guarantee that holds any longer than that instant.
+   * A storage read, not a lock: another process can renew, release, or lose the
+   * claim the instant after this resolves. `heldByAnyProcess: true` means a
+   * `takeover` would have been fenced AT THAT MOMENT, and no longer than that.
    */
   async holderStatus(workflowId: string): Promise<WorkflowClaimHolderStatus | undefined> {
+    const last = await this.#claimStorage.get(KEYS.workflowOwnerEpoch(workflowId));
     const raw = await this.#claimStorage.get(KEYS.workflowOwnerHolder(workflowId));
-    if (raw === null) return undefined;
-    const holder = decodeWorkflowClaimHolder(raw);
+    const epoch = last === null ? null : decodeEpoch(last);
+    if (raw === null && epoch !== null)
+      return { heldByAnyProcess: false, heldByThisProcess: false, epoch };
+    const holder = raw === null ? null : decodeWorkflowClaimHolder(raw);
     if (holder === null) return undefined;
     const heldByAnyProcess = !isWorkflowClaimExpired({
       expiresAt: holder.expiresAt,

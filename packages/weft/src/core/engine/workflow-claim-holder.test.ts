@@ -145,9 +145,10 @@ describe('COR-65: engine.claimHolder (two real engines, one store)', () => {
     expect(runCountFor(id, 'after')).toBe(1);
 
     // Both engines — the former holder and the never-holding second engine —
-    // now read the SAME "no record" shape from the same durable key.
-    expect(await engineA.claimHolder(id)).toBeUndefined();
-    expect(await engineB.claimHolder(id)).toBeUndefined();
+    // now read the SAME released claim, whose epoch stays.
+    const released = { heldByThisProcess: false, heldByAnyProcess: false, epoch: 1 };
+    expect(await engineA.claimHolder(id)).toEqual(released);
+    expect(await engineB.claimHolder(id)).toEqual(released);
 
     await engineA[Symbol.asyncDispose]();
     await engineB[Symbol.asyncDispose]();

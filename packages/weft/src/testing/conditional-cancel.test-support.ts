@@ -79,6 +79,7 @@ export function describeConditionalCancel(
       const { storage, close } = await open();
       cleanups.push(close);
       return {
+        storage,
         async engine(now: number, inlineLaunchScheduling: 'event-loop' | 'manual' = 'event-loop') {
           const seam = heldStorage(storage);
           const engine = await Engine.create({
@@ -156,7 +157,7 @@ export function describeConditionalCancel(
 
       expect(outcome).toEqual({ workflowId: ID, status: 'cancel-requested' });
       expect(await other.engine.get(ID)).toMatchObject({ status: 'cancelled' });
-      expect(await other.engine.claimHolder(ID)).toBeUndefined();
+      expect(await other.engine.claimHolder(ID)).toMatchObject({ heldByAnyProcess: false });
     });
 
     it('ends a launch that is still queued in its own engine, which reads as pending', async () => {
@@ -324,6 +325,48 @@ export function describeConditionalCancel(
       },
     );
 
+    it('changes nothing when another engine took the run and let go of it since', async () => {
+      const store = await opened();
+      const owner = await store.engine(START);
+      await owner.engine.start('waits', null, { id: ID });
+      await begun(owner);
+      await owner.dispose();
+      const canceling = await store.engine(LATER);
+      const expected = await seenBy(canceling);
+
+      const between = await store.engine(LATER);
+      await takeUp(between);
+      await between.dispose();
+      // It reads as it did: it runs, and no engine has it.
+      const claim = await canceling.engine.claimHolder(ID);
+      expect(claim?.heldByAnyProcess ?? false).toBe(false);
+      const { status } = await seenBy(canceling);
+      expect(status).toBe(expected.status);
+
+      const outcome = await canceling.engine.cancel(ID, { expected });
+      expect(outcome).toEqual({ workflowId: ID, status: 'changed' });
+      const next = await store.engine(LATER);
+      await takeUp(next);
+      await goesOn(next);
+    });
+
+    it('changes nothing when who holds the run cannot be read', async () => {
+      const store = await opened();
+      const owner = await store.engine(START);
+      await owner.engine.start('waits', null, { id: ID });
+      await begun(owner);
+      const holder = `wf-owner-holder:${ID}`;
+      const kept = (await store.storage.get(holder))!;
+      await store.storage.put(holder, new TextEncoder().encode('garbage'));
+      const other = await store.engine(LATER);
+      const expected = await seenBy(other);
+      expect(expected.claimEpoch).toBeNull();
+      const outcome = await other.engine.cancel(ID, { expected });
+      expect(outcome).toEqual({ workflowId: ID, status: 'changed' });
+      await store.storage.put(holder, kept);
+      await goesOn(owner);
+    });
+
     it('throws when there is no workflow with the id', async () => {
       const store = await opened();
       const { engine } = await store.engine(START);
@@ -345,14 +388,14 @@ export function describeConditionalCancel(
       });
     });
 
-    it('takes the absence of a claim as what it expects', async () => {
+    it('takes a claim that was released as what it expects', async () => {
       const store = await opened();
       const owner = await store.engine(START);
       await owner.engine.start('waits', null, { id: ID });
       await owner.dispose();
       const canceling = await store.engine(LATER);
       const expected = await seenBy(canceling);
-      expect(expected.claimEpoch).toBeNull();
+      expect(expected.claimEpoch).toBe(1);
 
       const batch = canceling.holdBatch();
       const outcome = canceling.engine.cancel(ID, { expected });

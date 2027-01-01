@@ -202,6 +202,11 @@ async function prepareWithoutLaunching(configuration: Storage) {
   return { ...run, crashed, release: hook.release };
 }
 
+/** What an engine that claimed the run has stored: the first claim of it. */
+async function claimedOnce(storage: Storage, runId: string): Promise<void> {
+  await storage.put(`wf-owner-epoch:${runId}`, new Uint8Array([0, 0, 0, 0, 0, 0, 0, 1]));
+}
+
 async function durableStatus(
   bureau: Bureau<AgentDefinitions>,
   runId: string,
@@ -272,6 +277,7 @@ describe('a run prepared and never launched, recovered at the next boot (COR-297
   it('opens, reports the run and leaves it as it was when who holds it cannot be read', async () => {
     const fixture = newFixture();
     const run = await prepareWithoutLaunching(fixture.storage);
+    await claimedOnce(fixture.storage, run.id);
     await fixture.storage.put(`wf-owner-holder:${run.id}`, new TextEncoder().encode('garbage'));
 
     const diagnostics: BureauDiagnostic[] = [];
@@ -284,6 +290,44 @@ describe('a run prepared and never launched, recovered at the next boot (COR-297
     expect(await durableStatus(restarted, run.id)).toBe('pending');
     const session = await restarted.contexts.get(run.contextId);
     expect(session?.metadata).toMatchObject({ lastRunId: run.id, lastRunStatus: 'running' });
+  });
+
+  it('is canceled all the same when this host’s own engine takes its claim before the cancel', async () => {
+    const fixture = newFixture();
+    const run = await prepareWithoutLaunching(fixture.storage);
+    await claimedOnce(fixture.storage, run.id);
+    const realClaimHolder = Engine.prototype.claimHolder;
+    const realCancel = Engine.prototype.cancel;
+    const asked: unknown[] = [];
+    // The engine takes claims that have run out on its own, so the epoch may rise after it was read.
+    const claimHolder = spyOn(Engine.prototype, 'claimHolder').mockImplementation(async function (
+      this: Engine,
+      workflowId: string,
+    ) {
+      if (workflowId !== run.id) return realClaimHolder.call(this, workflowId);
+      return asked.length === 0
+        ? { heldByThisProcess: false, heldByAnyProcess: false, epoch: 7 }
+        : { heldByThisProcess: true, heldByAnyProcess: true, epoch: 1 };
+    });
+    const cancel = spyOn(Engine.prototype, 'cancel').mockImplementation(async function (
+      this: Engine,
+      ...values: Parameters<Engine['cancel']>
+    ) {
+      if (values[0] === run.id) asked.push(values.at(1));
+      return Reflect.apply(realCancel, this, values);
+    });
+    cleanups.push(() => claimHolder.mockRestore());
+    cleanups.push(() => cancel.mockRestore());
+
+    const restarted = await open(fixture.open());
+    await restarted.recovery();
+    expect(asked).toEqual([
+      { expected: { status: 'pending', claimEpoch: 7 } },
+      { expected: { status: 'pending', claimEpoch: 1 } },
+    ]);
+    expect(await durableStatus(restarted, run.id)).toBe('cancelled');
+    const task = await restarted.internals.taskRegistry.get(run.id);
+    expect(task?.status).toBe('canceled');
   });
 
   it('leaves the session alone when another run has taken it over since recovery classified it', async () => {

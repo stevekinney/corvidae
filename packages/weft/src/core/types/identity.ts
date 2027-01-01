@@ -91,14 +91,14 @@ export type CancelWorkflowResult =
 
 /**
  * What a cancel was decided on: the run's `status`, as `engine.get(workflowId)` reads it, and the
- * `epoch` that `engine.claimHolder(workflowId)` reads, or `null` when it reads no claim.
+ * `epoch` that `engine.claimHolder(workflowId)` reads, or `null` when it reads `undefined`.
  */
 export type CancelWorkflowExpectation = {
   /** The status the run has to have still. */
   readonly status: WorkflowStatus;
   /**
-   * The epoch the run's claim has to have still, which every engine that takes the run raises.
-   * `null` requires that no engine has a claim recorded, live or expired.
+   * The epoch the run's last claim has to have still, held, expired or released. Every engine that
+   * takes the run raises it. `null` requires that no engine has ever claimed the run.
    */
   readonly claimEpoch: number | null;
 };

@@ -74,6 +74,7 @@ export function emptyRecoveredStepMetadata(): Record<string, never> {
 export type RecoveredRunSessionMetadata = {
   lastRunId?: unknown;
   lastRunStatus?: unknown;
+  lastError?: unknown;
   reservedStartRunId?: unknown;
   reservedStartFence?: unknown;
 } | null;

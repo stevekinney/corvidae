@@ -1411,7 +1411,7 @@ describe('start-new over a stale cached workflow claim epoch', () => {
       registryA.currentEpochBytes(id),
     );
     expect(await storage.get(KEYS.workflowOwnerHolder(id))).toBeNull();
-    expect(await registryA.holderStatus(id)).toBeUndefined();
+    expect(await registryA.holderStatus(id)).toMatchObject({ heldByAnyProcess: false, epoch: 2 });
 
     const handle = await engineA.start('claim-race-recovery', null, {
       id,

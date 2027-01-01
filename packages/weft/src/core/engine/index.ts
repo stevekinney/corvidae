@@ -3337,7 +3337,7 @@ export class Engine<
   /**
    * Cancel a workflow only if it is still as `options.expected` says: in the status that
    * {@link Engine.get} read, with the claim epoch that {@link Engine.claimHolder} read, or `null`
-   * for no claim. Both are conditions of the batch that ends the workflow, so an engine that takes
+   * when that read `undefined`. Both are conditions of the batch that ends the workflow, so an engine that takes
    * it up, or launches it, after those reads is never canceled by a decision made before. The
    * answer is then `changed`, nothing is written, and the workflow goes on. A renewal keeps the
    * epoch, so a claim that had expired when it was read and was renewed since still is as expected.
@@ -3458,11 +3458,10 @@ export class Engine<
    * claim is currently live, read from the same durable `wf-owner-holder:<id>`
    * state {@link WorkflowClaimRegistry.takeover} fences its own writes
    * against — see {@link WorkflowClaimRegistry.holderStatus} for the exact
-   * judgment and its staleness caveat. `undefined` when no claim record
-   * exists for this workflow (never claimed, already released, terminal, or
-   * the ownership mode is not `'workflow-lease'`) — the same "absent" shape
-   * whether that is because nothing was ever claimed or because a live
-   * process just released it a moment ago.
+   * judgment and its staleness caveat. A claim that was released, as a terminal
+   * workflow's is, reads as not held, with the `epoch` it had. `undefined`
+   * when the workflow was never claimed, when what is stored of its claim
+   * cannot be read, or when the ownership mode is not `'workflow-lease'`.
    */
   async claimHolder(workflowId: string): Promise<WorkflowClaimHolderStatus | undefined> {
     return getInternals(this).workflowClaimRegistry?.holderStatus(workflowId);
