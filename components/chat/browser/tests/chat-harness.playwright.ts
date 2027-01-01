@@ -91,11 +91,11 @@ if (privateHarnessFixture === undefined || privateHistoryPrependStressFixture ==
   throw new Error('Chat private fixtures are missing from the application manifest.');
 }
 /**
- * Closes the context a test opened, from its `finally`. Playwright closes the context itself when the
- * test runs out of time, and the call the test was waiting in then fails with its own log of what it
- * waited for. A second close here would fail too, and its error would take that one's place in the
- * report: a click on a row that never showed read as a context that never closed (COR-3750). A close
- * that fails in a test that had not run out of time is still reported.
+ * Closes the context a test opened, from its `finally`. Playwright closes the browser when the test
+ * runs out of time, and the call the test was waiting in then fails with its own log of what it
+ * waited for. Closing the context after that would fail too, and its error would take that one's
+ * place in the report: a click on a row that never showed read as a context that never closed
+ * (COR-3750). A close that fails in a test that had not run out of time is still reported.
  */
 async function closeContext(context: BrowserContext): Promise<void> {
   if (test.info().status === 'timedOut') return;
@@ -4621,7 +4621,8 @@ test.describe('chat harness — history prepend stress (#1237)', () => {
         session.off('Page.screencastFrame', handleScreencastFrame);
       }
     } finally {
-      if (screencastStarted) await session.send('Page.stopScreencast');
+      if (screencastStarted && test.info().status !== 'timedOut')
+        await session.send('Page.stopScreencast');
       await closeContext(context);
     }
   });
