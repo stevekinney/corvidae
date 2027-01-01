@@ -16,11 +16,19 @@
   import { CONTROL_SIZE_NAMES } from '@lostgradient/foundation/_internal/control-size-names.ts';
   import { pushEscapeHandler } from '@lostgradient/foundation/_internal/overlay.ts';
   import { PHONE_VIEWPORT_BREAKPOINT } from '@lostgradient/foundation/_internal/viewport-below.svelte.ts';
+  import {
+    readServedChoice,
+    revealChosenOption,
+    servedRadioHasFocus,
+    settleClosedList,
+  } from '@lostgradient/foundation/_internal/served-list.ts';
+  import { UNHYDRATED_ATTRIBUTE } from '@lostgradient/foundation/_internal/unhydrated-element.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { getSequentialFocusTargets } from '@lostgradient/foundation/utilities/focus.ts';
   import { commitValue } from '@lostgradient/foundation/utilities/value-change.ts';
   import { createCommandListState } from '@lostgradient/foundation/components/_internal/create-command-list-state.svelte.ts';
   import Popover from '@lostgradient/popover/components/popover/popover.svelte';
+  import type { PopoverTriggerAttributes } from '@lostgradient/popover/components/popover/popover.types.ts';
   import Text from '@lostgradient/text/components/text/text.svelte';
   import type { SelectGroup, SelectOption, SelectVariant, SelectWidth } from './select.types.ts';
   import '@lostgradient/foundation/components/_option-group.css';
@@ -188,7 +196,12 @@
   const contentSized = $derived(variant === 'ghost' || variant === 'inline' || autoWidth);
 
   let open = $state(false);
-  let panelMounted = $state(false);
+  // A field with a `name` has its list in the server's HTML, in a native popover its trigger opens,
+  // and each option is a native radio, so a form with no script submits what was chosen. At mount
+  // the radios lose their `name` to the hidden input, and the options become the listbox's.
+  let mounted = $state(false);
+  const native = $derived(!!name && !mounted);
+  const chosenBeforeMount = untrack(() => readServedChoice(id));
   let triggerElement = $state<HTMLButtonElement | null>(null);
   let contentElement = $state<HTMLElement | null>(null);
   let scrollElement = $state<HTMLElement | null>(null);
@@ -211,16 +224,17 @@
   );
   const activeDescendant = $derived(open && activeIndex >= 0 ? optionId(activeIndex) : undefined);
 
-  $effect(() => {
-    if (open) panelMounted = true;
-  });
+  // With no script the trigger is a plain button that opens the panel. One that cannot open it is
+  // announced as it is once mounted.
+  const nativeTrigger = $derived(native && canOpen);
 
   // Register the rendered options with the shared command-list state, so the cursor can resolve
   // its id and scroll into view.
   $effect(() => {
     const scroller = scrollElement;
     if (!scroller || !open) return;
-    const nodes = scroller.querySelectorAll<HTMLElement>('[role="option"]');
+    // By class: in a list left open before the script, the rows are not options yet.
+    const nodes = scroller.querySelectorAll<HTMLElement>('.cinder-select__option');
     commandList.syncItems(
       flat.flatMap((option, index) => {
         const node = nodes[index];
@@ -244,6 +258,14 @@
     commandList.scrollActiveItemIntoView();
   });
 
+  $effect(() => {
+    const scroller = scrollElement;
+    if (!open || !scroller || !name) return;
+    return revealChosenOption(scroller, () =>
+      untrack(() => commandList.scrollActiveItemIntoView()),
+    );
+  });
+
   function setActive(index: number): void {
     if (index < 0) commandList.resetActiveItem();
     else commandList.setActiveById(optionId(index));
@@ -253,11 +275,15 @@
     return flat.findIndex((option) => !option.disabled);
   }
 
-  /** Opens the list with the cursor on the current option, or the first one that can be chosen. */
-  function openList(): void {
-    if (!canOpen) return;
+  /** Puts the cursor on the current option, or the first one that can be chosen. */
+  function setCursor(): void {
     const current = selectedOption ? flat.indexOf(selectedOption) : -1;
     setActive(current >= 0 ? current : firstEnabledIndex());
+  }
+
+  function openList(): void {
+    if (!canOpen) return;
+    setCursor();
     open = true;
   }
 
@@ -267,6 +293,12 @@
 
   function commit(option: SelectOption<T>): void {
     if (option.disabled || readonly || disabled) return;
+    choose(option);
+    open = false;
+    triggerElement?.focus();
+  }
+
+  function choose(option: SelectOption<T>): void {
     const previous = value;
     // The request hook may refuse or replace the pick. `value` is written with whatever it
     // returns, even when that is the current value, so a one-way parent that refused the pick
@@ -280,9 +312,24 @@
       onValueChange,
       { value: previous },
     );
-    open = false;
-    triggerElement?.focus();
   }
+
+  // Takes over what a person did before this script: the option they chose, and the list if they
+  // left it open. Its radios turn `inert`, so the trigger takes the focus one of them had.
+  $effect(() => {
+    untrack(() => {
+      if (servedRadioHasFocus(contentElement)) triggerElement?.focus({ preventScroll: true });
+      mounted = true;
+      const chosen =
+        chosenBeforeMount === undefined
+          ? undefined
+          : flat.find((option) => option.value === chosenBeforeMount);
+      if (chosen && chosen.value !== value && !chosen.disabled && !readonly && !disabled) {
+        choose(chosen);
+      }
+      if (open) setCursor();
+    });
+  });
 
   // Escape closes the list and keeps focus where it was. Popover owns Escape for its panel; this
   // covers the cursor on the trigger, where Popover's handler is on the stack too.
@@ -295,7 +342,7 @@
   });
 
   // When the list closes while focus is inside the panel (on a footer link, say), the panel is
-  // about to unmount, so hand focus back to the trigger rather than dropping it on the page.
+  // about to go, so hand focus back to the trigger rather than dropping it on the page.
   $effect(() => {
     if (open) return;
     const active = typeof document === 'undefined' ? null : document.activeElement;
@@ -359,6 +406,7 @@
         return;
       }
       closeList();
+      settleClosedList(contentElement);
       return;
     }
     if (key === 'Enter' || key === ' ') {
@@ -409,10 +457,12 @@
     } else if (!event.shiftKey && index === stops.length - 1) {
       closeList();
       triggerElement?.focus();
+      settleClosedList(contentElement);
     }
   }
 
-  // A hidden input carries the value so the select takes part in a native form submission.
+  // Once mounted, a hidden input carries the value so the select takes part in a native form
+  // submission.
   let hiddenInput = $state<HTMLInputElement | null>(null);
   const initialValue = untrack(() => value);
   $effect(() => {
@@ -458,10 +508,10 @@
   <!-- svelte-ignore a11y_click_events_have_key_events -->
   <li
     id={optionId(index)}
-    role="option"
+    role={native ? 'presentation' : 'option'}
     class="cinder-_option-row cinder-select__option"
-    aria-selected={selected}
-    aria-label={option.code || option.suffix ? optionName(option) : undefined}
+    aria-selected={native ? undefined : selected}
+    aria-label={!native && (option.code || option.suffix) ? optionName(option) : undefined}
     aria-disabled={option.disabled || undefined}
     data-cinder-active={index === activeIndex || undefined}
     onmousedown={(event) => {
@@ -473,11 +523,30 @@
       if (!option.disabled) setActive(index);
     }}
   >
+    {#if name}
+      <!-- Covers the row until mount. A chosen option that is disabled is neither `disabled`, so it
+           still submits, nor `inert`: it is its group's one tab stop. -->
+      <input
+        type="radio"
+        class="cinder-_option-radio"
+        name={native ? name : undefined}
+        {form}
+        value={option.value}
+        checked={selected}
+        disabled={disabled || (!!option.disabled && !selected)}
+        inert={!native}
+        aria-hidden={native ? undefined : 'true'}
+        aria-disabled={(native && option.disabled) || undefined}
+        aria-label={native ? optionName(option) : undefined}
+        tabindex={native ? undefined : -1}
+      />
+    {/if}
     {#if leading}
       <span class="cinder-select__option-leading" aria-hidden="true">{@render leading(option)}</span
       >
     {/if}
-    <span class="cinder-select__option-text">
+    <!-- Until mount the radio's name says all of it, so a reader does not hear it twice. -->
+    <span class="cinder-select__option-text" aria-hidden={native ? 'true' : undefined}>
       <!-- An identifier is cut in its middle with the whole label in a tooltip. Its text stays out of
            the Tab order: the trigger drives the list, and the option already names the whole label. -->
       <span class="cinder-select__option-label" data-cinder-code={option.code ? '' : undefined}
@@ -500,7 +569,7 @@
     </span>
     {#if selected}
       <svg
-        class="cinder-select__option-check"
+        class="cinder-_option-check cinder-select__option-check"
         viewBox="0 0 24 24"
         width="16"
         height="16"
@@ -515,13 +584,17 @@
   </li>
 {/snippet}
 
-<span class="cinder-select-field__control">
+{#snippet field(attributes: PopoverTriggerAttributes)}
   <button
     bind:this={triggerElement}
     {...rest}
+    {...attributes}
+    popovertarget={canOpen ? attributes.popovertarget : undefined}
+    data-cinder-popover-opener={undefined}
+    {...{ [UNHYDRATED_ATTRIBUTE]: native ? '' : undefined }}
     {id}
     type="button"
-    role="combobox"
+    role={nativeTrigger ? undefined : 'combobox'}
     class={classNames(
       'cinder-_input-frame',
       'cinder-select',
@@ -536,12 +609,12 @@
       ? 'true'
       : undefined}
     {disabled}
-    aria-haspopup="listbox"
-    aria-expanded={open}
+    aria-haspopup={nativeTrigger ? undefined : 'listbox'}
+    aria-expanded={nativeTrigger ? undefined : open}
     aria-controls={open ? listboxId : undefined}
     aria-activedescendant={activeDescendant}
     aria-readonly={readonly || undefined}
-    aria-required={required || undefined}
+    aria-required={(!nativeTrigger && required) || undefined}
     aria-invalid={invalid}
     aria-describedby={describedBy}
     aria-label={ariaLabel}
@@ -583,16 +656,15 @@
     </span>
   </button>
   <span class="cinder-_field-chevron cinder-select-field__chevron" aria-hidden="true"></span>
-</span>
+{/snippet}
 
-{#if name}
-  <input bind:this={hiddenInput} type="hidden" {name} {form} value={value ?? ''} {disabled} />
-{/if}
-
-{#if panelMounted}
+<span class="cinder-select-field__control">
+  <!-- Without a `name` the field submits nothing, so its list waits for the script. -->
   <Popover
     bind:open
     id="{id}-panel"
+    trigger={field}
+    lazy={!name}
     triggerRef={triggerElement}
     role="group"
     {...panelLabel ? { label: panelLabel } : {}}
@@ -602,9 +674,6 @@
     widthMode={contentSized ? 'content' : 'match-anchor'}
     {sheetBelow}
     class="cinder-select__panel cinder-anchored-fits-space cinder-anchored-covers-when-cramped"
-    onExitComplete={() => {
-      panelMounted = false;
-    }}
   >
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div
@@ -613,17 +682,32 @@
       data-cinder-width={autoWidth ? 'auto' : undefined}
       onkeydown={handlePanelKeydown}
     >
+      {#if native && !flat.some((option) => option.value === value)}
+        <!-- No option holds the value, so this radio does: it submits what the field was given until
+             an option is chosen. -->
+        <input
+          type="radio"
+          class="cinder-_option-none cinder-sr-only"
+          {name}
+          {form}
+          value={value ?? ''}
+          checked
+          {disabled}
+          aria-label={placeholder || panelLabel}
+          aria-labelledby={placeholder || panelLabel ? undefined : labelledBy}
+        />
+      {/if}
       <!-- The listbox owns its options by id (aria-owns) while they are drawn beside it, because
            a group's message is plain content with links and may not sit inside role="listbox". -->
       <div bind:this={scrollElement} class="cinder-select__scroll cinder-anchored-scroller">
         <ul
           id={listboxId}
-          role="listbox"
+          role={native ? 'presentation' : 'listbox'}
           class="cinder-select__listbox"
-          aria-label={ariaLabel}
-          aria-labelledby={ariaLabel ? undefined : labelledBy}
-          aria-multiselectable="false"
-          aria-owns={ownedIds}
+          aria-label={native ? undefined : ariaLabel}
+          aria-labelledby={native || ariaLabel ? undefined : labelledBy}
+          aria-multiselectable={native ? undefined : 'false'}
+          aria-owns={native ? undefined : ownedIds}
         ></ul>
         {#each sections as section (section.name ?? '')}
           {#if section.name === undefined}
@@ -667,4 +751,8 @@
       {/if}
     </div>
   </Popover>
+</span>
+
+{#if name && mounted}
+  <input bind:this={hiddenInput} type="hidden" {name} {form} value={value ?? ''} {disabled} />
 {/if}

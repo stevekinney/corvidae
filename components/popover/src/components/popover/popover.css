@@ -337,6 +337,61 @@
     display: flex;
   }
 
+  /* A list's panel holds a scroller of its own with the options in it (COR-3717). So the panel does
+     not scroll beside its field, never fades over an option, and does not hold its title over one.
+     Its text is set as it is in a panel drawn outside the page: in lines as tall as the field's,
+     and with none of the alignment, case or wrapping of what is around the field. */
+  .cinder-popover.cinder-anchored-fits-space[popover] {
+    line-height: 1lh;
+    text-align: start;
+    text-indent: 0;
+    text-transform: none;
+    white-space: normal;
+    word-spacing: normal;
+    cursor: auto;
+  }
+
+  .cinder-popover.cinder-_scroll-fade.cinder-anchored-fits-space[popover] {
+    scroll-padding-block: auto;
+  }
+
+  .cinder-popover.cinder-anchored-fits-space[popover]:not(
+      [data-cinder-sheet],
+      [data-cinder-served]
+    ) {
+    overflow-y: hidden;
+  }
+
+  .cinder-popover.cinder-anchored-fits-space[popover]::after {
+    content: none;
+  }
+
+  /* The options scroll below the title and the Close button, not under them, so neither sticks nor
+     has a backing, which would cover the ring of the first option. */
+  .cinder-popover.cinder-anchored-fits-space[popover] > .cinder-popover__sheet-title {
+    position: static;
+    z-index: auto;
+    background: none;
+  }
+
+  .cinder-popover.cinder-anchored-fits-space[popover] > .cinder-popover__sheet-title::before {
+    content: none;
+  }
+
+  .cinder-popover.cinder-anchored-fits-space[popover] > .cinder-popover__sheet-close {
+    position: absolute;
+    inset-block-start: var(--cinder-space-1);
+    z-index: auto;
+    margin-block-end: 0;
+    margin-inline: auto var(--cinder-space-1);
+    translate: none;
+  }
+
+  /* As weak as the rule it answers, so the hover color still wins. */
+  :where(.cinder-popover.cinder-anchored-fits-space[popover]) > .cinder-popover__sheet-close {
+    background: transparent;
+  }
+
   /* The docked sheet's title and Close button are in the server's HTML, and only a docked sheet
      shows them. */
   .cinder-popover[data-cinder-served]
