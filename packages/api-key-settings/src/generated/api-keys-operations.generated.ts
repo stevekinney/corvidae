@@ -27,6 +27,7 @@ export type APIKeysOperationTypes = {
         readonly workspaceId: string;
       }>;
       readonly targets: ReadonlyArray<{
+        readonly label?: string;
         readonly scopes: ReadonlyArray<string>;
         readonly subject: string;
       }>;
@@ -41,6 +42,6 @@ export type APIKeysOperationTypes = {
   'api.keys.rotate': {
     readonly input: { readonly id: string };
     readonly output: { readonly id: string; readonly retiresAt: number; readonly secret: string };
-    readonly faults: never;
+    readonly faults: 'Conflict';
   };
 };
