@@ -1,0 +1,29 @@
+{
+  "issue": "COR-3742",
+  "branch": "steve/cor-3742-regenerate-stuck",
+  "checkedAt": "dc9cce2ff30319914b9b5fa37be201eac67fb764",
+  "briefVersion": "99859a16d6fe",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "Neither the page nor the host stops: the page's read of the thread never leaves Chromium when the test removes its last route at that moment (Playwright 1.63.0 sends Fetch.disable). applications/interborough/tests/e2e/00-page-errors.spec.ts, \"a request the page sends while the test removes its last route is answered\": 10 of 10 fail with the fixture of 152d8fc19f and pass with this branch's. On 152d8fc19f the named case failed 11 times in 69 repeats, and the same steps with the route kept passed 40 of 40"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "applications/interborough/src/routes/chat/chat-session-regenerate.svelte.test.ts (13 tests, 9 of which fail on 152d8fc19f); chat-conversation.test.ts, \"says that a new answer is saved but not loaded, and loads it without another (COR-3742)\"; tests/e2e/chat-regeneration-expiry.spec.ts, \"a new answer the page cannot read is said to be saved, and is loaded with no second request\" at 1280 and 390"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "applications/interborough/tests/e2e/chat-regeneration-expiry.spec.ts, \"regenerates the latest ended answer through the real Bureau RPC at desktop\", 50 of 50 in Chromium at dc9cce2ff3, exit 0; no timeout, retry or limit changed"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "The probe showed it can happen: 4 of 6 new tests failed with the Stop code of 152d8fc19f. applications/interborough/src/routes/chat/chat-session-answer-again.svelte.test.ts, \"Stop on a Retry ..., and is over\": \"says that the run of a newer message goes on, which Reconnect joins\", \"says so too when the chat cannot be read after it\" and \"says nothing when no other run goes on\""
+    }
+  ]
+}
