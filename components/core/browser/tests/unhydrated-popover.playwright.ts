@@ -557,7 +557,7 @@ test.describe('hydration', () => {
       await settle(page);
       await expect(own).toBeVisible();
       await expect(urgent).not.toBeChecked();
-      expect(await reports(page)).toBe('notice:true');
+      expect(await reports(page)).toBe('trigger:true');
 
       await own.getByRole('link', { name: 'Read the rules' }).click();
       await expect(page).toHaveURL(/#rules$/);
@@ -570,7 +570,7 @@ test.describe('hydration', () => {
       await expect(subject).toHaveValue('Outage');
       await settle(page);
       await expect(own).toBeVisible();
-      expect(await reports(page)).toBe('notice:true preview:true');
+      expect(await reports(page)).toBe('trigger:true preview:true');
       expect(served.warnings).toEqual([]);
     });
   }

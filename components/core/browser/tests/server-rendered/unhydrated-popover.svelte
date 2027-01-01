@@ -277,7 +277,14 @@
     Notice
     <Popover bind:open={shown} label="Notice" onOpenChange={(open) => report('notice', open)}>
       {#snippet trigger(attributes)}
-        <Button {...attributes} label="Notice" onclick={() => (shown = !shown)} />
+        <Button
+          {...attributes}
+          label="Notice"
+          onclick={() => {
+            shown = !shown;
+            report('trigger', shown);
+          }}
+        />
       {/snippet}
       <span>Sent to everyone in the project.</span>
       <a href="#rules">Read the rules</a>
