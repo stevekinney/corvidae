@@ -1,0 +1,49 @@
+{
+  "issue": "COR-3761",
+  "branch": "steve/cor-3761-redirects-back",
+  "checkedAt": "8da45eee4c5bfee872625d514117add7aa812132",
+  "briefVersion": "cc5367f86ee3",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "packages/velveteen/tests/server/nested-redirects.test.ts (Bun) and packages/velveteen/tests/workerd/nested-redirects.integration.test.ts (workerd), 73 pass each, exit 0: seven routes over own and foreign addresses, each as a GET, a form POST and a JSON PUT, for 301, 302, 303, 307 and 308, with headers set by nobody, the call or the hook."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "The same table: a write that arrives by such a redirect is answered 403 before a hook, a mount or a remote function, whatever Origin and Sec-Fetch-Site the call sets, and so is a WebSocket upgrade. A read that needs a session is answered 401."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "The own to own and own to foreign rows of the same table pass on main's source and on the branch."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "The same table: a header set by the call or the hook is sent until a redirect leads to another origin."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "packages/velveteen/README.md, Cookies, says it in one sentence; its Upgrading list and the pull request's Breaking section name it."
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "nested-requests.test.ts (Bun) and nested-requests.integration.test.ts (workerd), 173 pass each, exit 0: a nested response returned itself, as a copy and as a changed copy. In Chromium 153, Firefox 155 and WebKit 26.6 the browser holds one cookie afterwards, and a nested sign-out leaves none."
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "The same table: a response from a foreign address, or under credentials: omit, returned itself or as a copy, carries its Set-Cookie as the application returned it. The README names the exception beside the cookies that are dropped."
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "The same table: 60x, 1.5, an empty value and five other forms count as absent, so a past Expires deletes the cookie in event.cookies and in the next nested request. Each form was read in the three browsers first."
+    }
+  ]
+}
