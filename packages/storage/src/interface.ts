@@ -136,9 +136,9 @@ export interface ScanOptions {
  * KV-oriented storage interface. All storage adapters implement this.
  *
  * Required methods are `get`, `put`, `delete`, `scan`, and `batch`. Optional
- * fast paths are `conditionalBatch`, `has`, `deletePrefix`, `deleteRange`,
+ * fast paths are `getMany`, `conditionalBatch`, `has`, `deletePrefix`, `deleteRange`,
  * `keys`, `count`, `scoped`, `stat`, `scanWithMetadata`, and `query`. Adapters that omit optional methods
- * get generic fallbacks via `storageHas`, `storageKeys`, `storageCount`,
+ * get generic fallbacks via `storageGetMany`, `storageHas`, `storageKeys`, `storageCount`,
  * `storageDeletePrefix`, and `storageConditionalBatch` (all from this module),
  * plus `storageDeleteRange` (defined in `delete-range.ts`) and `storageStat` and
  * `storageScanWithMetadata` (defined in `entry-metadata.ts`, which answer "unknown"),
@@ -169,6 +169,13 @@ export interface Storage extends Disposable {
    */
   capabilities(): StorageCapabilities;
   get(key: string): Promise<Uint8Array | null>;
+  /**
+   * The values of `keys` in the order asked, with `null` for a missing key and a repeated key
+   * answered each time. The SQL adapters implement it, with one statement per block of keys; call
+   * {@link storageGetMany}, which reads one key at a time from the rest. Separate blocks are
+   * separate reads, so the values together are not one snapshot.
+   */
+  getMany?(keys: readonly string[]): Promise<(Uint8Array | null)[]>;
   put(key: string, value: Uint8Array): Promise<void>;
   delete(key: string): Promise<void>;
   scan(prefix: string, options?: ScanOptions): AsyncIterable<[string, Uint8Array]>;
@@ -282,6 +289,35 @@ export function storageValuesEqual(left: Uint8Array | null, right: Uint8Array | 
   }
 
   return true;
+}
+
+/**
+ * Read the values of `keys` using the adapter's bulk read when available, or one `get` after
+ * another otherwise. The answer has one entry per key asked, in the order asked: `null` for a
+ * missing key, and a repeated key answered each time.
+ *
+ * @example
+ * ```ts
+ * import { MemoryStorage, storageGetMany } from '@lostgradient/storage';
+ *
+ * await using storage = new MemoryStorage();
+ * await storage.put('app:orders:1', new Uint8Array([1]));
+ * console.log(await storageGetMany(storage, ['app:orders:2', 'app:orders:1']));
+ * // [null, Uint8Array [ 1 ]]
+ * ```
+ */
+export async function storageGetMany(
+  storage: Pick<Storage, 'get' | 'getMany'>,
+  keys: readonly string[],
+): Promise<(Uint8Array | null)[]> {
+  // The caller may reuse its array while the reads are pending.
+  const requested = [...keys];
+  if (requested.length === 0) return [];
+  if (storage.getMany) return storage.getMany(requested);
+
+  const values: (Uint8Array | null)[] = [];
+  for (const key of requested) values.push(await storage.get(key));
+  return values;
 }
 
 /**

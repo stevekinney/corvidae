@@ -32,11 +32,5 @@
     "picker",
     "event-picker",
     "loading-and-error"
-  ],
-  "unhydratedExemptions": [
-    {
-      "rule": "field-submits",
-      "reason": "presentation=\"picker\" draws a button trigger and no form control until hydrated, so nothing can be chosen or submitted without a script."
-    }
   ]
 }

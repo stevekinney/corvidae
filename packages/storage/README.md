@@ -31,6 +31,22 @@ for await (const key of storageKeys(storage, 'app:orders:')) keys.push(key);
 console.log(keys); // ['app:orders:1', 'app:orders:2']
 ```
 
+## Read many keys at once
+
+`storageGetMany` reads the values of a list of keys. The answer has one entry per key, in the order asked: `null` for a missing key, and a repeated key answered each time.
+
+```ts
+import { MemoryStorage, storageGetMany } from '@lostgradient/storage';
+
+await using storage = new MemoryStorage();
+await storage.put('app:orders:1', new TextEncoder().encode('open'));
+
+const values = await storageGetMany(storage, ['app:orders:2', 'app:orders:1']);
+console.log(values.map((value) => value && new TextDecoder().decode(value))); // [null, 'open']
+```
+
+It calls the optional `getMany` of an adapter that has one. The SQL adapters do: D1, Postgres, Neon, Bun SQLite, Node SQLite, Turso, and Durable Object SQLite each send one statement per 100 distinct keys, which is as many bound parameters as D1 accepts. For every other adapter, `storageGetMany` calls `get` once per key. Separate statements are separate reads, so the values together are not one snapshot. A wrapper that changes keys or values must define `getMany` itself or leave it out; `ScopedStorage` defines it.
+
 ## Share one store between consumers
 
 `scopedStorage` gives each consumer its own key namespace in one backing store. A text view reads and writes UTF-8 strings over the same bytes.

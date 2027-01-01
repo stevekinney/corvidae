@@ -100,6 +100,17 @@
     overflow: hidden;
   }
 
+  /* The trigger draws its own open state, so it does not take the tint a Popover gives its button. */
+  .cinder-select-field__control > .cinder-popover__trigger > .cinder-select[aria-expanded] {
+    background-image: none;
+  }
+
+  /* Once mounted, a chosen identifier's tooltip opens on hover, so what the trigger holds takes the
+     pointer again. */
+  .cinder-popover__trigger > .cinder-select:not([data-cinder-unhydrated]) > * {
+    pointer-events: auto;
+  }
+
   /* A ghost or inline trigger hugs its content, so the list is not held to that narrow width. */
   .cinder-select__panel.cinder-popover:has(> .cinder-select__content.select-variant-ghost),
   .cinder-select__panel.cinder-popover:has(> .cinder-select__content.select-variant-inline),
@@ -187,11 +198,13 @@
 
   /* The current option: the accent tint and a check, the same current-item look the sidebar
      uses. The keyboard cursor keeps its inset ring on top. */
-  .cinder-_option-row.cinder-select__option[aria-selected='true'] {
+  .cinder-_option-row.cinder-select__option[aria-selected='true'],
+  .cinder-_option-row.cinder-select__option:has(> .cinder-_option-radio[name]:checked) {
     background: var(--cinder-accent-background);
   }
 
-  .cinder-select__option[aria-selected='true'] .cinder-select__option-label {
+  .cinder-select__option[aria-selected='true'] .cinder-select__option-label,
+  .cinder-_option-radio[name]:checked ~ .cinder-select__option-text .cinder-select__option-label {
     color: var(--cinder-accent-text);
     font-weight: var(--cinder-font-semibold);
   }

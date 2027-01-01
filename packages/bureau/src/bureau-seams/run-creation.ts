@@ -52,6 +52,7 @@ import {
   ContextArchivedError,
   ContextDeletedError,
   isStoreUnavailable,
+  MissingAgentError,
   RunStartStoreUnavailableError,
   toBadRequest,
 } from '../bureau-errors';
@@ -381,15 +382,6 @@ function externalSessionAgent(agentName: string, agent: object): SessionAgentRun
     generationMode: profile.mode,
     instructions: undefined,
   };
-}
-
-/** Notifies an internal caller only after the session save that named its allocated run. */
-function notifySessionSaved(
-  request: SessionTaskFields,
-  runId: string,
-  session: AgentSession | undefined,
-): void {
-  if (session !== undefined) request.onSessionSaved?.(runId, session);
 }
 
 /**
@@ -971,7 +963,7 @@ export function createRunCreation<D extends AgentDefinitions>(
         written === undefined ? [] : written.known ? written.people : undefined,
       );
     });
-    if (refusal !== undefined) throw new BureauError(refusal, 'NOT_FOUND');
+    if (refusal !== undefined) throw new MissingAgentError(refusal, agentName);
     return { agentName, sessionAgent, triedRun };
   }
 
@@ -1415,7 +1407,6 @@ export function createRunCreation<D extends AgentDefinitions>(
       baseConversationHistory = conversation.current;
       await chatJoin.afterSave(savedAsRunning);
       if (request.reservation !== undefined) await ledgerClaim?.assertCurrent();
-      notifySessionSaved(request, runId, savedAsRunning);
 
       // F3 — opt-in `requestHumanInput` wiring for a REAL durable run
       // (`options.humanInput`). This closes the tracked wiring gap: the tool's
@@ -1645,6 +1636,7 @@ export function createRunCreation<D extends AgentDefinitions>(
           owner,
           ...startedByField(request.startedBy),
           a2aTask: request.a2aTask?.(runId),
+          continuesRunId: request.continuesRunId,
           origin: taskOrigin,
           // The text the run began with, whether it came as `message` or as an appended user row.
           message: request.message ?? (requestText === '' ? undefined : requestText),

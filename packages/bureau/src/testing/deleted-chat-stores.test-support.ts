@@ -78,13 +78,14 @@ async function openHost(storage: Storage) {
       hold = released.promise;
       return { asked: asked.promise, release: () => released.resolve() };
     },
-    /** Alice's chat, with one turn that has ended. */
+    /** Alice's chat, with one turn that has ended and that the chat says has ended. */
     async chat() {
       const run = await start(OWNER.alice);
       await run.result();
       await waitUntil(async () => {
         const activity = await bureau.internals.taskRegistry.activityOf([CHAT]);
-        return activity.get(CHAT) === 'idle';
+        const session = await bureau.contexts.get(CHAT);
+        return activity.get(CHAT) === 'idle' && session?.metadata['lastRunStatus'] !== 'running';
       });
     },
     schedule: () =>

@@ -310,7 +310,8 @@ export async function retractContextInput(
 /**
  * Forgets a session's "Allow for the rest of this chat" grant of each tool in `tools` (tool names,
  * `bureau.contexts.forgetgrants`), so the next call of that tool asks for approval again. It removes
- * no row: Retry keeps the failed attempt on record and sends a new turn after it. Resolves the
+ * no row: Retry of a turn interrupted on a call keeps it on record and sends the message again as a
+ * new turn after it. Resolves the
  * grants forgotten, as the Bureau stored them; a missing session is a `NotFound` fault, and any
  * failure throws.
  */

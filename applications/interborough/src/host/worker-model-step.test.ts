@@ -3,7 +3,7 @@
  * What counts as paid for is a call the Worker was given.
  */
 import { canonicalJson } from '@lostgradient/backchannel/internals';
-import { modelWorkflowId } from '@lostgradient/bureau';
+import { ANONYMOUS_LOCAL_OWNER, modelWorkflowId } from '@lostgradient/bureau';
 import { sha256HexSync } from '@lostgradient/cryptography';
 import type { GenerateContext } from '@lostgradient/operative';
 import { quietFor, waitUntil } from '@lostgradient/testing/wait-until';
@@ -253,6 +253,45 @@ describe('a step on a paired Worker', () => {
     expect(await solo.ending(run)).toEqual({ status: 'completed', content: 'Four.' });
     const view = await solo.host().bureau.tasks.get(run);
     expect(view?.usage).toMatchObject({ tokensUnstated: true, runtime: 'customer-managed' });
+  });
+});
+
+describe('a retry of a turn whose call failed (COR-3702)', () => {
+  test('answers the message the chat has, with one more call to the Worker', async () => {
+    const own = await pairedAt(solo);
+    let failing = true;
+    const { calls } = await connected(solo, own, async () => {
+      if (!failing) return completed();
+      failing = false;
+      return { status: 'failed', dispatched: true, code: 'provider_error' };
+    });
+    const { bureau } = solo.host();
+    const failed = await solo.ask();
+    expect(await solo.ending(failed)).toHaveProperty('error');
+    const { contextId } = (await bureau.tasks.get(failed))!;
+    const chatEnds = async (status: string) => {
+      const chat = (await bureau.contexts.get(contextId))!;
+      return chat.metadata['lastRunStatus'] === status ? chat : undefined;
+    };
+    await waitUntil(async () => (await chatEnds('error')) !== undefined);
+
+    const { runId } = await bureau.contexts.resumeTurn(contextId, {
+      owner: ANONYMOUS_LOCAL_OWNER,
+      commandId: `retry:${failed}`,
+      runId: failed,
+    });
+
+    expect(await solo.ending(runId)).toEqual({ status: 'completed', content: 'Four.' });
+    await waitUntil(async () => (await chatEnds('completed')) !== undefined);
+    const answered = await chatEnds('completed');
+    const { ids, messages } = answered!.conversationHistory;
+    expect(
+      ids.flatMap((id) => {
+        const row = messages[id]!;
+        return row.role === 'user' && !row.hidden ? [row.content] : [];
+      }),
+    ).toEqual(['Hello?']);
+    expect(calls).toHaveLength(2);
   });
 });
 

@@ -154,6 +154,23 @@ test.describe('a caret the person places stays', () => {
     await expect(surface(page)).toHaveText('XXRing the plumber');
   });
 
+  // A key that takes the caret to the start of the document is the one ProseMirror would undo.
+  for (const [key, name, typed] of [
+    ['Home', 'editor', 'XXRing the plumber'],
+    ['ArrowLeft', 'letter', 'XXR'],
+    ['ArrowRight', 'start', 'RXXing the plumber'],
+    ['End', 'start', 'Ring the plumberXX'],
+  ] as const) {
+    test(`${key}, pressed right after the page put the caret: ${name}`, async ({ page }) => {
+      await openPage(page);
+      await open(page, name);
+      await expect(surface(page)).toBeFocused();
+      await page.keyboard.press(key);
+      await typeAfterwards(page);
+      await expect(surface(page)).toHaveText(typed);
+    });
+  }
+
   for (const pointer of ['a click', 'a tap'] as const) {
     test.describe(() => {
       test.use({ hasTouch: pointer === 'a tap' });

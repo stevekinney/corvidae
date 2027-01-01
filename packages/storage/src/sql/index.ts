@@ -4,6 +4,7 @@
  *
  * @module storage/sql
  */
+export * from './bulk-read.ts';
 export * from './conditional-batch-body.ts';
 export * from './lazy-postgres-pool.ts';
 export * from './neon-batch.ts';

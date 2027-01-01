@@ -75,7 +75,10 @@ describe('Escape in the editor', () => {
 
     editor.view.dom.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
     expect(editor.view.composing).toBe(true);
-    press(editor, 'Escape', 27);
+    // As a browser sends it: the view ends a composition at a key that is not part of one.
+    const escape = { key: 'Escape', keyCode: 27, isComposing: true, bubbles: true };
+    editor.view.dom.dispatchEvent(new KeyboardEvent('keydown', escape));
+    expect(editor.view.composing).toBe(true);
     expect(offered).toEqual([]);
   });
 

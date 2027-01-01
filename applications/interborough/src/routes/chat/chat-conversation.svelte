@@ -56,6 +56,7 @@
     EmptyState,
     Link,
     PageHeader,
+    RotateCcw,
     Select,
     SourceDiffViewer,
     Stack,
@@ -345,6 +346,11 @@
       // A deleted chat is sent nothing, and a not-found is checked against a read of the chat.
       closed: () => gone,
       onNotFound: () => void context.refetch(),
+      stillThere: async () => {
+        const read = await context.refetch();
+        if (read.isSuccess) return true;
+        return wireCodeOf(read.error) === 'NotFound' ? false : undefined;
+      },
       // The Bureau won't start the agent any more: what it says of the agent now is why.
       onAgentNotFound: () => {
         void agents.refetch();
@@ -843,6 +849,11 @@
       noNewRun === undefined,
   );
   const canRetryTurn = $derived(session.canRetryTurn && noNewRun === undefined);
+  // A Retry keeps its button, and the focus on it, while the chat is read for what became of it
+  // (COR-3702). The button is busy while it asks, and a press then is the same Retry.
+  const offersRetry = $derived(
+    noNewRun === undefined && (session.canRetryTurn || session.retryHeld),
+  );
   let archiving = $state(false);
   /**
    * Archives the chat or unarchives it (`chat-archive.ts`). Unarchived from the bar, the composer
@@ -1394,11 +1405,20 @@
   const codexRestartMessage = $derived(
     `Interborough closed while ${agentShown} was working. What it finished is kept.`,
   );
+  // Where the Bureau can't go on with the failed turn, Retry sends the message again, and the line
+  // says so (COR-3702): for a Codex agent, and after a step or cost limit.
+  const retrySendsAgain = $derived(codexAgent || session.failedOnLimit);
   const lined = $derived(
     withoutAssetParts(
       withTypedAnswers(
         withEndedLine(
-          withStopLine(session.conversation, { tools: toolInfo }),
+          withStopLine(session.conversation, {
+            tools: toolInfo,
+            again: session.failedAgain,
+            ...(readOnly || noNewRun !== undefined
+              ? {}
+              : { retry: retrySendsAgain ? ('sends' as const) : ('answers' as const) }),
+          }),
           endedByRestart,
           codexAgent ? codexRestartMessage : undefined,
         ),
@@ -1579,8 +1599,13 @@
     const state = turnStateFromOutcome(outcome, message);
     if (state?.kind !== 'failed') return state;
     // Nothing can be retried while the agent can't run, and a cause that says to send the message
-    // again has said what to do, so neither turn adds what Retry keeps.
-    if (noNewRun !== undefined || state.cause?.includes('Send the message again')) {
+    // again has said what to do, as has a line that says Retry sends it again (`withStopLine`), so
+    // none of these turns adds what Retry keeps.
+    if (
+      noNewRun !== undefined ||
+      state.cause?.includes('Send the message again') ||
+      state.cause?.includes(CHAT_COPY.stopLine.retrySendsAgain)
+    ) {
       const explained = failedTurnExplanation && { explanationLink: failedTurnExplanation };
       return { ...state, ...explained, keeps: '' };
     }
@@ -1597,7 +1622,12 @@
         ...state,
         recovery,
         cause,
-        keeps: failure === 'not-eligible' ? '' : 'Retry keeps what was written so far.',
+        keeps:
+          failure === 'not-eligible'
+            ? ''
+            : retrySendsAgain
+              ? CHAT_COPY.stopLine.retrySendsAgain
+              : CHAT_COPY.stopLine.retryKeeps,
       };
     }
     return failedTurnExplanation === undefined
@@ -1697,8 +1727,9 @@
   }
 
   /**
-   * Runs the last turn again (Retry on the status line under a reply that stopped), after the
-   * failed attempt, which stays on record. A call the run was interrupted on that may change things
+   * Runs the last turn again (Retry on the status line under a reply that stopped): a new run
+   * answers the message the thread has, or, when the Bureau cannot do that, the message is sent
+   * again (`ChatSessionState.retryTurn`). A call the run was interrupted on that may change things
    * goes back through its approval, so a chat set to Allow all is set to On changes first, and the
    * composer says so (the chat's "Allow for the rest of this chat" grant for the tool is forgotten,
    * `ChatSessionState.retryTurn`). When the setting cannot be changed, nothing is sent: the call
@@ -1707,6 +1738,7 @@
   async function retryTurn(): Promise<void> {
     const changing = session.interruptedCallsThatMayChange(toolInfo);
     const data = context.data;
+    const question = session.lastQuestionId;
     if (changing.length > 0 && data?.permissionMode === 'allow-all') {
       const result = await changeSetting({
         commands: retryCommands,
@@ -1728,6 +1760,8 @@
       }
       const onChanges = SETTINGS.permissionOptions.find((entry) => entry.value === 'on-changes');
       noted('toolCall', SETTINGS.permission, onChanges?.label ?? 'On changes asks');
+      // The composer stayed open meanwhile, and a Retry now would be of the newer message (COR-3702).
+      if (session.lastQuestionId !== question) return;
     }
     await session.retryTurn({ tools: toolInfo });
   }
@@ -2187,10 +2221,12 @@
   }
   // A call with no answer that nothing is working on any more was interrupted.
   // A failure the transcript already says, on the row it belongs to, is not said again above it: a
-  // message that never got an answer is marked "Not sent".
+  // message that never got an answer is marked "Not sent". A Retry that sent nothing, or a
+  // Stop that stopped nothing, is a failure of its own, which the failed turn's line does not say. A
+  // chat that is gone says why by itself.
   const failureShownInTranscript = $derived(
-    retryNoteId !== undefined ||
-      reconnectOnTurn() ||
+    (session.failureOfRetry || session.failureOfStop ? gone : retryNoteId !== undefined) ||
+      (!session.failureOfStop && reconnectOnTurn()) ||
       session.failureSaidByRow ||
       (session.failureOnLine && lastStop?.state.kind === 'failed') ||
       (session.failureWasTransport &&
@@ -2198,13 +2234,28 @@
           (row) => row.metadata['_deliveryStatus'] === 'failed',
         )),
   );
+  /** Whether the alert of a Stop that failed is on screen and carries the chat's Reconnect. */
+  const stopFailureReconnects = $derived(
+    session.failureOfStop &&
+      session.approvalNotice === undefined &&
+      !failureShownInTranscript &&
+      !choosing &&
+      session.disconnected &&
+      !connection.unreachable,
+  );
   // Something other than the stream holds the last turn, so it has not finished: a run the Bureau
   // still reports going, an approval or a question waiting, or a failure shown above the chat.
   // A function, read inside the derived values that decide the outcome, which come before the
   // approvals and questions it reads.
   function turnHeld(): boolean {
+    // A Retry holds it too: the run it joins has begun a reply and written nothing yet, which is not
+    // an agent that finished without an answer (COR-3702).
     return (
-      runGoing || approvals.length > 0 || shownRequests.length > 0 || session.failure !== undefined
+      runGoing ||
+      session.retryHoldsTurn ||
+      approvals.length > 0 ||
+      shownRequests.length > 0 ||
+      session.failure !== undefined
     );
   }
   // The Bureau's time, which a running call's duration counts to. It moves only while a call runs,
@@ -3378,21 +3429,20 @@
             {session.failureHeading ?? CHAT_COPY.failureTitle}
           </p>
           <p class="weft-chat-approval__message">{session.failure}</p>
+          {#if stopFailureReconnects}
+            {@render reconnectButton()}
+          {/if}
         </Alert>
       {/if}
 
       <!-- While Interborough cannot be reached the shell's banner is the one account of it: a dropped
-       stream gets no banner of its own (design row 18e). -->
-      {#if session.disconnected && !connection.unreachable}
+       stream gets no banner of its own (design row 18e). A Stop that failed has the Reconnect in its
+       own alert, so the two never cover the conversation together (COR-3702). -->
+      {#if session.disconnected && !connection.unreachable && !stopFailureReconnects}
         <Alert variant="warning">
           <p class="weft-chat-approval__title">{CHAT_COPY.disconnected.title}</p>
           <p class="weft-chat-approval__message">{CHAT_COPY.disconnected.description}</p>
-          <Button
-            size="sm"
-            variant="secondary"
-            label={CHAT_COPY.disconnected.reconnect}
-            onclick={() => void session.reconnect()}
-          />
+          {@render reconnectButton()}
         </Alert>
       {/if}
 
@@ -3413,6 +3463,14 @@
     <VisuallyHidden role="status" aria-live="polite" data-testid="chat-decision-announcement">
       {announcement}
     </VisuallyHidden>
+    {#snippet reconnectButton()}
+      <Button
+        size="sm"
+        variant="secondary"
+        label={CHAT_COPY.disconnected.reconnect}
+        onclick={() => void session.reconnect()}
+      />
+    {/snippet}
     {#snippet stoppedCodexTurn()}
       <div class="weft-chat-codex-stop">
         <span class="weft-chat-codex-stop__status">
@@ -3494,7 +3552,7 @@
           emptyTitle={CHAT_COPY.emptyTranscript.title}
           {emptyDescription}
           {emptyPrompts}
-          streaming={(session.streaming || session.runDropped) && !choosing}
+          streaming={(session.streaming || session.runDropped || session.retryUnread) && !choosing}
           trailingAskPending={!session.streaming && session.humanRequests.length > 0}
           lapsedApprovals={lapsedCalls}
           keepToolCallGroups
@@ -3538,7 +3596,7 @@
                 },
               }
             : {}}
-          {...!readOnly && canRetryTurn ? { onRetryTurn: retryTurn } : {}}
+          {...!readOnly && offersRetry ? { onRetryTurn: retryTurn } : {}}
           {...!readOnly && !codexAgent && discardableRun !== undefined
             ? { onDiscardTurn: discardTurn }
             : {}}
@@ -3569,7 +3627,7 @@
           composerStarting={startingFirstMessage ? CHAT_COPY.newChatWelcome.starting : undefined}
           clearComposerOnSubmit={!choosing}
           liveFollowUps={codexAgent && !session.runDropped}
-          sendNowUnavailable={session.runDropped}
+          sendNowUnavailable={session.runDropped || session.retryUnread}
           composerPlacement={choosing && !phone.current ? 'centered' : 'docked'}
           composerFormattingToolbar
           composerAnswering={answering}
@@ -3677,10 +3735,13 @@
                     type="button"
                     size="sm"
                     variant="secondary"
-                    disabled={!canRetryTurn}
+                    loading={session.retryPending}
+                    disabled={!offersRetry}
                     onclick={() => void retryTurn()}
                     label={CHAT_COPY.stopLine.retry}
-                  />
+                  >
+                    {#snippet leadingIcon()}<RotateCcw aria-hidden="true" />{/snippet}
+                  </Button>
                 {/if}
               </Stack>
             {/if}
@@ -3722,7 +3783,8 @@
                       data-changes
                       variant="secondary"
                       size="sm"
-                      disabled={!session.canRetryTurn}
+                      loading={session.retryPending}
+                      disabled={!offersRetry}
                       onclick={() => void retryTurn()}
                     >
                       {CHAT_COPY.stopLine.retry}

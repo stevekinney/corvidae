@@ -29,11 +29,5 @@
     "model-picker",
     "model-states",
     "accent-tone"
-  ],
-  "unhydratedExemptions": [
-    {
-      "rule": "field-submits",
-      "reason": "presentation=\"listbox\" draws a button trigger over a hidden input, so without a script a person cannot change the value it submits."
-    }
   ]
 }

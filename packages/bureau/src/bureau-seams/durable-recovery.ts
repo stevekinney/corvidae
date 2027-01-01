@@ -215,6 +215,21 @@ export function createDurableRecovery<D extends AgentDefinitions>(
     });
   }
 
+  /** Settles the task of a run this boot canceled. A failure is reported, and the next boot settles it. */
+  async function settleCanceledTask(taskId: string): Promise<void> {
+    try {
+      const record = await core.tasks.record(taskId);
+      if (record !== undefined && record.settled === undefined) await settleFromWorkflow(taskId);
+    } catch (error) {
+      diagnose({
+        level: 'error',
+        scope: 'recovery',
+        message: `[bureau] Could not settle the task of canceled run "${taskId}": ${serializeUnknownError(error)}`,
+        cause: error,
+      });
+    }
+  }
+
   /**
    * COR-1481 — a crash can land between a run reaching its terminal state and the task record
    * saying so, or between a catalog run's durable start and its task record being written. At
@@ -1160,6 +1175,9 @@ export function createDurableRecovery<D extends AgentDefinitions>(
               if (ownedSessionId !== undefined) {
                 await peers.settleSessionInputsAfterRunEnd(ownedSessionId, handle.id);
               }
+              // COR-3702 — boot does not wait for this cancel, so its pass over the tasks may have
+              // read the run as going still. Its task would then say so until the next boot.
+              await settleCanceledTask(handle.id);
               return undefined;
             });
             if (classification.rejection === 'prepared-not-launched') {
