@@ -147,6 +147,7 @@ test('the reason of a refused save on Settings is brought into view on a phone',
   const reason = page.getByRole('alert').filter({ hasText: copy.stale });
   const save = page.getByRole('button', { name: copy.save });
   await writeAgentFileAtomically(file, BEFORE);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   try {
     await expect.poll(() => listedStateOf(request, READER)).toBe('ready');
     for (const [width, height] of [
@@ -166,8 +167,12 @@ test('the reason of a refused save on Settings is brought into view on a phone',
         await writeAgentFileAtomically(file, after);
         await save.evaluate((button, block) => button.scrollIntoView({ block }), place);
         await save.click();
-        // The notice comes in above the reason, with the read that follows the refusal.
+        // The notice comes in above the reason, with the read that follows the refusal, and slides open.
         await expect(page.getByRole('region', { name: AGENT_SETUP_COPY.file.lines })).toBeVisible();
+        await page.locator('.ib-agent-setup').evaluate(async (notice) => {
+          const slides = notice.getAnimations({ subtree: true });
+          await Promise.allSettled(slides.map((slide) => slide.finished));
+        });
         await expect
           .poll(async () => {
             const outlet = page.locator('.weft-shell-outlet');

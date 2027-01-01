@@ -397,15 +397,24 @@
   let problem = $state<string | null>(null);
   /** Whether `problem` is a file that changed since, which reading it again puts right. */
   const stale = $derived(problem === copy.stale);
-  let reason = $state<HTMLElement>();
-  // The Save that was refused may be far below the reason. The agent is read again after a refusal,
-  // and what it says to read first then comes in above the reason, which moves it.
-  $effect(() => {
-    void detail;
-    void documents?.textChange;
-    void documents?.changed;
-    if (problem !== null) reason?.scrollIntoView?.({ block: 'nearest' });
-  });
+  /**
+   * Brings the reason into view, which the Save that was refused may be far below. The agent is read
+   * again after a refusal, and what it says to read first then opens above the reason and moves it, so
+   * the reason is followed until the person acts.
+   */
+  const inView: Attachment<HTMLElement> = (reason) => {
+    const show = () => reason.scrollIntoView?.({ block: 'nearest' });
+    show();
+    const acted = new AbortController();
+    const { signal } = acted;
+    const observer = new ResizeObserver(show);
+    observer.observe(reason.closest('.ib-agent') ?? reason);
+    signal.addEventListener('abort', () => observer.disconnect());
+    for (const type of ['wheel', 'touchmove', 'pointerdown', 'keydown']) {
+      document.addEventListener(type, () => acted.abort(), { passive: true, signal });
+    }
+    return () => acted.abort();
+  };
   let reloading = $state(false);
 
   /** Reads the agent again, and fills the form from it under what was changed in it. */
@@ -633,7 +642,7 @@
     </div>
   {:else}
     {#if problem !== null}
-      <div bind:this={reason}>
+      <div {@attach inView}>
         <Alert
           variant="danger"
           dismissible

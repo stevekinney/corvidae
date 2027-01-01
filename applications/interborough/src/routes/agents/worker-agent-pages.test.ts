@@ -980,17 +980,42 @@ describe('the text of a file that was changed outside Interborough', () => {
         noticed.push(view.queryByTestId('agent-setup') !== null);
       },
     );
+    /** Says that the page's height changed, while something follows it. */
+    let pageResized: (() => void) | undefined;
+    class PageResizeObserver {
+      readonly #changed: () => void;
+      constructor(changed: () => void) {
+        this.#changed = changed;
+      }
+      observe(element: Element) {
+        if (element.matches('.ib-agent')) pageResized = this.#changed;
+      }
+      unobserve() {}
+      disconnect() {
+        if (pageResized === this.#changed) pageResized = undefined;
+      }
+    }
+    const observer = Object.getOwnPropertyDescriptor(globalThis, 'ResizeObserver')!;
+    Object.defineProperty(globalThis, 'ResizeObserver', {
+      configurable: true,
+      value: PageResizeObserver,
+    });
     try {
       await fireEvent.click(view.getByRole('button', { name: settings.save }));
       await view.findByText(settings.stale);
+      expect(noticed).toEqual([false]);
       await view.findByTestId('agent-setup');
-      await waitFor(() => expect([noticed[0], noticed.at(-1)]).toEqual([false, true]));
+      pageResized?.();
+      expect(noticed).toEqual([false, true]);
+      // It stays where the person leaves it.
+      await fireEvent.wheel(view.getByText(settings.stale));
+      expect(pageResized).toBeUndefined();
       // Refused again with the notice there, it is brought into view from the same Save.
-      const before = noticed.length;
       await fireEvent.click(view.getByRole('button', { name: settings.save }));
-      await waitFor(() => expect(noticed.length).toBeGreaterThan(before));
+      await waitFor(() => expect(noticed).toEqual([false, true, true]));
     } finally {
       restoreScroll();
+      Object.defineProperty(globalThis, 'ResizeObserver', observer);
     }
   });
 
