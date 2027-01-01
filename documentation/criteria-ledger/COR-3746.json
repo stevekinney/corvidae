@@ -1,7 +1,7 @@
 {
   "issue": "COR-3746",
   "branch": "steve/cor-3746-one-key",
-  "checkedAt": "6c8ee502b585c82042c7e4ee7b62f96351ffd06d",
+  "checkedAt": "ffb91e1b1fdc593934eeae805f76e0ce16622d77",
   "briefVersion": "9051c944dfba",
   "status": "READY",
   "criteria": [
@@ -28,7 +28,7 @@
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "packages/credentials/src/api-key-lookup.test.ts, exit 0. The one existing test that changes is the contract case count in packages/storage-node-sqlite/src/node-sqlite.integration.test.ts, 60 to 63, approved by the coordinator"
+      "evidence": "packages/credentials/src/api-key-lookup.test.ts, exit 0. The one existing test that changes is the contract case count in packages/storage-node-sqlite/src/node-sqlite.integration.test.ts, 60 to 64, approved by the coordinator"
     },
     {
       "id": "AC6",
