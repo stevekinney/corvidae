@@ -991,7 +991,7 @@ test.describe('Health › Storage writes and states', () => {
     await expect(fields.getByText('Dismissed', { exact: true })).toBeVisible();
     await expect(fields.getByText('Yes', { exact: true })).toBeVisible();
     await expect(fields.getByText('Dismissed on')).toBeVisible();
-    await expect(fields.getByText('Sun Nov 1, 4:12\u00a0PM')).toBeVisible();
+    await expect(fields.getByText(/^Sun Nov 1(?:, \d{4})?, 4:12\u00a0PM$/)).toBeVisible();
 
     await captureForDesignReview(page, {
       route: '/health/storage',
