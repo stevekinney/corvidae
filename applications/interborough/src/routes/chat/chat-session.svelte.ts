@@ -102,6 +102,8 @@ export type ChatSessionOptions = {
    * caller who cannot change the chat is given, so the page reads the chat again to learn which.
    */
   readonly onNotFound?: () => void;
+  /** Reads the chat to learn which of the two a not-found was; `undefined` when it cannot be read. */
+  readonly stillThere?: () => Promise<boolean | undefined>;
   /**
    * Told when the Bureau would not start the chat's agent, which it answers as a thread it does not
    * have (`THREAD_NOT_FOUND`). The page reads the agent again, to say why in the composer.
@@ -324,6 +326,18 @@ export class ChatSessionState {
     this.#failureHeading = heading;
   }
 
+  /**
+   * Says why a Retry the Bureau answered not-found sent nothing: that the chat was deleted, unless a
+   * read shows it is still there, and then `reason`. A page that learned of the deletion says it in
+   * the chat's place and hides this.
+   */
+  async #tellRetryNotFound(reason: string): Promise<void> {
+    const stillThere = await this.#stillThere?.();
+    if (this.#abort.signal.aborted) return;
+    if (stillThere === true) this.#tellRetryFailure(reason);
+    else this.#tellRetryFailure(CHAT_COPY.gone.description, CHAT_COPY.gone.title);
+  }
+
   /** The failed run a Retry asked to go on from, while it is not known whether a run did. */
   #retryUnchecked: string | undefined;
   /** A run failed while the page watched it, so the thread has not been read since. */
@@ -388,6 +402,11 @@ export class ChatSessionState {
    */
   get retryHeld(): boolean {
     return this.retryPending || this.#retryUnread || (this.attaching && this.failureOfRetry);
+  }
+
+  /** Whether the run of a Retry the Bureau accepted is not read yet, so a follow-up waits for it. */
+  get retryUnread(): boolean {
+    return this.#retryUnread;
   }
 
   /** The run of the Retry the Bureau accepted is read, so the line of the run before it goes. */
@@ -571,6 +590,7 @@ export class ChatSessionState {
    */
   readonly turnCommands: TurnCommands;
   readonly #onNotFound: (() => void) | undefined;
+  readonly #stillThere: ChatSessionOptions['stillThere'];
   readonly #onAgentNotFound: (() => void) | undefined;
   readonly #closed: ChatSessionOptions['closed'];
   #retryTimer: ReturnType<typeof setTimeout> | undefined;
@@ -629,6 +649,7 @@ export class ChatSessionState {
     this.historySettled = !this.#opened;
     this.#closed = options.closed;
     this.#onNotFound = options.onNotFound;
+    this.#stillThere = options.stillThere;
     this.#onAgentNotFound = options.onAgentNotFound;
     this.conversation = createConversationHistory({ id: options.sessionId });
     const clock = (this.clock = options.clock ?? new BureauClock());
@@ -1687,8 +1708,7 @@ export class ChatSessionState {
         return false;
       }
       if (isNotFound(error) && !lostRun) {
-        this.#onNotFound?.();
-        this.#tellRetryFailure(CHAT_COPY.stopLine.retryNotStarted);
+        await this.#tellRetryNotFound(CHAT_COPY.stopLine.retryNotStarted);
         return false;
       }
       refusedOutright = lostRun || reason === 'not-latest-turn';
@@ -1788,8 +1808,8 @@ export class ChatSessionState {
         );
       } catch (error) {
         if (this.#abort.signal.aborted) return undefined;
-        if (isNotFound(error)) this.#onNotFound?.();
-        this.#tellRetryFailure(CHAT_COPY.stopLine.retryFailed);
+        if (isNotFound(error)) await this.#tellRetryNotFound(CHAT_COPY.stopLine.retryFailed);
+        else this.#tellRetryFailure(CHAT_COPY.stopLine.retryFailed);
         return undefined;
       }
     }

@@ -5,13 +5,20 @@
  * called an agent that wrote nothing. What Retry asks of the Bureau is in
  * `chat-session-answer-again.svelte.test.ts`.
  */
-import { waitUntil } from '@lostgradient/testing/wait-until';
+import { quietFor, waitUntil } from '@lostgradient/testing/wait-until';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
 import { CHAT_COPY } from '~/src/application/copy/chat.ts';
 import { readyAgent, StubFault } from '~/src/lib/bureau-stub.test-support.ts';
-import { AGENT, bureau, CONTEXT, landAt } from '~/src/lib/route-component.test-support.ts';
+import { createQueryClient } from '~/src/lib/query.ts';
+import {
+  AGENT,
+  bureau,
+  CONTEXT,
+  landAt,
+  typeInComposer,
+} from '~/src/lib/route-component.test-support.ts';
 import ChatToasts from '~/src/lib/toast-page.test-harness.svelte';
 import ChatConversation from './chat-conversation.svelte';
 
@@ -42,6 +49,9 @@ function open(
 ) {
   const served = {
     refuses: false,
+    /** The Bureau holds no such chat for Retry, and so reads of it say, unless they fail. */
+    notFound: false,
+    reads: 'as Retry' as 'as Retry' | 'still there' | 'fail',
     /** Which reads fail once the Bureau has answered a Retry, and how many have. */
     drops: undefined as 'every read' | 'only the read of its run' | undefined,
     dropped: 0,
@@ -77,7 +87,11 @@ function open(
   });
   const stub = bureau(
     {
-      'bureau.contexts.get': () => CONTEXT,
+      'bureau.contexts.get': () => {
+        if (!served.notFound || served.reads === 'still there') return CONTEXT;
+        if (served.reads === 'fail') throw new StubFault('Unavailable', 503, 'not now');
+        throw new StubFault('NotFound', 404, 'No such context.', { resource: 'context' });
+      },
       'bureau.agents.list': () => ({
         agents: [options.codex === true ? { ...AGENT, kind: 'file' } : AGENT],
       }),
@@ -98,6 +112,9 @@ function open(
         served.resumed += 1;
         served.asked.resolve();
         await served.answer.promise;
+        if (served.notFound) {
+          throw new StubFault('NotFound', 404, 'No such context.', { resource: 'context' });
+        }
         if (served.refuses) {
           throw new StubFault('Unavailable', 503, 'not now', { reason: 'shutting-down' });
         }
@@ -171,13 +188,15 @@ function open(
   );
   restore = stub.restore;
   landAt('/chats/session-1');
+  const client = createQueryClient();
   const view = render(ChatToasts, {
     props: {
+      client,
       page: ChatConversation,
       pageProps: { sessionId: 'session-1', title: 'Refund', agentName: 'assistant' },
     },
   } as never);
-  return { served, view };
+  return { served, view: { ...view, client } };
 }
 
 const TURNS: [string, readonly Row[]][] = [
@@ -266,6 +285,44 @@ describe('the Retry button while the Bureau is asked', () => {
     },
   );
 
+  test.each(
+    (['every read', 'only the read of its run'] as const).flatMap((drops) =>
+      TURNS.map(([label, rows]) => [drops, label, rows] as const),
+    ),
+  )(
+    'keeps a follow-up queued when the Bureau took the Retry and then %s fails, %s',
+    async (drops, _label, rows) => {
+      const { served, view } = open(rows);
+      served.drops = drops;
+      served.answer.resolve();
+      await fireEvent.click(await view.findByRole('button', { name: 'Retry' }));
+      await waitUntil(() => served.dropped >= 1, { message: 'the run to be out of reach' });
+      const setAside: string[] = [];
+      const observer = new MutationObserver(() => {
+        const drawer = document.querySelector('[data-chat-follow-up-discard]');
+        if (drawer !== null) setAside.push(drawer.textContent ?? '');
+      });
+      observer.observe(document.body, { subtree: true, childList: true });
+      const editor = await typeInComposer(view.container, 'And tell the customer.');
+      await fireEvent.keyDown(editor, { key: 'Enter' });
+      await waitFor(() => expect(document.querySelector('[data-chat-follow-up]')).not.toBeNull());
+
+      const before = served.dropped;
+      await waitUntil(() => served.dropped >= before + 2, { message: 'two more reads to fail' });
+      expect(setAside).toEqual([]);
+
+      served.drops = undefined;
+      await waitFor(() => expect(view.queryAllByRole('button', { name: 'Retry' })).toHaveLength(0));
+
+      // The run is joined and still going, so the follow-up waits for it.
+      await quietFor(50);
+      expect(setAside).toEqual([]);
+      expect(document.querySelector('[data-chat-follow-up]')).not.toBeNull();
+      observer.disconnect();
+      expect(served.sent).toBe(0);
+    },
+  );
+
   test.each(TURNS)('has the retry icon and is held while offline, %s', async (_label, rows) => {
     const { view } = open(rows);
     const retry = await view.findByRole('button', { name: 'Retry' });
@@ -273,6 +330,110 @@ describe('the Retry button while the Bureau is asked', () => {
     expect(retry.querySelector('svg')).not.toBeNull();
     // The shell holds every control so marked while the server does not answer.
     expect(retry.hasAttribute('data-changes')).toBe(true);
+  });
+});
+
+describe('Retry in a chat that was deleted elsewhere', () => {
+  const { retryNotStarted } = CHAT_COPY.stopLine;
+  /** Presses Retry, and notes each time the page says that the message is still in the chat. */
+  async function press({ served, view }: ReturnType<typeof open>) {
+    const untrue: string[] = [];
+    const observer = new MutationObserver(() => {
+      if (document.body.textContent?.includes(retryNotStarted)) untrue.push(retryNotStarted);
+    });
+    observer.observe(document.body, { subtree: true, childList: true, characterData: true });
+    const retry = await view.findByRole('button', { name: 'Retry' });
+    await waitFor(() => expect(retry.hasAttribute('disabled')).toBe(false));
+    await fireEvent.click(retry);
+    await served.asked.promise;
+    return { retry, untrue };
+  }
+  const deletedState = () => document.querySelector('[data-chat-availability="deleted"]');
+  const alerts = () =>
+    [...document.querySelectorAll('[data-testid="chat-alerts"]')]
+      .map((element) => element.textContent?.trim())
+      .join('');
+
+  test.each(TURNS)('says only that it was deleted, before the press, %s', async (_label, rows) => {
+    const opened = open(rows);
+    await opened.view.findByRole('button', { name: 'Retry' });
+    opened.served.notFound = true;
+    opened.served.answer.resolve();
+    const { untrue } = await press(opened);
+
+    await waitFor(() => expect(deletedState()).not.toBeNull());
+    await quietFor(50);
+    expect(alerts()).toBe('');
+    expect(untrue).toEqual([]);
+    expect(opened.served.sent).toBe(0);
+  });
+
+  test.each(TURNS)(
+    'says only that it was deleted, while Retry asks and the page hears of it, %s',
+    async (_label, rows) => {
+      const opened = open(rows);
+      const { untrue } = await press(opened);
+      opened.served.notFound = true;
+      await opened.view.client.invalidateQueries({ queryKey: ['contexts'] });
+      await waitFor(() => expect(deletedState()).not.toBeNull());
+      opened.served.answer.resolve();
+
+      await quietFor(50);
+      expect(deletedState()).not.toBeNull();
+      expect(alerts()).toBe('');
+      expect(untrue).toEqual([]);
+      expect(opened.served.sent).toBe(0);
+    },
+  );
+
+  test.each(TURNS)(
+    'says so above the chat when nothing else told the page, %s',
+    async (_label, rows) => {
+      const opened = open(rows);
+      await opened.view.findByRole('button', { name: 'Retry' });
+      opened.served.notFound = true;
+      opened.served.reads = 'fail';
+      opened.served.answer.resolve();
+      const { untrue } = await press(opened);
+
+      await waitFor(() => expect(alerts()).toContain(CHAT_COPY.gone.title));
+      expect(alerts()).toContain(CHAT_COPY.gone.description);
+      expect(untrue).toEqual([]);
+
+      // Once the page hears of it, it says so in the chat's place, and not twice.
+      opened.served.reads = 'as Retry';
+      await opened.view.client.invalidateQueries({ queryKey: ['contexts'] });
+      await waitFor(() => expect(deletedState()).not.toBeNull());
+      expect(alerts()).toBe('');
+      expect(opened.served.sent).toBe(0);
+    },
+  );
+
+  test('takes back what an earlier Retry said of the message, once the chat is deleted', async () => {
+    const opened = open([QUESTION]);
+    opened.served.refuses = true;
+    opened.served.answer.resolve();
+    await press(opened);
+    await opened.view.findByText(retryNotStarted);
+
+    opened.served.notFound = true;
+    await opened.view.client.invalidateQueries({ queryKey: ['contexts'] });
+
+    await waitFor(() => expect(deletedState()).not.toBeNull());
+    expect(alerts()).toBe('');
+  });
+
+  // The Bureau answers the same to a caller who may read the chat and not go on with it.
+  test('says that Retry did not start when the chat is still there', async () => {
+    const opened = open([QUESTION]);
+    opened.served.notFound = true;
+    opened.served.reads = 'still there';
+    opened.served.answer.resolve();
+    await press(opened);
+
+    await opened.view.findByText(retryNotStarted);
+    expect(deletedState()).toBeNull();
+    expect(alerts()).not.toContain(CHAT_COPY.gone.title);
   });
 });
 

@@ -346,6 +346,11 @@
       // A deleted chat is sent nothing, and a not-found is checked against a read of the chat.
       closed: () => gone,
       onNotFound: () => void context.refetch(),
+      stillThere: async () => {
+        const read = await context.refetch();
+        if (read.isSuccess) return true;
+        return wireCodeOf(read.error) === 'NotFound' ? false : undefined;
+      },
       // The Bureau won't start the agent any more: what it says of the agent now is why.
       onAgentNotFound: () => {
         void agents.refetch();
@@ -2217,9 +2222,9 @@
   // A call with no answer that nothing is working on any more was interrupted.
   // A failure the transcript already says, on the row it belongs to, is not said again above it: a
   // message that never got an answer is marked "Not sent". A Retry that sent nothing is a failure of
-  // its own, which the failed turn's line does not say.
+  // its own, which the failed turn's line does not say. A chat that is gone says why by itself.
   const failureShownInTranscript = $derived(
-    (retryNoteId !== undefined && !session.failureOfRetry) ||
+    (session.failureOfRetry ? gone : retryNoteId !== undefined) ||
       reconnectOnTurn() ||
       session.failureSaidByRow ||
       (session.failureOnLine && lastStop?.state.kind === 'failed') ||
@@ -3530,7 +3535,7 @@
           emptyTitle={CHAT_COPY.emptyTranscript.title}
           {emptyDescription}
           {emptyPrompts}
-          streaming={(session.streaming || session.runDropped) && !choosing}
+          streaming={(session.streaming || session.runDropped || session.retryUnread) && !choosing}
           trailingAskPending={!session.streaming && session.humanRequests.length > 0}
           lapsedApprovals={lapsedCalls}
           keepToolCallGroups
@@ -3605,7 +3610,7 @@
           composerStarting={startingFirstMessage ? CHAT_COPY.newChatWelcome.starting : undefined}
           clearComposerOnSubmit={!choosing}
           liveFollowUps={codexAgent && !session.runDropped}
-          sendNowUnavailable={session.runDropped}
+          sendNowUnavailable={session.runDropped || session.retryUnread}
           composerPlacement={choosing && !phone.current ? 'centered' : 'docked'}
           composerFormattingToolbar
           composerAnswering={answering}

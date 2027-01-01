@@ -920,7 +920,11 @@ describe('a turn the Bureau does not go on with', () => {
       fault('Unavailable', 503, { reason: 'shutting-down' }),
       retryNotStarted,
     ],
-    ['the chat is gone', fault('NotFound', 404, { resource: 'context' }), retryNotStarted],
+    [
+      'the chat is gone',
+      fault('NotFound', 404, { resource: 'context' }),
+      CHAT_COPY.gone.description,
+    ],
     [
       'its agent is deleted',
       fault('NotFound', 404, { resource: 'agent', identifier: 'helper', httpStatus: 404 }),
