@@ -10,8 +10,9 @@
  * - {@link createWorkerModelSteps} makes the workflow, its interceptor and the agents' `generate`.
  *   They exist before the Bureau, whose recovery may ask for a step while the host still starts. So
  *   a step waits for {@link WorkerModelSteps.attach}, which gives it the engine and the pairings.
- * - Nothing is stored while a step waits for its Worker. It looks again when told that something
- *   {@link WorkerModelSteps.changed}, and has no timer.
+ * - Nothing of a step is stored while it waits for its Worker. It looks again when told that
+ *   something {@link WorkerModelSteps.changed}. A step whose Worker is away for the whole
+ *   {@link LIMIT} ends, unless a Worker has its task by then, and nothing of it is sent later.
  * - A host that stops cancels nothing. Its next start finds the same workflow, and takes the request
  *   that was sent for the step's request, whatever the run's memory says by then.
  * - **A `model` workflow lasts as long as its run goes on.** One function, `wanted`, holds that rule.
@@ -22,9 +23,19 @@
  */
 
 import { canonicalJson } from '@lostgradient/backchannel/internals';
-import { MODEL_WORKFLOW_TYPE, modelWorkflowId, modelWorkflowTag } from '@lostgradient/bureau';
+import {
+  MODEL_WORKFLOW_TYPE,
+  modelWorkflowId,
+  modelWorkflowTag,
+  type RunWorker,
+} from '@lostgradient/bureau';
 import { hmacSha256HexSync, sha256HexSync, timingSafeEqualText } from '@lostgradient/cryptography';
-import type { GenerateContext, GenerateFunction, GenerateResponse } from '@lostgradient/operative';
+import type {
+  GenerateContext,
+  GenerateFunction,
+  GenerateResponse,
+  RuntimeServices,
+} from '@lostgradient/operative';
 import { unstatedCounts } from '@lostgradient/operative/provider-kit';
 import type { ConditionalBatchCondition, Storage } from '@lostgradient/storage';
 import {
@@ -51,41 +62,24 @@ import { z } from 'zod';
 
 import { personalQueue } from '~/src/lib/personal-queue.ts';
 import type { Standing } from './worker-enrollment.ts';
-
-const LOST =
-  'The provider may have answered this, but the answer was lost. Trying again may be charged again.';
-const NOT_PAIRED = "This Worker isn't paired.";
-
-/**
- * Why a step failed, and what everyone who may read the run is told. Three codes share one text, so
- * a reader who didn't pair the Worker learns nothing about it.
- */
-const WORKER_MODEL_STEP_FAILURES = {
-  'worker-paired-again': 'This Worker was paired again. Run the agent again.',
-  'worker-not-paired': NOT_PAIRED,
-  'worker-owner-unconfirmed': NOT_PAIRED,
-  'worker-not-only-yours': NOT_PAIRED,
-  'worker-choice-not-offered': "This Worker doesn't offer that model on that connection.",
-  'worker-text-only': 'This Worker can only answer with text.',
-  'worker-refused': 'The Worker refused this. Nothing was sent.',
-  'worker-sign-in': "Sign in again on the Worker's computer. Nothing was sent.",
-  'worker-credential-rejected': "The provider rejected the Worker's sign-in or key.",
-  'worker-quota': "The Worker's account has reached its limit.",
-  ambiguous: LOST,
-  'worker-content-changed':
-    'This step was already sent with different content. The earlier request may have been charged. Run the agent again.',
-} as const;
-
-/** See {@link WORKER_MODEL_STEP_FAILURES}. */
-type WorkerModelStepCode = keyof typeof WORKER_MODEL_STEP_FAILURES;
+import type { WorkerStandingNow } from './worker-presence.ts';
+import { failureText, type WorkerFailureCode, type WorkerWait } from './worker-words.ts';
 
 /** A step that ended without an answer. Its message is safe for everyone who may read the run. */
 class WorkerModelStepError extends Error {
-  constructor(readonly code: WorkerModelStepCode) {
-    super(WORKER_MODEL_STEP_FAILURES[code]);
+  constructor(readonly code: WorkerFailureCode) {
+    super(failureText(code));
     this.name = 'WorkerModelStepError';
   }
 }
+
+/**
+ * How long a step waits for a Worker that is away: this many turns of a timer, so it is time this
+ * host runs. A turn that ends late, because the computer slept, is one turn all the same.
+ */
+const LIMIT = { turns: 60, turnMilliseconds: 10_000 } as const;
+/** The cancel's reason for a task no Worker took, which the workflow stores as its code. */
+const EXPIRED = 'worker-wait-expired';
 
 /**
  * The failures of the Activity that prove no request was made. A message that isn't here, one nobody
@@ -184,7 +178,7 @@ const storedOutcome = z.discriminatedUnion('status', [
   z.object({
     version: z.literal(1),
     status: z.literal('failed'),
-    code: z.enum(['worker-refused', 'worker-not-paired', 'ambiguous']),
+    code: z.enum(['worker-refused', 'worker-not-paired', 'worker-wait-expired', 'ambiguous']),
   }),
 ]);
 type StoredOutcome = z.infer<typeof storedOutcome>;
@@ -237,6 +231,16 @@ export type WorkerModelStepHost = {
   readonly signingKey: string;
   /** Cancels a step's task, such as one still queued or one whose Worker is no longer paired. */
   readonly cancelTask: WeftServer['cancelTask'];
+  /** Ends a step's task only while no Worker has it, for a step that waited too long. */
+  readonly cancelQueuedTask: WeftServer['cancelQueuedTask'];
+  /** Counts how long a Worker has been away. */
+  readonly timers: Pick<RuntimeServices['timers'], 'setTimeout' | 'clearTimeout'>;
+  /** Whether the Worker is there now, and which of its sessions was the latest. */
+  readonly standingOf: (installationId: string) => Promise<WorkerStandingNow>;
+  /** Whether an API key set the run off, whoever the key belongs to. */
+  readonly startedByKey: (runId: string) => Promise<boolean>;
+  /** Writes which Worker a run uses with the run, and why it failed there, if it did. */
+  readonly recordWorker: (runId: string, worker: RunWorker) => Promise<void>;
   /** The `active` pairing, or `undefined` for none. Rejects when the row can't be read. */
   readonly pairingOf: (installationId: string) => Promise<StandingPairing | undefined>;
   /** What the Worker offers while it is connected at any host and taking work. */
@@ -381,7 +385,7 @@ const failed = (code: Extract<StoredOutcome, { status: 'failed' }>['code']): Sto
 function codeOfFailure(error: unknown) {
   const message = error instanceof Error ? error.message : '';
   if (NOTHING_SENT.has(message)) return 'worker-refused';
-  return message === 'worker-not-paired' ? message : 'ambiguous';
+  return message === 'worker-not-paired' || message === EXPIRED ? message : 'ambiguous';
 }
 
 /**
@@ -439,6 +443,8 @@ type StepTask = {
   readonly operationId: string;
   readonly state: string;
   readonly taken: boolean;
+  /** Whether it is the step's only task, and was canceled before any Worker had it. */
+  readonly canceledUntaken: boolean;
 };
 
 const ledgerRow = z.object({
@@ -446,6 +452,9 @@ const ledgerRow = z.object({
   operationId: z.string(),
   state: z.string(),
   startedAt: z.unknown().optional(),
+  disposition: z.unknown().optional(),
+  attempt: z.unknown().optional(),
+  attemptToken: z.unknown().optional(),
 });
 
 /** The latest task of `workflowId`, or `undefined` before it has one. Rejects for one it can't read. */
@@ -461,7 +470,16 @@ async function currentTask(
     if (latest !== undefined && latest.attempt > attempt) continue;
     // Weft keeps `startedAt` when it queues a task again. A retry's task starts without one.
     const taken = attempt !== 1 || row.startedAt !== undefined;
-    latest = { attempt, task: { operationId: row.operationId, state: row.state, taken } };
+    // Weft names no attempt in the record of a task that it canceled in the queue.
+    const canceledUntaken =
+      attempt === 1 &&
+      row.attempt === 1 &&
+      row.disposition === 'cancelled' &&
+      row.attemptToken === undefined;
+    latest = {
+      attempt,
+      task: { operationId: row.operationId, state: row.state, taken, canceledUntaken },
+    };
   }
   return latest?.task;
 }
@@ -483,6 +501,16 @@ async function storedWorkflow(storage: Pick<Storage, 'get'>, workflowId: string)
   return { ...state, over: TERMINAL.has(state.status), unchanged };
 }
 
+/** A step that an agent asks for here, from its first look until it is answered or has failed. */
+type AskedStep = {
+  readonly workflowId: string;
+  readonly installationId: string;
+  /** Whether its workflow was asked for. Before, nothing of it exists and nothing was sent. */
+  started: boolean;
+  /** Whether it waited too long before that, so that its workflow is never asked for. */
+  expired: boolean;
+};
+
 /** The model steps one host sends to its paired Workers. */
 export function createWorkerModelSteps() {
   const ready = Promise.withResolvers<WorkerModelStepHost>();
@@ -490,6 +518,14 @@ export function createWorkerModelSteps() {
   const starts = new Map<string, Promise<unknown>>();
   /** Tells the steps this host started from those a restart or another host left it. */
   const dispatcher = crypto.randomUUID();
+  /** The step each run asks for now, by the run's ID. */
+  const askedSteps = new Map<string, AskedStep>();
+  /**
+   * The steps that gave up before they had a workflow, by the run's ID, until that run is over. An
+   * agent that tries its model call again is told the same, and doesn't wait once more.
+   */
+  const gaveUp = new Map<string, string>();
+  const halted = new AbortController();
   let turn = Promise.withResolvers<void>();
   let stopping = false;
 
@@ -548,12 +584,91 @@ export function createWorkerModelSteps() {
     return promise;
   }
 
+  /**
+   * Counts how long a Worker has been away, until `over`, and calls `giveUp` once that is the limit.
+   * It counts again from nothing whenever the Worker was there, and asks `giveUp` again at each turn
+   * while the Worker stays away. A Worker whose standing can't be read is neither there nor away.
+   */
+  async function countAbsence(
+    { standingOf, timers }: WorkerModelStepHost,
+    installationId: string,
+    over: AbortSignal,
+    giveUp: () => Promise<void>,
+  ): Promise<void> {
+    const ended = Promise.withResolvers<void>();
+    over.addEventListener('abort', () => ended.resolve(), { once: true });
+    /** The absence that is counted, by the session before it. */
+    let counted: string | undefined;
+    let left: number = LIMIT.turns;
+    let timer: { readonly done: Promise<'turn'>; readonly stop: () => void } | undefined;
+    const startTurn = () => {
+      const { promise, resolve } = Promise.withResolvers<'turn'>();
+      // Counts the time this host runs while the Worker is away, which no event tells.
+      // poll-reason: timer
+      const handle = timers.setTimeout(() => resolve('turn'), LIMIT.turnMilliseconds);
+      return { done: promise, stop: () => timers.clearTimeout(handle) };
+    };
+    const stopTurn = () => {
+      timer?.stop();
+      timer = undefined;
+    };
+    while (!over.aborted) {
+      const change = turn.promise;
+      const now = await standingOf(installationId).catch(() => undefined);
+      if (over.aborted) break;
+      if (now?.state === 'connected') {
+        counted = undefined;
+        stopTurn();
+      } else if (now !== undefined && now.session !== counted) {
+        counted = now.session;
+        left = LIMIT.turns;
+        stopTurn();
+      } else if (now !== undefined && left === 0) {
+        // What can't be read or ended now is tried again at the next turn.
+        await giveUp().catch(() => {});
+      }
+      if (over.aborted) break;
+      if (counted !== undefined) timer ??= startTurn();
+      const woke = await Promise.race([
+        change,
+        ended.promise,
+        ...(timer === undefined ? [] : [timer.done]),
+      ]);
+      if (woke === 'turn') {
+        timer = undefined;
+        left = Math.max(left - 1, 0);
+      }
+    }
+    stopTurn();
+  }
+
+  /**
+   * Ends the workflow of a step whose Worker was away for the whole limit, unless a Worker has its
+   * task. Weft decides that in the write that ends the task, so nothing of it can be sent later. The
+   * step learns what it came to from what its workflow stored, and never from here.
+   */
+  async function giveUpOn(host: WorkerModelStepHost, workflowId: string): Promise<void> {
+    const task = await currentTask(host.storage, workflowId);
+    const cancel = async (onlyIf: 'never-taken' | 'not-held') =>
+      task === undefined
+        ? 'not-found'
+        : host.cancelQueuedTask(task.operationId, {
+            onlyIf,
+            reason: onlyIf === 'never-taken' ? EXPIRED : 'ambiguous',
+          });
+    let answer = await cancel(task?.taken === false ? 'never-taken' : 'not-held');
+    if (answer === 'taken-before') answer = await cancel('not-held');
+    // No write can say that nobody has a task that isn't there.
+    if (answer === 'not-found') await host.engine.cancel(workflowId);
+  }
+
   /** The input of a step nothing was started for, once its Worker is there and every check passed. */
   async function permitted(
     host: WorkerModelStepHost,
     choice: WorkerModelChoice,
     run: { readonly id: string; readonly step: number; readonly task: ModelTask | undefined },
     canceled: Promise<never>,
+    waits: () => void,
   ): Promise<ModelInput> {
     const { installationId } = choice;
     let begun: number | undefined;
@@ -562,6 +677,7 @@ export function createWorkerModelSteps() {
       const change = turn.promise;
       const found = await Promise.race([look(), canceled]);
       if (found !== undefined) return found;
+      waits();
       await Promise.race([change, canceled]);
     }
 
@@ -736,72 +852,201 @@ export function createWorkerModelSteps() {
     }
   }
 
+  /** What an ended workflow came to, in which only its own task can prove that nothing was sent. */
+  async function responseTo(
+    host: WorkerModelStepHost,
+    workflowId: string,
+    state: WorkflowState | null,
+    payer: ModelInput['claim']['billingIntent'],
+  ): Promise<GenerateResponse> {
+    try {
+      return responseOf(state, payer);
+    } catch (error) {
+      if (!(error instanceof WorkerModelStepError) || error.code !== EXPIRED) throw error;
+      // A Worker that had the task can fail it with any message, this code included.
+      const task = await currentTask(host.storage, workflowId).catch(() => undefined);
+      throw task?.canceledUntaken === true ? error : new WorkerModelStepError('ambiguous');
+    }
+  }
+
   async function generate(
     choice: WorkerModelChoice,
     context: GenerateContext,
   ): Promise<GenerateResponse> {
-    const { runId, step, signal } = context;
+    const { runId, step: index, signal } = context;
     // Whose work it is can't be known.
     if (runId === undefined) throw new WorkerModelStepError('worker-not-only-yours');
     const canceled = cancellation(signal);
     const host = await Promise.race([ready.promise, canceled]);
-    const { engine } = host;
+    const { installationId } = choice;
+    const workflowId = modelWorkflowId(runId, index);
     const task = taskOf(context, choice.model);
-    const id = modelWorkflowId(runId, step);
+    const worker = { installationId, connection: choice.connection, billing: choice.billing };
+    // A run says which Worker it uses all the same when that can't be written now.
+    const record = (written: RunWorker) => host.recordWorker(runId, written).catch(() => {});
 
-    /** The step as it is stored. One that can't be read may have been sent, so it is read again. */
-    async function stored(): Promise<WorkflowState | null> {
+    /** What `read` answers. What can't be read now is read again, and never guessed. */
+    async function known<Value>(read: () => Promise<Value>): Promise<Value> {
       for (;;) {
         const change = turn.promise;
-        const read = engine.get(id).catch(() => undefined);
-        const found = await Promise.race([read, canceled]);
-        if (found !== undefined) return found;
+        const found = await Promise.race([
+          read().then(
+            (value) => ({ value }),
+            () => undefined,
+          ),
+          canceled,
+        ]);
+        if (found !== undefined) return found.value;
         await Promise.race([change, canceled]);
       }
     }
-    let state = await stored();
-    if (state === null) {
-      const input = await permitted(host, choice, { id: runId, step, task }, canceled);
-      signal?.throwIfAborted();
+    // A step that can't be read may have been sent.
+    const stored = () => known(() => host.engine.get(workflowId));
+    const before = await stored();
+    // Before anything is read of the Worker, and nothing of it is written: a key is told the same
+    // whether the Worker is there, was removed or never was.
+    if (before === null && (await known(() => host.startedByKey(runId))))
+      throw new WorkerModelStepError('worker-key-run');
+    await Promise.race([record(worker), canceled]);
+
+    const step: AskedStep = {
+      workflowId,
+      installationId,
+      started: before !== null,
+      expired: gaveUp.get(runId) === workflowId,
+    };
+    askedSteps.set(runId, step);
+    const answered = new AbortController();
+    const expiry = Promise.withResolvers<never>();
+    // Raced, and left behind by whoever won.
+    expiry.promise.catch(() => {});
+    let counting: Promise<void> | undefined;
+    /** Counts from the step's first wait on, for its Worker or for its answer. */
+    const startCounting = () => {
+      counting ??= countAbsence(
+        host,
+        installationId,
+        AbortSignal.any([answered.signal, halted.signal]),
+        async () => {
+          if (step.started) return giveUpOn(host, workflowId);
+          step.expired = true;
+          expiry.reject(new WorkerModelStepError(EXPIRED));
+        },
+      );
+    };
+    try {
+      return await answeredStep(before ?? (await begin()));
+    } catch (error) {
+      if (error instanceof WorkerModelStepError) await record({ ...worker, reason: error.code });
+      throw error;
+    } finally {
+      answered.abort();
+      if (askedSteps.get(runId) === step) askedSteps.delete(runId);
+    }
+
+    /** The answer of the step whose workflow is `sent`, once it has one. */
+    async function answeredStep(sent: WorkflowState): Promise<GenerateResponse> {
+      try {
+        const input = same(host, sent, choice, task);
+        startCounting();
+        const ended = await outcomeOf(host, input, canceled);
+        const response = await responseTo(host, workflowId, ended, input.claim.billingIntent);
+        return {
+          ...response,
+          // The agreed input has no field for it.
+          ...(context.maximumTokens === undefined
+            ? {}
+            : { metadata: { droppedParameters: ['maximumTokens'] } }),
+        };
+      } catch (error) {
+        if (error instanceof WorkerModelStepError) await endWithStep(host, workflowId);
+        throw error;
+      }
+    }
+
+    /** Starts the step's workflow once its Worker is there, or finds the one somebody else started. */
+    async function begin(): Promise<WorkflowState> {
+      const failure = await startOfStep();
+      const begun = await stored();
+      if (begun !== null) return begun;
+      // Nothing is stored, so nothing was sent, and the start says why. A start somebody else is
+      // making says nothing yet.
+      const elsewhere = failure === undefined || failure instanceof WorkflowAlreadyExistsError;
+      throw elsewhere ? new WorkerModelStepError('ambiguous') : failure;
+    }
+
+    /** Asks for the step's workflow, and answers the error that ended in, if any. */
+    async function startOfStep(): Promise<unknown> {
+      let input: ModelInput;
+      try {
+        if (step.expired) throw new WorkerModelStepError(EXPIRED);
+        const ends = Promise.race([canceled, expiry.promise]);
+        const asking = { id: runId!, step: index, task };
+        input = await permitted(host, choice, asking, ends, startCounting);
+        signal?.throwIfAborted();
+        // The limit may have passed since the last look, here or for somebody else who asked for this
+        // step. This and the start below are one moment.
+        if (step.expired || gaveUp.get(runId!) === workflowId)
+          throw new WorkerModelStepError(EXPIRED);
+      } catch (error) {
+        if (!step.expired || signal?.aborted === true) throw error;
+        // Nothing was sent, unless somebody else asked for the same step meanwhile.
+        const elsewhere = await stored();
+        const starting = starts.get(workflowId);
+        if (elsewhere === null && starting === undefined) {
+          gaveUp.set(runId!, workflowId);
+          throw error;
+        }
+        step.started = true;
+        return starting;
+      }
+      step.started = true;
       // The engine refuses a second start before the first is stored, so both wait for the first.
-      let start = starts.get(id);
+      let start = starts.get(workflowId);
       if (start === undefined) {
-        start = engine
+        start = host.engine
           .start(MODEL_WORKFLOW_TYPE, input, {
-            id,
-            tags: [modelWorkflowTag(runId), signed(host.signingKey, dispatcher, id, input)],
+            id: workflowId,
+            tags: [
+              modelWorkflowTag(runId!),
+              signed(host.signingKey, dispatcher, workflowId, input),
+            ],
           })
           .then(
             () => undefined,
             (error: unknown) => error,
           )
-          .finally(() => starts.delete(id));
-        starts.set(id, start);
+          .finally(() => starts.delete(workflowId));
+        starts.set(workflowId, start);
       }
       // Whatever it says: somebody else may have asked first, or it was stored all the same.
-      const failure = await start;
-      state = await stored();
-      if (state === null) {
-        // Nothing is stored, so nothing was sent, and the start says why. A start somebody else is
-        // making says nothing yet.
-        const elsewhere = failure === undefined || failure instanceof WorkflowAlreadyExistsError;
-        throw elsewhere ? new WorkerModelStepError('ambiguous') : failure;
-      }
+      return start;
     }
-    try {
-      const input = same(host, state, choice, task);
-      const ended = await outcomeOf(host, input, canceled);
-      return {
-        ...responseOf(ended, input.claim.billingIntent),
-        // The agreed input has no field for it.
-        ...(context.maximumTokens === undefined
-          ? {}
-          : { metadata: { droppedParameters: ['maximumTokens'] } }),
-      };
-    } catch (error) {
-      if (error instanceof WorkerModelStepError) await endWithStep(host, id);
-      throw error;
-    }
+  }
+
+  /**
+   * What the run waits for its Worker for, or `undefined` when it doesn't: the state of its step and
+   * its task at this moment. A host that doesn't run the run can't say, and says nothing. Rejects
+   * when it can't be read.
+   */
+  async function waitOf(runId: string): Promise<WorkerWait | undefined> {
+    const step = askedSteps.get(runId);
+    if (step === undefined) return undefined;
+    const host = await ready.promise;
+    const { started, installationId, workflowId } = step;
+    const { state } = await host.standingOf(installationId);
+    const away = state !== 'connected';
+    const reason = away ? 'worker-offline' : 'worker-busy';
+    const startable = state === 'offline';
+    // Read after the Worker's standing, so that one that took the task meanwhile isn't waited for.
+    const task = started ? await currentTask(host.storage, workflowId) : undefined;
+    const over = askedSteps.get(runId) !== step || step.expired;
+    if (over || step.started !== started) return undefined;
+    // There, and its step is about to begin.
+    if (!started) return away ? { reason, code: 'waiting-offline', startable } : undefined;
+    if (task?.state !== 'queued') return undefined;
+    if (task.taken) return { reason, code: 'waiting-lost', startable };
+    return { reason, code: away ? 'waiting-offline' : 'waiting-busy', startable };
   }
 
   function changed(): void {
@@ -825,8 +1070,12 @@ export function createWorkerModelSteps() {
       });
       // A run that was canceled here, so that its step needn't wait for the next look.
       host.engine.addEventListener('workflow:cancelled', changed);
+      const over = ({ workflowId }: { readonly workflowId: string }) => gaveUp.delete(workflowId);
+      for (const end of ['completed', 'failed', 'cancelled', 'timed-out'] as const)
+        host.engine.addEventListener(`workflow:${end}`, over);
       ready.resolve(host);
     },
+    waitOf,
     /** `access`, which also gives a step to nobody once its run is over. */
     guarding:
       (access: TaskCommitGuard): TaskCommitGuard =>
@@ -849,6 +1098,7 @@ export function createWorkerModelSteps() {
     /** The host stops. From here nothing a run's end looks like cancels a step. */
     stop(): void {
       stopping = true;
+      halted.abort();
     },
   };
 }

@@ -7,7 +7,7 @@
 import { principalFromApiKey } from '@lostgradient/backchannel';
 import { openBungalow } from '@lostgradient/bungalow';
 import { BUREAU_SCOPES, type WorkspaceMembership } from '@lostgradient/bureau';
-import { createDefaultRuntimeServices } from '@lostgradient/lifecycle';
+import { createDefaultRuntimeServices, type RuntimeServices } from '@lostgradient/lifecycle';
 import { MemoryStorage, type Storage, type StorageCapabilities } from '@lostgradient/storage';
 import { AUTHORIZATION_SCOPES } from '@lostgradient/weft';
 import { createWorkerBinding, type WorkerController } from '@lostgradient/worker-host';
@@ -221,6 +221,8 @@ export type WorldOptions = {
   readonly host?: Partial<HostOptions>;
   /** A home with one person and no member directory: its operations send no credential. */
   readonly solo?: boolean;
+  /** The timers of the host's runtime, in place of real ones. */
+  readonly timers?: RuntimeServices['timers'];
   /** Runs on the new home before the host opens. */
   readonly prepare?: (home: string) => Promise<void>;
 };
@@ -296,6 +298,7 @@ export async function createWorld(options: WorldOptions = {}) {
       warn: (message) => logged.push(message),
       runtime: {
         ...services,
+        ...(options.timers === undefined ? {} : { timers: options.timers }),
         clock: { now: clock.now, nowISO: () => new Date(clock.now()).toISOString() },
       },
       ...(options.apiPrincipal === undefined ? {} : { apiPrincipal: options.apiPrincipal }),

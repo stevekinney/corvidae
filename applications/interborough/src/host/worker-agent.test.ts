@@ -22,6 +22,7 @@ import { completed, modelWorker } from './worker-model-step.test-support.ts';
 import { pairedPeer } from './worker-presence.test-support.ts';
 
 const NOT_PAIRED = "This Worker isn't paired.";
+const KEY_RUN = "An API key can't use a paired Worker. Start this from Interborough.";
 const NOT_OFFERED = "This Worker doesn't offer that model on that connection.";
 const UNSAVED =
   'This host has several people, so this file has to be saved in Interborough by the person who paired the Worker.';
@@ -915,7 +916,7 @@ describe('a file on a host with members that whoever paired the Worker didn’t 
     expect(world.hostAsked).toEqual([]);
   });
 
-  test('and one that a hook starts is a key’s once a key wrote the hook, and runs for whoever wrote it', async () => {
+  test('and one that a hook starts runs for whoever wrote it, until a key wrote the hook', async () => {
     const own = await pair();
     const { calls } = await connect(own);
     const [agent, workflow] = [fresh('agent'), fresh('workflow')];
@@ -939,9 +940,9 @@ describe('a file on a host with members that whoever paired the Worker didn’t 
       cleanups.push(() => world.call(actor, 'bureau.hooks.delete', { hookId }));
       return hookId;
     };
-    // What her key starts itself runs on her Worker, so what it starts through a hook does too.
-    expect(await world.chat('key:admin', agent, fresh('chat'))).toContain('Four.');
-    expect(calls).toHaveLength(1);
+    // What her key starts itself may not use her Worker, so what it starts through a hook may not.
+    expect(await world.chat('key:admin', agent, fresh('chat'))).toContain(KEY_RUN);
+    expect(calls).toEqual([]);
     const hookId = await hookOf(world.me);
     /** The newest instance of the workflow, once a chat of `actor`'s has set one off. */
     const fired = async (actor: string, chatted: string) => {
@@ -970,16 +971,22 @@ describe('a file on a host with members that whoever paired the Worker didn’t 
       people: { known: true, people: [world.owner] },
     };
     expect(await fired(world.me, agent)).toEqual({ ...hers, startedBy: undefined });
-    expect(calls).toHaveLength(3);
-    // Her own key: the instance is a key's from now on, and it is hers all the same.
+    expect(calls).toHaveLength(2);
+    // Her own key: the instance is a key's from now on, though it is hers all the same.
     await accepted(
       world.call('key:admin', 'bureau.hooks.update', {
         hookId,
         action: { ...action, input: 'event' },
       }),
     );
-    expect(await fired(world.me, agent)).toEqual({ ...hers, startedBy: 'api-key' });
-    expect(calls).toHaveLength(5);
+    expect(await fired(world.me, agent)).toEqual({
+      ...hers,
+      status: 'failed',
+      failure: expect.stringContaining(KEY_RUN),
+      startedBy: 'api-key',
+    });
+    // Her chat alone.
+    expect(calls).toHaveLength(3);
     // Somebody else's hook, which their chat with an ordinary agent sets off.
     const ordinary = fresh('ordinary');
     await accepted(world.create(world.me, ordinary, onHost()));
@@ -990,7 +997,7 @@ describe('a file on a host with members that whoever paired the Worker didn’t 
       startedBy: undefined,
       people: { known: true, people: [world.owner, 'team:other-admin'] },
     });
-    expect(calls).toHaveLength(5);
+    expect(calls).toHaveLength(3);
     // That chat alone: the refused step was not answered here instead.
     expect(world.hostAsked).toHaveLength(1);
   });

@@ -74,6 +74,14 @@ export const workerPresenceSchema = z.strictObject({
 /** See {@link workerPresenceSchema}. */
 export type WorkerPresenceView = z.infer<typeof workerPresenceSchema>;
 
+/** Whether a Worker is there now, and which session of it was the latest. */
+export type WorkerStandingNow = {
+  /** `connected` also while it is at another host, whose row can't say that it is draining. */
+  readonly state: WorkerPresenceView['state'];
+  /** Another value once another session began. It says nothing else. */
+  readonly session: string;
+};
+
 /** One socket a Worker asked for: made before its key is checked, so a withdrawal ends it too. */
 export type WorkerAttempt = {
   /**
@@ -128,6 +136,8 @@ export function createWorkerPresence(options: WorkerPresenceOptions) {
   /** The open sockets of ordinary Weft Workers, by the identifier each registered. */
   const ordinary = new Map<string, Set<() => void>>();
   const lastSeen = new Map<string, Seen>();
+  /** How many sessions of each installation began here. */
+  const begun = new Map<string, number>();
   /** The last write of each installation's row, which the next one follows. */
   const writes = new Map<string, Promise<void>>();
   let closed = false;
@@ -283,6 +293,7 @@ export function createWorkerPresence(options: WorkerPresenceOptions) {
         registered() {
           if (session.ended || session.registered) return;
           session.registered = true;
+          begun.set(installationId, (begun.get(installationId) ?? 0) + 1);
           recordBeginning(installationId, {
             lastSeenAt: now(),
             connections: announcedBy(installationId, scope),
@@ -418,6 +429,18 @@ export function createWorkerPresence(options: WorkerPresenceOptions) {
     return state === 'connected' ? (seen?.connections ?? []) : undefined;
   }
 
+  /**
+   * Whether the Worker is there, and which of its sessions was the latest (COR-3671). Somebody who
+   * counts how long it has been away sees by the second that it came back, however briefly.
+   */
+  async function standingOf(installationId: string): Promise<WorkerStandingNow> {
+    const seenOf = await readSeen({ report: false });
+    const { state, seen } = seenOf(installationId);
+    // One seen later than this host saw any was at another host.
+    const elsewhere = seen === lastSeen.get(installationId) ? '' : (seen?.lastSeenAt ?? '');
+    return { state, session: `${begun.get(installationId) ?? 0}/${elsewhere}` };
+  }
+
   return {
     disconnect,
     attempt,
@@ -425,6 +448,7 @@ export function createWorkerPresence(options: WorkerPresenceOptions) {
     principalOf,
     read,
     offersOf,
+    standingOf,
     /** Ends every session as the host stops, and waits for what that recorded. */
     async close(): Promise<void> {
       closed = true;

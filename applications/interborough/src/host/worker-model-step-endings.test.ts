@@ -590,12 +590,11 @@ describe('each check before a step is sent', () => {
 });
 
 /**
- * A run is compared by its owner of record, and not by how it began (COR-3664). A member's key is
- * that member. A key issued on a one-person install owns its runs itself, so they are somebody
- * else's. A caller that needs no key there is the person at the computer.
+ * No API key may use a paired Worker, whoever it belongs to (COR-3671). A caller that needs no key on
+ * a one-person install is the person at the computer.
  */
 describe('a run that an API key or an A2A caller sets off', () => {
-  const NOT_PAIRED = "This Worker isn't paired.";
+  const KEY_RUN = "An API key can't use a paired Worker. Start this from Interborough.";
   const exposed = { host: { a2aAgents: ['personal'] } };
 
   async function post(world: ModelWorld, path: string, method: string, params: object, key = '') {
@@ -645,7 +644,7 @@ describe('a run that an API key or an A2A caller sets off', () => {
     expect(calls).toHaveLength(1);
   });
 
-  test('with a key issued on a one-person install, it is the key’s and is refused', async () => {
+  test('with a key issued on a one-person install, it is refused', async () => {
     const world = await opened(exposed);
     const own = await pairedAt(world);
     const { calls } = await connected(world, own);
@@ -655,27 +654,26 @@ describe('a run that an API key or an A2A caller sets off', () => {
       scopes: ['bureau.assets:read', 'bureau.assets:write'],
     });
     const run = await sentOverA2A(world, issued['secret'] as string);
-    expect(await world.ending(run)).toEqual({ status: 'completed', error: NOT_PAIRED });
+    expect(await world.ending(run)).toEqual({ status: 'completed', error: KEY_RUN });
     expect(await startedBy(world, run)).toBe('api-key');
-    expect(world.codes).toEqual(['worker-not-paired']);
+    expect(world.codes).toEqual(['worker-key-run']);
     expect(await tasksOf(world, run)).toEqual([]);
     expect(calls).toEqual([]);
   });
 
-  test('with a member’s key, it is that member’s: answered for who paired the Worker only', async () => {
+  test('with a member’s key, it is refused, also for who paired the Worker', async () => {
     const world = await opened({ ...exposed, solo: false });
     const own = await pairedPeer(world, 'admin');
     world.choose(own);
     const { calls } = await connected(world, own);
-    const mine = await sentOverA2A(world, 'admin');
-    expect(await world.ending(mine)).toEqual({ status: 'completed', content: 'Four.' });
-    expect(await startedBy(world, mine)).toBe('api-key');
-    expect(calls).toHaveLength(1);
-
-    const theirs = await sentOverA2A(world, 'other-admin');
-    expect(await world.ending(theirs)).toEqual({ status: 'completed', error: NOT_PAIRED });
-    expect(world.codes).toEqual(['worker-not-paired']);
-    expect(calls).toHaveLength(1);
+    for (const key of ['admin', 'other-admin']) {
+      const run = await sentOverA2A(world, key);
+      expect(await world.ending(run)).toEqual({ status: 'completed', error: KEY_RUN });
+      expect(await startedBy(world, run)).toBe('api-key');
+      expect(await tasksOf(world, run)).toEqual([]);
+    }
+    expect(world.codes).toEqual(['worker-key-run', 'worker-key-run']);
+    expect(calls).toEqual([]);
   });
 });
 

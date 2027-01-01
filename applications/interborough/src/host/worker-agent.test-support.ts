@@ -19,7 +19,7 @@ import {
   createBrowserSignIn,
   SHARED_ORIGIN,
 } from './server-integration/browser-sign-in.test-support.ts';
-import { createWorld, type Peer } from './worker-enrollment.test-support.ts';
+import { createWorld, type Peer, type WorldOptions } from './worker-enrollment.test-support.ts';
 
 /** The model that both the Worker and the host's own key offer. */
 export const MODEL = 'gpt-4.1';
@@ -151,8 +151,11 @@ export type Answered = {
 export async function agentWorld({
   solo = false,
   providers = true,
+  timers,
 }: {
   readonly solo?: boolean;
+  /** The timers of the host's runtime, in place of real ones. */
+  readonly timers?: WorldOptions['timers'];
   /** `false` for a host with no model provider, so with no key and nothing it could ask itself. */
   readonly providers?: boolean;
 } = {}) {
@@ -190,6 +193,7 @@ export async function agentWorld({
   const people = await createBrowserSignIn([...AUTHORIZATION_SCOPES, ...BUREAU_SCOPES]);
   const world = await createWorld({
     solo,
+    ...(timers === undefined ? {} : { timers }),
     async prepare(home) {
       const bungalow = await openBungalow({
         name: 'interborough',
@@ -291,6 +295,12 @@ export async function agentWorld({
     hostAsked: provider.asked,
     hooked,
     call,
+    /** A request of `actor`'s own making, which carries what shows who they are. */
+    fetchAs: (actor: string, path: string, init: RequestInit = {}) =>
+      fetch(new URL(path, world.host().url), {
+        ...init,
+        headers: { ...Object.fromEntries(new Headers(init.headers)), ...credentialOf(actor) },
+      }),
     callTool,
     /** Writes an agent file by hand, as a person does, and has the host read it. */
     async put(id: string, text: string): Promise<void> {

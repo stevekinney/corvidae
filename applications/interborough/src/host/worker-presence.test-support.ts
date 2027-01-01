@@ -111,12 +111,17 @@ export async function pairedPeer(world: World, actor: string, label = 'laptop'):
 }
 
 /** A Worker told to give up its last pairing pairs again as itself, with a new key. */
-export async function pairAgain(world: World, machine: Peer, actor: string): Promise<void> {
+export async function pairAgain(
+  world: World,
+  machine: Peer,
+  actor: string,
+  label?: string,
+): Promise<void> {
   const stored = await world.record(machine.installationId);
   const { generation } = stored!.record;
   machine.key = newKey();
   machine.attemptId = crypto.randomUUID();
-  const { code } = await world.code(actor);
+  const { code } = await world.code(actor, label);
   expect(await pluck(machine.start(code, generation), 'json')).toEqual({ ok: true });
   expect(await pluck(machine.claim(generation + 1), 'json')).toEqual({ ok: true });
 }

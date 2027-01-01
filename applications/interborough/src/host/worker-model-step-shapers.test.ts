@@ -115,7 +115,7 @@ const issued = (world: ModelWorld) =>
     '/host/api-keys/jsonrpc',
   );
 
-/** A run that an API key issued on this install starts. The Worker isn't the key's: it is refused. */
+/** A run that an API key issued on this install starts, which no key may do on a Worker. */
 async function runOfAKey(world: ModelWorld): Promise<string> {
   const { secret } = await issued(world);
   const message = { messageId: crypto.randomUUID(), role: 'ROLE_USER', parts: [{ text: 'Hi?' }] };
@@ -128,7 +128,7 @@ async function runOfAKey(world: ModelWorld): Promise<string> {
   );
   const { id } = sent['task'] as { id: string };
   await world.ending(id);
-  expect(world.codes.splice(0)).toEqual(['worker-not-paired']);
+  expect(world.codes.splice(0)).toEqual(['worker-key-run']);
   return id;
 }
 
@@ -350,7 +350,9 @@ describe('what an API key changed on a one-person install is the key’s', () =>
 describe('with members, what somebody unknown changed is refused', () => {
   test('a workflow that is a file', async () => {
     const host = await opened({ solo: false, prepare: byHand });
-    await call(host.world, 'bureau.workflows.start', { id: 'by-hand' }, 'admin');
+    // As `admin` themselves: a run of their key is refused for that before anything else.
+    const { workflows } = host.world.host().bureau;
+    await workflows!.start('by-hand', { owner: 'team:admin' });
     expect(await refusals(host)).toEqual(['worker-not-only-yours']);
     expect(host.calls).toEqual([]);
   });
