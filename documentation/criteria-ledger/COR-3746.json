@@ -1,9 +1,9 @@
 {
   "issue": "COR-3746",
   "branch": "steve/cor-3746-one-key",
-  "checkedAt": "6ab2f0c0f2fe0e6213def67e57f85b8e5f2c8910",
+  "checkedAt": "6c8ee502b585c82042c7e4ee7b62f96351ffd06d",
   "briefVersion": "9051c944dfba",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
       "id": "AC1",
@@ -27,13 +27,13 @@
     },
     {
       "id": "AC5",
-      "status": "needs-decision",
-      "evidence": "List output, order and changes during a list: packages/credentials/src/api-key-lookup.test.ts, exit 0. One existing test fails on its pinned case count: packages/storage-node-sqlite/src/node-sqlite.integration.test.ts"
+      "status": "met-on-branch",
+      "evidence": "packages/credentials/src/api-key-lookup.test.ts, exit 0. The one existing test that changes is the contract case count in packages/storage-node-sqlite/src/node-sqlite.integration.test.ts, 60 to 63, approved by the coordinator"
     },
     {
       "id": "AC6",
-      "status": "needs-decision",
-      "evidence": "packages/storage/src/testing/bulk-read-contract.ts runs in every adapter's contract and packages/storage/src/bulk-read.test.ts covers the fallback, exit 0; its place in the shared contract is what moves the pinned count"
+      "status": "met-on-branch",
+      "evidence": "packages/storage/src/testing/bulk-read-contract.ts runs in every adapter contract and packages/storage/src/bulk-read.test.ts covers the fallback, exit 0"
     },
     {
       "id": "AC7",
