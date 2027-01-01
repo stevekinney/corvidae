@@ -288,7 +288,7 @@
                   if (copied) copyFailed = false;
                 }}>Copy secret</CopyButton
               >
-              <Button variant="secondary" onclick={() => void close()}
+              <Button size="sm" variant="secondary" onclick={() => void close()}
                 >Close and discard the secret</Button
               >
             </div>
@@ -682,7 +682,18 @@
 
   .key-row :global(.key-facts) {
     padding-block: 0;
+  }
+
+  /* The key's own label is the one strong thing in its row. */
+  .key-row :global(.key-facts dt),
+  .key-id :global(summary .cinder-_label-text) {
     font-size: var(--cinder-text-sm);
+    font-weight: var(--cinder-font-normal);
+  }
+
+  /* A full date is wider than a phone's column. */
+  .key-row :global(time) {
+    white-space: normal;
   }
 
   .key-scopes {
@@ -711,7 +722,7 @@
 
   .key-form > :global(button[type='submit']) {
     justify-self: end;
-    grid-column: -2 / -1;
+    grid-column: 1 / -1;
   }
 
   @container key-list (width >= 36rem) {
@@ -719,7 +730,8 @@
       grid-template-columns: minmax(0, 1fr) auto;
     }
 
-    .key-row > * {
+    /* Global, because the facts and an alert are drawn by other components. */
+    .key-row > :global(*) {
       grid-column: 1 / -1;
     }
 

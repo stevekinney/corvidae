@@ -15,9 +15,11 @@ afterAll(async () => {
 
 it('installs the public entries and exercises the page against durable credentials', async () => {
   using storage = new MemoryStorage();
-  // The page reads a key's state from the browser's clock, so the server's starts at the same time.
-  let clock = Date.now();
-  const cutoff = clock + 86_400_000;
+  // The first key is used a month ago, so its row shows a full date, and the rotated key retires
+  // tomorrow by the browser's clock.
+  const day = 86_400_000;
+  let clock = Date.now() - 30 * day;
+  const cutoff = Date.now() + day;
   let writes = 0;
   let reads = 0;
   const diagnostics: string[] = [];
