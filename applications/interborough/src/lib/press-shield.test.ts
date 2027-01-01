@@ -1,4 +1,4 @@
-/** The moment after the page took a question away, in which a press hits nothing (COR-3748). */
+/** The time after the page took a question away, in which a press hits nothing (COR-3748). */
 import { afterEach, beforeEach, expect, jest, test } from 'bun:test';
 
 import { shieldPresses } from './press-shield.ts';
@@ -13,34 +13,79 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-/** What reaches a button: each event it hears that was not prevented. */
+/** A button, and each event it hears. */
 function button(): { press: (event: Event) => boolean; heard: string[] } {
   const element = document.createElement('button');
   document.body.append(element);
   const heard: string[] = [];
-  for (const type of ['pointerdown', 'click', 'keydown', 'keyup']) {
+  for (const type of ['pointerdown', 'pointerup', 'click', 'keydown', 'keyup']) {
     element.addEventListener(type, () => heard.push(type));
   }
   return { press: (event) => element.dispatchEvent(event), heard };
 }
 
-const click = () => new window.Event('click', { bubbles: true, cancelable: true }) as never;
-const key = (name: string) =>
-  new window.KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }) as never;
+const pointer = (type: string) =>
+  new window.Event(type, { bubbles: true, cancelable: true }) as never;
+const key = (name: string, type = 'keydown', repeat = false) =>
+  new window.KeyboardEvent(type, { key: name, repeat, bubbles: true, cancelable: true }) as never;
 
-test('swallows a click, Enter and Space until it ends, and lets every other key through', () => {
+test('swallows a click, Enter and Space until a moment after the thing is gone, however long that takes', () => {
   const { press, heard } = button();
-  shieldPresses();
+  const gone = shieldPresses();
 
-  expect(press(click())).toBe(false);
+  jest.advanceTimersByTime(5000);
+  expect(press(pointer('click'))).toBe(false);
   expect(press(key('Enter'))).toBe(false);
   expect(press(key(' '))).toBe(false);
   expect(heard).toEqual([]);
   expect(press(key('Tab'))).toBe(true);
   expect(heard).toEqual(['keydown']);
+  press(key(' ', 'keyup'));
 
-  jest.advanceTimersByTime(500);
-  expect(press(click())).toBe(true);
+  gone();
+  jest.advanceTimersByTime(299);
+  expect(press(pointer('click'))).toBe(false);
+  jest.advanceTimersByTime(1);
+  expect(press(pointer('click'))).toBe(true);
   expect(press(key('Enter'))).toBe(true);
   expect(heard).toEqual(['keydown', 'click', 'keydown']);
+});
+
+test('swallows a press that began before the end to its own end, and lets the next one through', () => {
+  const { press, heard } = button();
+  const gone = shieldPresses();
+  gone();
+  press(pointer('pointerdown'));
+  jest.advanceTimersByTime(1000);
+  press(pointer('pointerup'));
+  press(pointer('click'));
+  expect(heard).toEqual([]);
+  press(pointer('pointerdown'));
+  press(pointer('pointerup'));
+  press(pointer('click'));
+  expect(heard).toEqual(['pointerdown', 'pointerup', 'click']);
+});
+
+test('swallows a key held from before the end until it is let go', () => {
+  const { press, heard } = button();
+  const gone = shieldPresses();
+  press(key('Enter'));
+  gone();
+  jest.advanceTimersByTime(300);
+  press(key('Enter', 'keydown', true));
+  press(key('Enter', 'keyup'));
+  expect(heard).toEqual([]);
+  press(key('Enter'));
+  expect(heard).toEqual(['keydown']);
+});
+
+test('counts from the first time it is told that the thing is gone', () => {
+  const { press, heard } = button();
+  const gone = shieldPresses();
+  gone();
+  jest.advanceTimersByTime(200);
+  gone();
+  jest.advanceTimersByTime(100);
+  press(pointer('click'));
+  expect(heard).toEqual(['click']);
 });

@@ -233,6 +233,8 @@ export const AGENT_EDITOR_COPY = {
       /** The arriving row of a document on its way in (row 43b). */
       uploading: (name: string): string => `Adding ${name}`,
       cancelUpload: 'Cancel upload',
+      /** The sticky bar's status after Save while a document is on its way in (COR-3748). */
+      saveWaits: 'Saves once the document is added',
       removeLabel: (path: string): string => `Remove ${path}`,
     },
     /** The demoted block at the foot of the form that holds the delete (row 41x). */
@@ -933,9 +935,12 @@ export const AGENT_PAGE_COPY = {
     loadFailed: 'The access settings could not be loaded.',
     invalid: 'This agent’s file has a problem, so its access cannot be changed until it is fixed.',
     forbidden: 'You may not change this agent.',
-    /** Above the table, which shows the agent as it is now, after a change it refused (COR-3748). */
+    /** Under the row whose change was refused, in the table as the agent is now (COR-3748). */
     changedElsewhere:
       'This agent was saved somewhere else, so your last change was not saved. The table shows its access as it is now.',
+    /** The same when more than one change was refused, under the last one's row. */
+    changesElsewhere:
+      'This agent was saved somewhere else, so your latest changes were not saved. The table shows its access as it is now.',
     /** The toolbar over the table (row 38l): the search, the source segments, and the allowed count. */
     toolbarLabel: 'Filter tools',
     searchLabel: 'Search tools by name',

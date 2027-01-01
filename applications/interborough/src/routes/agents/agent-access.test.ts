@@ -474,7 +474,7 @@ describe('a change', () => {
     );
   });
 
-  test('that the Bureau refuses says why above the table', async () => {
+  test('that the Bureau refuses says why at its row', async () => {
     landAt('/agents/researcher/access');
     serve({
       [UPDATE]: () => {
@@ -485,7 +485,9 @@ describe('a change', () => {
 
     await fireEvent.click(await findByRole('checkbox', { name: 'Allow Triage refunds' }));
 
-    await findByText('The definition is not valid.');
+    const reason = await findByText(/The definition is not valid\./);
+    expect(reason.closest('[data-failed]')?.getAttribute('data-failed')).toBe('triage-refunds');
+    expect(reason.textContent).toContain(copy.retry);
   });
 
   test('that is refused to the caller says they may not change the agent', async () => {
@@ -499,7 +501,7 @@ describe('a change', () => {
 
     await fireEvent.click(await findByRole('checkbox', { name: 'Allow Triage refunds' }));
 
-    await findByText(copy.forbidden);
+    await findByText(copy.forbidden, { exact: false });
   });
 
   test('over a file that changed reads it again and shows it as it is now', async () => {
@@ -525,6 +527,17 @@ describe('a change', () => {
     expect(checked('Allow Triage refunds')).toBe(false);
   });
 });
+
+/**
+ * Resolves once a press reaches the page again. Until a moment after a question that ended by itself
+ * is gone none does, so that a press meant for the question hits nothing else.
+ */
+async function pressesArrive(): Promise<void> {
+  const pressed = () =>
+    document.body.dispatchEvent(new window.Event('click', { bubbles: true, cancelable: true }));
+  expect(pressed()).toBe(false);
+  await waitFor(() => expect(pressed()).toBe(true));
+}
 
 describe('leaving the tab while a change is on its way', () => {
   /** A Bureau that holds every save until the test answers it, and how each was sent. */
@@ -637,17 +650,6 @@ describe('leaving the tab while a change is on its way', () => {
     await waitFor(() => expect(asksBeforeUnload()).toBe(false));
   });
 
-  /**
-   * Resolves once a press reaches the page again. For a moment after the question ends by itself
-   * none does, so that a press meant for the question hits nothing else.
-   */
-  async function pressesArrive(): Promise<void> {
-    const pressed = () =>
-      document.body.dispatchEvent(new window.Event('click', { bubbles: true, cancelable: true }));
-    expect(pressed()).toBe(false);
-    await waitFor(() => expect(pressed()).toBe(true));
-  }
-
   /** The tab with one change sent and a second waiting behind it. */
   async function withOneWaiting() {
     landAt('/agents/researcher/access');
@@ -744,7 +746,7 @@ describe('a change over the revision the tab holds (COR-3748)', () => {
     ]);
   });
 
-  test('is sent again over the revision as it is now when the content is the same, and shows no refusal', async () => {
+  test('that is refused over the same content is not sent again either, and goes through when it is made again', async () => {
     landAt('/agents/researcher/access');
     let revision = 7;
     const served = serve({
@@ -756,20 +758,26 @@ describe('a change over the revision the tab holds (COR-3748)', () => {
         throw faults.stale('hash-1');
       },
     });
-    const { findByRole, queryByText, getByRole } = mount();
+    const client = createQueryClient();
+    const { container, findByRole, findByText, queryByText, getByRole } = mount(undefined, client);
     const box = await findByRole('checkbox', { name: 'Allow Triage refunds' });
     // A reference document of the agent was edited, which gives the same content a new revision.
     revision = 9;
     await fireEvent.click(box);
 
+    await findByText(copy.changedElsewhere);
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    await tick();
+    expect(updatesOf(served)).toHaveLength(1);
+    expect(box).not.toBeChecked();
+    const row = container.querySelector('[data-failed="triage-refunds"]');
+    expect(row?.textContent?.trim()).toBe(copy.changedElsewhere);
+
+    await fireEvent.click(getByRole('checkbox', { name: 'Allow Triage refunds' }));
     await waitFor(() => expect(updatesOf(served)).toHaveLength(2));
     expect(updatesOf(served).map(({ params }) => params['expectedRevision'])).toEqual([7, 9]);
-    await waitFor(() =>
-      expect(
-        getByRole('checkbox', { name: 'Allow Triage refunds' }) as HTMLInputElement,
-      ).toBeChecked(),
-    );
-    expect(queryByText(copy.changedElsewhere)).toBeNull();
+    await waitFor(() => expect(queryByText(copy.changedElsewhere)).toBeNull());
+    expect(getByRole('checkbox', { name: 'Allow Triage refunds' })).toBeChecked();
   });
 
   test('that is refused over other content is not sent again, and the page says so', async () => {
@@ -782,14 +790,85 @@ describe('a change over the revision the tab holds (COR-3748)', () => {
         throw faults.stale('hash-9');
       },
     });
-    const { findByRole, findByText, getByRole } = mount();
+    const { container, findByRole, findByText, getByRole } = mount();
     await fireEvent.click(await findByRole('checkbox', { name: 'Allow Triage refunds' }));
 
-    await findByText(copy.changedElsewhere);
+    const reason = await findByText(copy.changedElsewhere);
     await waitFor(() =>
       expect(getByRole('checkbox', { name: 'Allow Lookup order' })).not.toBeChecked(),
     );
     expect(updatesOf(served)).toHaveLength(1);
+    // The same line stands at the change's own row, also now that the table is filled again.
+    expect(container.contains(reason)).toBe(true);
+    expect(reason.closest('[data-failed]')?.getAttribute('data-failed')).toBe('triage-refunds');
+  });
+
+  /** Two changes of which the first is on its way, over an agent somebody else has saved meanwhile. */
+  async function withTwoRefused() {
+    landAt('/agents/researcher/access');
+    let current = withRevision(7);
+    const answer = Promise.withResolvers<void>();
+    const served = serve({
+      'bureau.agents.definitions.get': () => current,
+      [UPDATE]: async () => {
+        await answer.promise;
+        current = withRevision(8, 'hash-9', []);
+        throw faults.stale('hash-9');
+      },
+    });
+    const view = mount();
+    await fireEvent.click(await view.findByRole('checkbox', { name: 'Allow Triage refunds' }));
+    await waitFor(() => expect(updatesOf(served)).toHaveLength(1));
+    await fireEvent.click(await view.findByRole('checkbox', { name: 'Allow Issue refund' }));
+    return { ...view, served, answer };
+  }
+
+  test('says at the last of several changes that went back that they did, until the next change', async () => {
+    const { container, answer, findByText, findByRole, queryByText } = await withTwoRefused();
+    answer.resolve();
+
+    const reason = await findByText(copy.changesElsewhere);
+    expect(reason.closest('[data-failed]')?.getAttribute('data-failed')).toBe('issue-refund');
+    await waitFor(() => expect(container.querySelectorAll('[data-failed]')).toHaveLength(1));
+    await fireEvent.click(await findByRole('checkbox', { name: 'Allow Lookup order' }));
+    await waitFor(() => expect(queryByText(copy.changesElsewhere)).toBeNull());
+  });
+
+  test('says above the table why a change went back while its row is not shown', async () => {
+    const { container, answer, findByRole, findByText } = await withTwoRefused();
+    const search = await findByRole('searchbox');
+    await fireEvent.input(search, { target: { value: 'lookup' } });
+    await waitFor(() => expect(container.querySelector('[data-tool="issue-refund"]')).toBeNull());
+    answer.resolve();
+
+    const reason = await findByText(copy.changesElsewhere);
+    expect(reason.closest('.cinder-alert')).not.toBeNull();
+    // Shown again, the row says it itself, and the page says it once.
+    await fireEvent.input(search, { target: { value: '' } });
+    await waitFor(() =>
+      expect(container.querySelector('[data-failed="issue-refund"]')?.textContent).toContain(
+        copy.changesElsewhere,
+      ),
+    );
+    await waitFor(() => expect(container.querySelectorAll('[data-refused]')).toHaveLength(1));
+  });
+
+  test('puts the focus on the reason once the question is gone, not on a control the same key presses', async () => {
+    const { container, answer, findByRole, queryByRole } = await withTwoRefused();
+    await fireEvent.click(await findByRole('tab', { name: /^Instructions/ }));
+    await findByRole('dialog', { name: copy.leave.title });
+    answer.resolve();
+
+    await waitFor(() =>
+      expect(queryByRole('dialog', { name: copy.leave.title }) === null).toBe(true),
+    );
+    await waitFor(() =>
+      expect(document.activeElement?.getAttribute('data-refused') ?? null).toBe(''),
+    );
+    expect(document.activeElement?.textContent).toContain(copy.changesElsewhere);
+    expect(container.contains(document.activeElement)).toBe(true);
+    expect(router.pathname).toBe('/agents/researcher/access');
+    await pressesArrive();
   });
 });
 

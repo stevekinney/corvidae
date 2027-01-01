@@ -18,6 +18,7 @@
   import { RETRY_LABEL } from '~/src/application/copy/views.ts';
   import { listSkills, type Skill } from '~/src/lib/bureau-skills.ts';
   import { queryKeys } from '~/src/lib/query.ts';
+  import AgentAccessFailure from './agent-access-failure.svelte';
   import AgentAccessGroupRow from './agent-access-group-row.svelte';
   import { skillGrantLocked, type AgentAccessState } from './agent-access-state.svelte.ts';
   import {
@@ -101,16 +102,11 @@
 
 <!-- The full-width line under a skill whose grant could not be saved. -->
 {#snippet failure(name: string)}
-  {@const save = form.saves.get(`skill:${name}`)}
-  {#if save?.kind === 'failed'}
+  {@const failed = form.failureOf(`skill:${name}`)}
+  {#if failed !== undefined}
     <Table.Row class="ib-access-row__failure" data-failed={name}>
       <Table.Cell colspan={5}>
-        <p class="ib-access-failure" role="alert">
-          {copy.failed(save.subject, save.restored)}
-          <button type="button" class="ib-access-failure__retry" data-changes onclick={save.retry}
-            >{copy.retry}</button
-          >
-        </p>
+        <AgentAccessFailure {form} failure={failed} />
       </Table.Cell>
     </Table.Row>
   {/if}

@@ -18,6 +18,7 @@
   import { TOOL_APPROVALS, type ToolApproval } from '~/src/lib/agent-definitions.ts';
   import { toolLine } from '~/src/lib/tool-line.ts';
   import { riskLabel, tierOf } from '~/src/routes/capabilities/capability-presentation.ts';
+  import AgentAccessFailure from './agent-access-failure.svelte';
   import {
     accessRowHeading,
     type AccessTool,
@@ -39,6 +40,7 @@
   const allowed = $derived(form.isAllowed(tool.name));
   const approval = $derived(form.approvalOf(tool.name));
   const save = $derived(form.saves.get(key));
+  const failure = $derived(form.failureOf(key));
   /** Never on a tool that declares no tier: Armorer still asks about a call it cannot classify. */
   const unclassifiedNever = $derived(
     approval === 'never' && tool.catalog !== undefined && tool.catalog.tier === null,
@@ -126,15 +128,10 @@
     </div>
   </Table.Cell>
 </Table.Row>
-{#if save?.kind === 'failed'}
+{#if failure !== undefined}
   <Table.Row class="ib-access-row__failure" data-failed={tool.name}>
     <Table.Cell colspan={5}>
-      <p class="ib-access-failure" role="alert">
-        {copy.failed(save.subject, save.restored)}
-        <button type="button" class="ib-access-failure__retry" data-changes onclick={save.retry}
-          >{copy.retry}</button
-        >
-      </p>
+      <AgentAccessFailure {form} {failure} />
     </Table.Cell>
   </Table.Row>
 {/if}

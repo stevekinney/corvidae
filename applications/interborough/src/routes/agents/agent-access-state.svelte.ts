@@ -33,9 +33,11 @@
  * An agent the page cannot write (one defined in code, or a plugin's) gets a state too, with no
  * writer, so the tab shows the same table read-only.
  */
+import { untrack } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
 
 import {
+  agentFaultOf,
   guardrailEntriesFor,
   guardrailEntryId,
   workerOf,
@@ -145,6 +147,22 @@ export type RowSave =
       /** Applies the change again and saves it. */
       readonly retry: () => void;
     };
+
+/** The last change that went back, whose row says why until the next change (COR-3748). */
+export interface AccessRefusal {
+  /** The row's key. */
+  readonly key: string;
+  /** The fault its write failed with. */
+  readonly error: unknown;
+  /** Whether more than one change went back since none was in flight. */
+  readonly several: boolean;
+}
+
+/** What a row says under it: its own failed save, the reason the last change went back, or both. */
+export interface AccessFailure {
+  readonly save: Extract<RowSave, { kind: 'failed' }> | undefined;
+  readonly refusal: AccessRefusal | undefined;
+}
 
 /** What one change's write came to. */
 export type SaveOutcome =
@@ -278,6 +296,13 @@ export class AgentAccessState {
   spendRunApplied = $state('');
   /** Each row's own save, by the row's key; a row with no entry is at rest. */
   readonly saves = new SvelteMap<string, RowSave>();
+  /**
+   * The last change that went back, until the next change. The tab hands it on to the state it
+   * fills the table with again.
+   */
+  refusal = $state.raw<AccessRefusal | undefined>();
+  /** How many rows show {@link refusal} now: none while its row is folded, filtered out or gone. */
+  #refusalShown = $state(0);
 
   private constructor(
     detail: AgentDetail,
@@ -542,6 +567,30 @@ export class AgentAccessState {
   }
 
   /**
+   * What the row with `key` says under it. A change refused because the agent was saved somewhere
+   * else can't be tried again over the state that replaced it, so only the last one says anything.
+   */
+  failureOf(key: string): AccessFailure | undefined {
+    const row = this.saves.get(key);
+    const save =
+      row?.kind === 'failed' && agentFaultOf(row.error).kind !== 'stale' ? row : undefined;
+    const refusal = this.refusal?.key === key ? this.refusal : undefined;
+    return save === undefined && refusal === undefined ? undefined : { save, refusal };
+  }
+
+  /** Told by the row that shows {@link refusal}; call what it returns when the row no longer does. */
+  showRefusal(): () => void {
+    untrack(() => (this.#refusalShown += 1));
+    return () => (this.#refusalShown -= 1);
+  }
+
+  /** What the last change that went back says when no row shows it. */
+  get failureElsewhere(): AccessFailure | undefined {
+    if (this.refusal === undefined || this.#refusalShown > 0) return undefined;
+    return this.failureOf(this.refusal.key);
+  }
+
+  /**
    * Applies one change and saves it at once, after any write already waiting. The row reads
    * `saving` until its write answers, and `failed`, with its change undone, when it fails and no
    * later change of the row waits. The promise never rejects: it resolves with what the write came
@@ -550,6 +599,7 @@ export class AgentAccessState {
   change(change: AccessChange): Promise<SaveOutcome> {
     change.apply();
     if (!this.editable) return Promise.resolve({ kind: 'unchanged' });
+    this.refusal = undefined;
     if (!this.busy) this.#lastKeys.clear();
     this.#lastKeys.add(change.key);
     this.saves.set(change.key, { kind: 'saving' });
@@ -617,6 +667,8 @@ export class AgentAccessState {
         void this.change(change);
       },
     });
+    const wentBack = [...this.#lastKeys].filter((last) => this.saves.get(last)?.kind === 'failed');
+    this.refusal = { key, error, several: wentBack.length > 1 };
   }
 
   /**
