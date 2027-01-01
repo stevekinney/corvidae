@@ -53,10 +53,15 @@ afterEach(() => {
 /**
  * A Bureau whose thread ends in a failed run. `script` says how each run a retry starts goes:
  * it answers, it fails before it writes, or it is still going when the page looks for it, and then
- * answers (`goes`) or fails once the test lets it (`breaks`).
+ * answers (`goes`) or fails once the test lets it, which its stream says (`breaks`) or not, because
+ * the connection dropped (`drops`).
  */
-function bureau(rows: readonly Row[], ...script: ('answers' | 'fails' | 'goes' | 'breaks')[]) {
+function bureau(
+  rows: readonly Row[],
+  ...script: ('answers' | 'fails' | 'goes' | 'breaks' | 'drops')[]
+) {
   const breaking = new Set<string>();
+  const dropping = new Set<string>();
   const state = {
     /** Settles when the run the page watches fails, which a real model takes its time to do. */
     failing: Promise.withResolvers<void>(),
@@ -104,7 +109,8 @@ function bureau(rows: readonly Row[], ...script: ('answers' | 'fails' | 'goes' |
       status: next === 'answers' ? 'completed' : next === 'fails' ? 'failed' : 'running',
     };
     state.runs.push(run);
-    if (next === 'breaks') breaking.add(run.id);
+    if (next === 'breaks' || next === 'drops') breaking.add(run.id);
+    if (next === 'drops') dropping.add(run.id);
     if (next === 'answers') state.thread.push(reply(run.id));
     return run.id;
   };
@@ -166,6 +172,10 @@ function bureau(rows: readonly Row[], ...script: ('answers' | 'fails' | 'goes' |
           controller.enqueue(line({ type: 'MESSAGES_SNAPSHOT', messages: opened }));
           await state.failing.promise;
           run.status = 'failed';
+          if (dropping.has(run.id)) {
+            controller.error(new TypeError('The network connection was lost.'));
+            return;
+          }
           controller.enqueue(
             line({ type: 'RUN_ERROR', message: 'The model provider dropped the connection.' }),
           );
@@ -422,6 +432,39 @@ describe('Retry on a turn whose run failed', () => {
     expect(session.retryUnread).toBe(true);
 
     // Reconnect reads that run, and Stop then ends it like any other.
+    state.unreadable = false;
+    await session.reconnect();
+    expect(session.failure).toBeUndefined();
+    expect(session.retryUnread).toBe(false);
+  });
+
+  // The page still holds the ID of a run whose connection dropped, for a Stop while it reconnects.
+  test('cancels no run that dropped and then failed, when another tab’s run is the one to stop', async () => {
+    const { state, open } = bureau([QUESTION], 'drops');
+    const session = await open();
+    await session.retryTurn();
+    await waitUntil(() => session.streaming, { message: 'the page to watch its run' });
+    state.failing.resolve();
+    await waitUntil(() => failedStopNoteId(session.conversation) === 'stopped:run-2', {
+      message: 'the page to read that the dropped run failed',
+    });
+    // Both tabs press Retry, and the other tab's is first.
+    state.runs.push({ id: 'run-3', status: 'running' });
+    state.refuses = refusal('run-not-resumable');
+    state.unreadableOnceSent = true;
+    state.cancels = true;
+    await session.retryTurn();
+    await waitUntil(() => session.retryUnread && session.reconnectAttempt > 0, {
+      message: 'the run of the other tab to be out of reach',
+    });
+
+    await session.adapter.stopGenerating!('row');
+
+    expect(state.cancelled).toEqual([]);
+    expect(session.failure).toBe(CHAT_COPY.stopLine.stopFailed);
+    expect(session.failureOfStop).toBe(true);
+    expect(session.retryUnread).toBe(true);
+
     state.unreadable = false;
     await session.reconnect();
     expect(session.failure).toBeUndefined();

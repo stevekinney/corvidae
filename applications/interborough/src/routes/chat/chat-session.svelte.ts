@@ -2437,7 +2437,9 @@ export class ChatSessionState {
     this.#setRetryFailures(0);
     this.stopping = true;
     try {
-      const cancelled = await this.#wiring.cancelDroppedRun(unread);
+      // Without its ID, the run to stop is not one this page watched, so none of those is cancelled.
+      const unknown = this.#retryUnread && unread === undefined;
+      const cancelled = unknown ? undefined : await this.#wiring.cancelDroppedRun(unread);
       if (generation !== this.#retryGeneration || this.#abort.signal.aborted) return;
       // No run known to cancel (the page never read one before the reads failed) is no stop either.
       if (cancelled !== true) {
