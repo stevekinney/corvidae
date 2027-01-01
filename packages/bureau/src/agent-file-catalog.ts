@@ -2261,9 +2261,15 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
       savedBy: saver?.savedBy ?? null,
       textUnread: saver?.textUnread,
       owner,
-      ...(retainedRevisions === undefined
-        ? {}
-        : { retainedRevisions: () => retainedRevisions(id) }),
+      retainedRevisions: async () => {
+        const kept = new Set((await retainedRevisions?.(id)) ?? []);
+        // What a later change of the text is compared with (COR-3736).
+        if (options.workerFileAgents?.onlyOwnersWords() !== true) return kept;
+        const saved = await versionStore.list(id);
+        const last = await lastSavedByPerson(id, saved);
+        if (last !== undefined) kept.add(last.revision);
+        return kept;
+      },
     };
   }
 
@@ -2653,9 +2659,21 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
     }));
   }
 
+  /** COR-3736 — the newest of `versions`, which are newest first, that a person saved. */
+  async function lastSavedByPerson(
+    id: string,
+    versions: readonly AgentVersionRecord[],
+  ): Promise<AgentVersionRecord | undefined> {
+    for (const version of versions) {
+      const key = definitionEditorKey('agent', id, version.revision);
+      if ((await editors.read(key, version.hash))?.by === 'person') return version;
+    }
+    return undefined;
+  }
+
   /**
    * COR-3736 — whether the text of `versions[index]` was saved here: by a save whose author is
-   * recorded, or by one over text that was saved here itself. `versions` are newest first. A version
+   * recorded, or by one that says its text was read. `versions` are newest first. A version
    * made because a document or a guardrail changed holds the text of the one before it.
    */
   async function textSavedHere(
@@ -2667,7 +2685,7 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
     if (definition === undefined) return false;
     for (const version of versions.slice(index)) {
       if (changedDefinitionKeys(version.definition, definition).length > 0) return false;
-      if (version.savedBy !== null && version.textUnread !== true) return true;
+      if (version.savedBy !== null && version.textUnread === false) return true;
       const key = definitionEditorKey('agent', id, version.revision);
       if ((await editors.read(key, version.hash)) !== undefined) return true;
     }
@@ -2693,20 +2711,19 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
       const settled =
         newest !== undefined && changedDefinitionKeys(newest.definition, definition).length === 0;
       if (settled && (await textSavedHere(id, saved, 0))) return undefined;
-      for (const { revision, hash, savedAt, definition: last } of saved) {
-        const editor = await editors.read(definitionEditorKey('agent', id, revision), hash);
-        if (editor?.by !== 'person') continue;
-        const changed = changedDefinitionKeys(last, definition);
-        if (changed.length === 0) return undefined;
-        // `examples` are the file's own: no operation writes them, so none can be compared.
-        if (changed.includes('examples')) {
-          return { ...whole, lastSaved: { revision, savedAt, text: null } };
-        }
-        return {
-          text: textOfDefinition(definition),
-          lastSaved: { revision, savedAt, text: textOfDefinition(last) },
-        };
+      const last = await lastSavedByPerson(id, saved);
+      if (last === undefined) return whole;
+      const changed = changedDefinitionKeys(last.definition, definition);
+      if (changed.length === 0) return undefined;
+      const { revision, savedAt } = last;
+      // `examples` are the file's own: no operation writes them, so none can be compared.
+      if (changed.includes('examples')) {
+        return { ...whole, lastSaved: { revision, savedAt, text: null } };
       }
+      return {
+        text: textOfDefinition(definition),
+        lastSaved: { revision, savedAt, text: textOfDefinition(last.definition) },
+      };
     } catch (error) {
       if (!closing) options.diagnose(`Could not read who saved the text of "${id}".`, error);
     }
@@ -2805,12 +2822,14 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
     recordEditor: (id, hash, savedBy, read) => recordEditor(id, hash, editorOfActor(savedBy), read),
     documentsSavedBy: (id, savedBy, hash) => documentsSavedBy(id, editorOfActor(savedBy), hash),
     textRead,
-    async copyRead(from, savedBy) {
+    async copyRead(from, savedBy, readHash) {
       const only = options.workerFileAgents?.onlyOwnersWords() === true;
-      if (!only || isNamespacedIdentifier(from)) return { read: true, named: true };
+      const shipped = from !== undefined && isNamespacedIdentifier(from);
+      if (!only || shipped) return { read: true, named: true };
       await refresh();
-      const hash = directoryWatcher.entries().get(from)?.hash;
-      if (hash === undefined) return { read: true, named: true };
+      const hash = from === undefined ? undefined : directoryWatcher.entries().get(from)?.hash;
+      if (readHash !== undefined && readHash !== hash) return { read: false, named: false };
+      if (from === undefined || hash === undefined) return { read: true, named: true };
       return {
         read: await textRead(from, hash, undefined),
         named: (await documentsSavedBy(from, editorOfActor(savedBy), hash)) !== undefined,

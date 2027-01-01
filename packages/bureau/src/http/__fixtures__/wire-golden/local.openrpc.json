@@ -12404,6 +12404,15 @@
           }
         },
         {
+          "name": "copyOfHash",
+          "required": false,
+          "schema": {
+            "description": "The `hash` of the file the copy was made from, as the caller read it. Where the agent named by `copyOf` has another file by the time of the save, the copy is written and records no author, and its text is still to be read. Left out, the copy is taken to be of the file that agent has.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
           "name": "definition",
           "required": true,
           "schema": {
@@ -12927,6 +12936,10 @@
             },
             "id": {
               "type": "string"
+            },
+            "warning": {
+              "description": "What the save leaves for a person to do: one sentence, for a file that holds text from outside Interborough which the save didn’t say was shown. Absent otherwise.",
+              "type": "string"
             }
           },
           "required": [
@@ -12951,6 +12964,11 @@
           "copyOf": {
             "description": "The identifier of the agent this definition is a copy of, which is not stored. A copy of a Codex agent that keeps its `codex.billing` is saved while Codex uses the other payer. A source that is missing, that the caller cannot read, or that names another `billing` changes nothing. Where a paired Worker runs only what the person who paired it saved, a copy of a file agent records its author only when they are the recorded author of the whole file it copies.",
             "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "copyOfHash": {
+            "description": "The `hash` of the file the copy was made from, as the caller read it. Where the agent named by `copyOf` has another file by the time of the save, the copy is written and records no author, and its text is still to be read. Left out, the copy is taken to be of the file that agent has.",
             "minLength": 1,
             "type": "string"
           },
@@ -14038,6 +14056,10 @@
             },
             "id": {
               "type": "string"
+            },
+            "warning": {
+              "description": "What the save leaves for a person to do: one sentence, for a file that holds text from outside Interborough which the save didn’t say was shown. Absent otherwise.",
+              "type": "string"
             }
           },
           "required": [
@@ -14660,6 +14682,10 @@
               "type": "string"
             },
             "path": {
+              "type": "string"
+            },
+            "warning": {
+              "description": "What the save leaves for a person to do: one sentence, for a file that holds text from outside Interborough which the save didn’t say was shown. Absent otherwise.",
               "type": "string"
             }
           },
@@ -16180,6 +16206,10 @@
               "type": "string"
             },
             "id": {
+              "type": "string"
+            },
+            "warning": {
+              "description": "What the save leaves for a person to do: one sentence, for a file that holds text from outside Interborough which the save didn’t say was shown. Absent otherwise.",
               "type": "string"
             }
           },
@@ -19482,6 +19512,10 @@
                   "type": "null"
                 }
               ]
+            },
+            "warning": {
+              "description": "What the save leaves for a person to do: one sentence, for a file that holds text from outside Interborough which the save didn’t say was shown. Absent otherwise.",
+              "type": "string"
             }
           },
           "required": [

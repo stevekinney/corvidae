@@ -16,7 +16,8 @@
  * - `savedBy`: the principal that saved it through the writer (`create`, `update`, or a restore),
  *   or `null` for an edit made outside the writer that the directory watcher found;
  * - `textUnread` (COR-3736): `true` for a save over text that a hand put in the file, by somebody
- *   who didn't say it was shown to them. Absent otherwise;
+ *   who didn't say it was shown to them, and `false` for any other save. Absent for an edit the
+ *   directory watcher found, and for a save that says nothing of it;
  * - `owner`: the owner of record of the agent (v1 is single-user, and every new record carries
  *   its owner so a later release can add users without migrating this family);
  * - `definition`: the whole definition, validated on read (`agentFileDefinitionSchema`). It holds
@@ -85,9 +86,10 @@ export interface AgentVersionRecord {
   readonly savedBy: string | null;
   /**
    * COR-3736 — `true` when the version still holds text that a hand put in the file and that whoever
-   * saved it didn't say they were shown.
+   * saved it didn't say they were shown, and `false` when it holds none. Absent, nothing says so, and
+   * only a recorded author vouches for the text.
    */
-  readonly textUnread?: true;
+  readonly textUnread?: boolean;
   /** The owner of record of the agent when the version was saved. */
   readonly owner: string;
   /** The definition as of this revision. */
@@ -105,7 +107,7 @@ export interface AgentVersionInput {
   readonly referenceDigests?: readonly AgentReferenceDigest[] | undefined;
   readonly savedAt: string;
   readonly savedBy: string | null;
-  /** Recorded only when `true`: see {@link AgentVersionRecord.textUnread}. */
+  /** Set for each save: see {@link AgentVersionRecord.textUnread}. */
   readonly textUnread?: boolean | undefined;
   readonly owner: string;
   /**
@@ -152,7 +154,7 @@ export function encodeAgentVersion(record: AgentVersionRecord): string {
     hash: record.hash,
     savedAt: record.savedAt,
     savedBy: record.savedBy,
-    ...(record.textUnread === true ? { textUnread: true } : {}),
+    ...(record.textUnread === undefined ? {} : { textUnread: record.textUnread }),
     owner: record.owner,
     definition: record.definition,
     ...(record.referenceDigests === undefined || record.referenceDigests.length === 0
@@ -218,7 +220,7 @@ export function parseAgentVersion(text: string | null): AgentVersionRecord | und
     hash,
     savedAt,
     savedBy,
-    ...(value['textUnread'] === true ? { textUnread: true } : {}),
+    ...(typeof value['textUnread'] === 'boolean' ? { textUnread: value['textUnread'] } : {}),
     owner,
     definition: definition.data as AgentFileDefinition,
     ...(digests === undefined || digests.data.length === 0

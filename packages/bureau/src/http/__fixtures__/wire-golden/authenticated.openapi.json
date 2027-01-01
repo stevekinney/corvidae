@@ -14,6 +14,10 @@
           },
           "id": {
             "type": "string"
+          },
+          "warning": {
+            "description": "What the save leaves for a person to do: one sentence, for a file that holds text from outside Interborough which the save didn’t say was shown. Absent otherwise.",
+            "type": "string"
           }
         },
         "required": [
@@ -1701,6 +1705,22 @@
         },
         "required": [
           "runId"
+        ],
+        "type": "object"
+      },
+      "BureauWorkflowsCreateOutput": {
+        "additionalProperties": false,
+        "properties": {
+          "hash": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "hash"
         ],
         "type": "object"
       },

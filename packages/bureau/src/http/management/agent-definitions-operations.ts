@@ -516,7 +516,16 @@ async function refuseHiddenModel(
   throw new AgentFileError(seen.code, seen.message);
 }
 
-const writeResultSchema = z.object({ id: z.string(), hash: z.string() });
+const writeResultSchema = z.object({
+  id: z.string(),
+  hash: z.string(),
+  warning: z
+    .string()
+    .optional()
+    .describe(
+      'What the save leaves for a person to do: one sentence, for a file that holds text from outside Interborough which the save didn’t say was shown. Absent otherwise.',
+    ),
+});
 
 /** COR-3670 — the state of the documents a save is made over, as a read returned it. */
 const expectedReferencesInput = z
@@ -694,7 +703,10 @@ function detailView(
             text: readsDocuments ? content : null,
           })),
     textChange:
-      detail.textChange === undefined || !readsDocuments
+      detail.textChange === undefined ||
+      !readsDocuments ||
+      // A file with something wrong in it is put right first.
+      (detail.problem !== undefined && detail.problem.code !== 'needs-setup')
         ? null
         : { text: detail.textChange.text, lastSaved: detail.textChange.lastSaved },
   };
@@ -891,6 +903,11 @@ const createInput = z.object({
     .describe(
       'The identifier of the agent this definition is a copy of, which is not stored. A copy of a Codex agent that keeps its `codex.billing` is saved while Codex uses the other payer. A source that is missing, that the caller cannot read, or that names another `billing` changes nothing. Where a paired Worker runs only what the person who paired it saved, a copy of a file agent records its author only when they are the recorded author of the whole file it copies.',
     ),
+  copyOfHash: hash
+    .optional()
+    .describe(
+      'The `hash` of the file the copy was made from, as the caller read it. Where the agent named by `copyOf` has another file by the time of the save, the copy is written and records no author, and its text is still to be read. Left out, the copy is taken to be of the file that agent has.',
+    ),
   expectedReferences: expectedReferencesInput,
 });
 
@@ -947,6 +964,7 @@ export const agentDefinitionsCreateOperation = defineOperation<
         hides: await host.hiddenModels(principal),
         expectedReferences: input.expectedReferences,
         ...readableSource(host, principal, input.copyOf),
+        copyOfHash: input.copyOfHash,
       });
       await audit(host, principal, 'agent.created', result);
       return result;
@@ -1147,7 +1165,7 @@ export const agentDefinitionsUpdateOperation = defineOperation<
 });
 
 const deleteInput = z.object({ id: agentIdentifier, expectedHash: hash, dryRun: dryRunField });
-const deleteAnswer = orDryRun(writeResultSchema);
+const deleteAnswer = orDryRun(writeResultSchema.omit({ warning: true }));
 
 export const agentDefinitionsDeleteOperation = defineOperation<
   typeof deleteInput,

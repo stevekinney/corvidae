@@ -152,8 +152,8 @@
     "$.tools[].userApprovals.*",
     "$.tools[].users"
   ],
-  "output:bureau.agents.definitions.addreference": ["$.hash", "$.id", "$.path"],
-  "output:bureau.agents.definitions.create": ["$.hash", "$.id"],
+  "output:bureau.agents.definitions.addreference": ["$.hash", "$.id", "$.path", "$.warning"],
+  "output:bureau.agents.definitions.create": ["$.hash", "$.id", "$.warning"],
   "output:bureau.agents.definitions.delete": [
     "$|anyOf[0].dryRun",
     "$|anyOf[0].effects",
@@ -166,7 +166,7 @@
     "$|anyOf[1].hash",
     "$|anyOf[1].id"
   ],
-  "output:bureau.agents.definitions.duplicate": ["$.dropped", "$.hash", "$.id"],
+  "output:bureau.agents.definitions.duplicate": ["$.dropped", "$.hash", "$.id", "$.warning"],
   "output:bureau.agents.definitions.get": [
     "$.a2a",
     "$.codeDefinition",
@@ -267,6 +267,12 @@
     "$.source",
     "$.state",
     "$.text",
+    "$.textChange",
+    "$.textChange|anyOf[0].lastSaved",
+    "$.textChange|anyOf[0].lastSaved|anyOf[0].revision",
+    "$.textChange|anyOf[0].lastSaved|anyOf[0].savedAt",
+    "$.textChange|anyOf[0].lastSaved|anyOf[0].text",
+    "$.textChange|anyOf[0].text",
     "$.unavailable",
     "$.unavailable|anyOf[0].code",
     "$.unavailable|anyOf[0].message",
@@ -374,7 +380,7 @@
     "$.revisions[].hash",
     "$.revisions[].lastRunAt"
   ],
-  "output:bureau.agents.definitions.update": ["$.hash", "$.id"],
+  "output:bureau.agents.definitions.update": ["$.hash", "$.id", "$.warning"],
   "output:bureau.agents.disable": [
     "$|anyOf[0].dryRun",
     "$|anyOf[0].effects",
@@ -559,7 +565,7 @@
     "$.versions[].savedBy",
     "$.versions[].summary"
   ],
-  "output:bureau.agents.versions.restore": ["$.hash", "$.id", "$.revision"],
+  "output:bureau.agents.versions.restore": ["$.hash", "$.id", "$.revision", "$.warning"],
   "output:bureau.assets.get": [
     "$.access",
     "$.assetId",

@@ -176,7 +176,7 @@ export function createAgentRevisionStore(options: AgentRevisionStoreOptions): Ag
       hash: next.hash,
       savedAt: version.savedAt,
       savedBy: version.savedBy,
-      ...(version.textUnread === true ? { textUnread: true as const } : {}),
+      ...(version.textUnread === undefined ? {} : { textUnread: version.textUnread }),
       owner: version.owner,
       definition: version.definition,
       ...(version.referenceDigests === undefined

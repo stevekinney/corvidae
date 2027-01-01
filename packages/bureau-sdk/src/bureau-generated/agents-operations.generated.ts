@@ -13,6 +13,7 @@ import type {
   SharedDigestPath_5b1ce5e6,
   SharedDryRunEffectsTarget_b07628bd,
   SharedDryRunExpectedHashId_50848f66,
+  SharedHashIdWarning_a5f12913,
   SharedHashId_cce87f20,
   SharedIdName_c56172fc,
 } from './shared-operation-types.generated.ts';
@@ -90,17 +91,23 @@ export type AgentsOperationTypes = {
       readonly id: string;
       readonly name: string;
     };
-    readonly output: { readonly hash: string; readonly id: string; readonly path: string };
+    readonly output: {
+      readonly hash: string;
+      readonly id: string;
+      readonly path: string;
+      readonly warning?: string;
+    };
     readonly faults: 'Conflict' | 'InvalidParams' | 'NotFound' | 'StaleRevision' | 'Unprocessable';
   };
   'bureau.agents.definitions.create': {
     readonly input: {
       readonly copyOf?: string;
+      readonly copyOfHash?: string;
       readonly definition: SharedA2aApprovalsCard_d6c3c720;
       readonly expectedReferences?: ReadonlyArray<SharedDigestPath_5b1ce5e6>;
       readonly id: string;
     };
-    readonly output: SharedHashId_cce87f20;
+    readonly output: SharedHashIdWarning_a5f12913;
     readonly faults:
       'Conflict' | 'Forbidden' | 'InvalidParams' | 'Unprocessable' | 'UnsupportedCapability';
   };
@@ -118,6 +125,7 @@ export type AgentsOperationTypes = {
       >;
       readonly hash: string;
       readonly id: string;
+      readonly warning?: string;
     };
     readonly faults:
       | 'Conflict'
@@ -261,7 +269,7 @@ export type AgentsOperationTypes = {
       readonly id: string;
       readonly shownHash?: string;
     };
-    readonly output: SharedHashId_cce87f20;
+    readonly output: SharedHashIdWarning_a5f12913;
     readonly faults:
       | 'Conflict'
       | 'Forbidden'
@@ -386,6 +394,7 @@ export type AgentsOperationTypes = {
       readonly hash: string;
       readonly id: string;
       readonly revision: number | null;
+      readonly warning?: string;
     };
     readonly faults:
       | 'Conflict'

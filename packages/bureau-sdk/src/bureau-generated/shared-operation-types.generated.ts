@@ -877,6 +877,11 @@ export type SharedFireIdKindManual_6d6cbe8c = {
   readonly manual?: true;
   readonly scheduleId: string;
 };
+export type SharedHashIdWarning_a5f12913 = {
+  readonly hash: string;
+  readonly id: string;
+  readonly warning?: string;
+};
 export type SharedHashId_cce87f20 = { readonly hash: string; readonly id: string };
 export type SharedIdKind_b45ae666 = {
   readonly id: string;

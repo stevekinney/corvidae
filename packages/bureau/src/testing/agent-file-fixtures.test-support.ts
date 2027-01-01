@@ -151,6 +151,8 @@ export interface AgentFileFixtureOptions {
   readonly ownerGuardrails?: AgentFileCatalogOptions['ownerGuardrails'];
   /** The model policy in force (COR-1980), read on every write; none by default, so nothing is denied. */
   readonly modelPolicy?: () => BureauModelPolicyOptions | undefined;
+  /** The host's Workers (COR-3670); none by default. */
+  readonly workerFileAgents?: AgentFileCatalogOptions['workerFileAgents'];
 }
 
 export async function createAgentFileFixture(
@@ -210,6 +212,9 @@ export async function createAgentFileFixture(
     ...(options.contributions === undefined ? {} : { contributions: options.contributions }),
     ...(options.ownerGuardrails === undefined ? {} : { ownerGuardrails: options.ownerGuardrails }),
     ...(options.modelPolicy === undefined ? {} : { modelPolicy: options.modelPolicy }),
+    ...(options.workerFileAgents === undefined
+      ? {}
+      : { workerFileAgents: options.workerFileAgents }),
     ...(options.revisionStore === undefined ? {} : { revisionStore: options.revisionStore }),
     ...(options.renameStore === undefined ? {} : { renameStore: options.renameStore }),
     ...(options.retainedRevisions === undefined
