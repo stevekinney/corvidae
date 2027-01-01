@@ -220,6 +220,21 @@ describe('the new answer shows', () => {
     await settled(session);
   });
 
+  test('as another tab replaced it since, when that came before the read', async () => {
+    const { state, session } = await open();
+    state.reads = once(new Promise(() => {}));
+    await session.regenerateAnswer('a1');
+    await waitUntil(() => state.readCount === 2, { message: 'the read to be out' });
+    const newest = 'The answer another tab asked for.';
+    state.thread = state.thread.map((row) => (row.id === 'a1' ? { ...row, content: newest } : row));
+
+    await session.regenerateAnswer('a1');
+
+    await waitUntil(() => session.regeneration === undefined, { message: 'the answer to show' });
+    expect(shown(session)).toBe(newest);
+    expect(state.commands).toHaveLength(1);
+  });
+
   test('though what the thread waits on could not be read after it', async () => {
     const { state, session } = await open();
     state.joins = () => Promise.reject(lost());
