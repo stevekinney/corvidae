@@ -41,8 +41,12 @@ export function describeBulkRead(name: string, create: () => Storage | Promise<S
       using storage = await create();
       const key = 'many:\ud800';
       await storage.put(key, bytes('surrogate'));
-      expect(await storage.get(key)).toEqual(bytes('surrogate'));
-      expect(await storageGetMany(storage, [key])).toEqual([bytes('surrogate')]);
+      // Stores differ on which of these are one key, so each is compared with its single read.
+      const asked = [key, 'many:\udbff', 'many:\ufffd', 'many:\ufffd\ufffd\ufffd', key];
+      const single: (Uint8Array | null)[] = [];
+      for (const each of asked) single.push(await storage.get(each));
+      expect(single[0]).toEqual(bytes('surrogate'));
+      expect(await storageGetMany(storage, asked)).toEqual(single);
     });
 
     it('answers more keys than one statement takes', async () => {

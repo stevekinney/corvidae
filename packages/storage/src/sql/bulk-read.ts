@@ -26,8 +26,8 @@ export function bulkReadBlocks(keys: readonly string[]): string[][] {
  * One value per entry of `keys`, in that order: `null` for a key that `found` lacks, and a copy of
  * its own for each repeat of a key, as separate reads would give.
  *
- * A database stores a key as well-formed text, with U+FFFD for each lone surrogate, and answers
- * with the stored key, so that is the key a value is found by.
+ * SQLite, D1 and PostgreSQL drivers send a key as well-formed text, with U+FFFD for each lone
+ * surrogate, and answer with the stored key, so that is the key a value is found by.
  */
 export function valuesInKeyOrder(
   keys: readonly string[],
