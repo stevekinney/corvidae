@@ -51,6 +51,7 @@ describe('timer sources', () => {
         [validKey, encode('workflow-2')],
       ]),
       storage,
+      () => undefined,
     );
 
     expect(result).toEqual({
@@ -78,6 +79,7 @@ describe('timer sources', () => {
         [validKey, encode('workflow-2')],
       ]),
       storage,
+      () => undefined,
     );
 
     expect(result).toEqual({

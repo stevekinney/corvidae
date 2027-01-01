@@ -73,7 +73,7 @@ It resolves to one of three shapes:
 
 ### Cancel only what you decided on
 
-`engine.cancel(workflowId)` ends a workflow whichever engine runs it, including one that took it up after you looked. To cancel only the run you looked at, pass what you read:
+`engine.cancel(workflowId)` ends a workflow whichever engine runs it, including one that took it up after you looked. To leave a run alone that another engine took up, or launched, after you looked, pass what you read:
 
 ```typescript
 const state = await engine.get(workflowId);
@@ -85,10 +85,13 @@ if (state !== null && claim?.heldByAnyProcess !== true) {
   if (outcome.status === 'changed') {
     // Another engine has the workflow, or it moved on. Nothing was written: look again.
   }
+  // An owner whose claim had expired and that renewed it since is not told apart: its run ended.
 }
 ```
 
-The status and the claim are conditions of the batch that ends the workflow. An engine that takes a workflow raises its `epoch`, and a renewal keeps it. An engine that prepared a workflow launches it under the same epoch, which is why the status counts as well. A `claimEpoch` of `null` requires that no claim is recorded, as `claimHolder` reads after a release. A workflow that has ended answers `already-terminal`, as it does without the condition.
+The status and the claim are conditions of the batch that ends the workflow. After `changed`, nothing was written and the workflow goes on, in this engine as in any other, whichever ownership mode they use. An engine that takes a workflow raises its `epoch`. An engine that prepared a workflow launches it under the same epoch, which is why the status counts as well. A `claimEpoch` of `null` requires that no claim is recorded, as `claimHolder` reads after a release. A workflow that has ended answers `already-terminal`, and one that does not exist throws, as they do without the condition.
+
+**A renewal is not detected.** It keeps the epoch. If you read an expired claim and its owner was only slow, the owner can renew it before your cancel, and the cancel then ends a run that its owner has just resumed. An expired claim says that an owner is late, not that it is gone. Where that matters, let an engine take the workflow over, which raises the epoch, before you decide to end it.
 
 ### Host-driven maintenance
 

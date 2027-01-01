@@ -4,8 +4,8 @@
  *
  * The condition is part of the batch that ends the run. A cancel without one stops the run in this
  * process before it writes. This one may turn out to change nothing, so it stops the run here only
- * once the record it is about to replace has the expected status and this engine's own claim, if it
- * has one, is the expected one.
+ * once the record it is about to replace has the expected status and this engine's own claim is the
+ * expected one, or it has none and none is expected. Every other run is stopped once its end is stored.
  *
  * @module core/engine/termination/conditional-cancel
  */
@@ -22,7 +22,7 @@ export type CancelGuard = {
   readonly condition: ConditionalBatchCondition;
   /** Whether `state` has another status than the expected one. */
   readonly refuses: (state: WorkflowState) => boolean;
-  /** Stops the run in this process, unless this engine holds a claim that is not the expected one. */
+  /** Stops the run in this process if this engine's own claim, or its lack of one, is the expected one. */
   readonly stopIfExpected: () => void;
   /** Stops the run in this process, once its end is stored. */
   readonly stop: () => void;
@@ -67,7 +67,7 @@ export function guardCancel(
     },
     stopIfExpected: () => {
       const own = internals.workflowClaimRegistry?.currentEpoch(workflowId) ?? null;
-      if (own === null || own === expected.claimEpoch) stop();
+      if (own === expected.claimEpoch) stop();
     },
     stop,
     claimChanged: async () =>

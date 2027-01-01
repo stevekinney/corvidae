@@ -1,7 +1,11 @@
 import { describe, expect, it, jest, spyOn } from 'bun:test';
 
 import { MemoryStorage, type ScanOptions } from '@lostgradient/storage';
-import { advanceTimersByTime, useFakeTimers } from '@lostgradient/testing/fake-timers';
+import {
+  advanceTimersByTime,
+  useFakeTimers,
+  waitForCondition,
+} from '@lostgradient/testing/fake-timers';
 import { Engine } from '../engine.ts';
 import type { CleanupWarningEvent } from '../events.ts';
 import { Scheduler } from './scheduler-class.ts';
@@ -14,43 +18,52 @@ function createScheduler(pollIntervalMs: number): Scheduler {
 /** A storage whose scans fail while it is away. */
 class LeavingStorage extends MemoryStorage {
   away = false;
+  refused = 0;
 
   override async *scan(prefix: string, options?: ScanOptions): AsyncIterable<[string, Uint8Array]> {
-    if (this.away) throw new Error('The store could not be reached');
+    if (this.away) {
+      this.refused += 1;
+      throw new Error('The store could not be reached');
+    }
     yield* super.scan(prefix, options);
   }
 }
 
 describe('a poll that cannot read its storage', () => {
   // An unhandled rejection ends the process, and with it everything that waits for the storage.
-  it('hands its failure on, and a later poll delivers the timer', async () => {
-    useFakeTimers(Date.UTC(2026, 0, 1));
+  it('is told of once when the storage goes and once when it is back, and the timer fires then', async () => {
     const storage = new LeavingStorage();
     const fired: string[] = [];
-    const failures: unknown[] = [];
+    const warnings: Error[] = [];
     const scheduler = new Scheduler({
       storage,
       onTimerFired: (entry) => {
         fired.push(entry.id);
       },
-      onPollFailed: (error) => failures.push(error),
-      pollIntervalMs: 1_000,
+      onWarning: (warning) => warnings.push(warning),
+      pollIntervalMs: 5,
     });
+    const polls = async (times: number) => {
+      const before = storage.refused;
+      await waitForCondition(() => storage.refused >= before + times, { label: 'the polls' });
+    };
     await scheduler.schedule({ id: 'due', workflowId: 'one', fireAt: Date.now(), kind: 'sleep' });
-    scheduler.start();
-
     storage.away = true;
-    await advanceTimersByTime(2_000);
-    expect(failures).toEqual([
-      new Error('The store could not be reached'),
-      new Error('The store could not be reached'),
-    ]);
+    scheduler.start();
+    await polls(4);
+    const gone = new Error('The store could not be reached');
+    expect(warnings).toEqual([gone]);
     expect(fired).toEqual([]);
 
     storage.away = false;
-    await advanceTimersByTime(1_000);
+    await waitForCondition(() => warnings.length > 1, { label: 'the storage to be back' });
     expect(fired).toEqual(['due']);
-    expect(failures).toHaveLength(2);
+    const back = new Error('The timer poll can read its storage again.');
+    expect(warnings).toEqual([gone, back]);
+
+    storage.away = true;
+    await polls(4);
+    expect(warnings).toEqual([gone, back, gone]);
     await scheduler.stop();
   });
 
@@ -67,6 +80,38 @@ describe('a poll that cannot read its storage', () => {
     expect(warning.source).toBe('timerPoll');
     expect(warning.error.message).toBe('The store could not be reached');
   });
+});
+
+describe('a stored timer that cannot be decoded', () => {
+  it.each(['wf-deadline:', 'wf-delayed:', 'schedule-due:', 'wf-cleanup:', 'wf-teardown:'])(
+    'is left under %s and told of once, and the other timers fire',
+    async (prefix) => {
+      const storage = new MemoryStorage();
+      const key = `${prefix}0000000000000001:bad`;
+      const garbage = new TextEncoder().encode('garbage');
+      await storage.put(key, garbage);
+      const fired: string[] = [];
+      const warnings: Error[] = [];
+      const scheduler = new Scheduler({
+        storage,
+        onTimerFired: (entry) => {
+          fired.push(entry.id);
+        },
+        onWarning: (warning) => warnings.push(warning),
+      });
+      const fireAt = Date.now();
+      await scheduler.schedule({ id: 'due', workflowId: 'one', fireAt, kind: 'sleep' });
+      // A host that asks when to come back is not told to come at once for a timer never delivered.
+      expect(await scheduler.nextDueAt()).toBe(fireAt);
+      for (let poll = 0; poll < 3; poll += 1) await scheduler.tick();
+      expect(fired).toEqual(['due']);
+      expect(warnings.map(({ message }) => message)).toEqual([
+        `The timer entry at "${key}" cannot be decoded, and is skipped.`,
+      ]);
+      expect(warnings[0]!.cause).toBeInstanceOf(Error);
+      expect(await storage.get(key)).toEqual(garbage);
+    },
+  );
 });
 
 describe('Scheduler.setPollInterval', () => {

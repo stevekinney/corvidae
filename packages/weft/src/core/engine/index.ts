@@ -928,8 +928,8 @@ export class Engine<
           [],
           () => new Error('Timer cleanup lost its fenced CAS race'),
         ),
-      onPollFailed: (error) =>
-        this.#createTerminationCallbacks().handleCleanupError('timerPoll', error),
+      onWarning: (warning) =>
+        this.#createTerminationCallbacks().handleCleanupError('timerPoll', warning),
     });
     getInternals(this).strategy = strategyBundle.strategy;
     getInternals(this).inlineStrategy = strategyBundle.inlineStrategy;
@@ -3339,7 +3339,9 @@ export class Engine<
    * {@link Engine.get} read, with the claim epoch that {@link Engine.claimHolder} read, or `null`
    * for no claim. Both are conditions of the batch that ends the workflow, so an engine that takes
    * it up, or launches it, after those reads is never canceled by a decision made before. The
-   * answer is then `changed`, nothing is written, and the workflow goes on.
+   * answer is then `changed`, nothing is written, and the workflow goes on. A renewal keeps the
+   * epoch, so a claim that had expired when it was read and was renewed since still is as expected.
+   * Throws when no workflow has the id.
    */
   async cancel(
     workflowId: string,

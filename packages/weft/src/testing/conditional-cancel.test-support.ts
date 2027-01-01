@@ -23,6 +23,11 @@ const waits = workflow({ name: 'waits' }).execute(async function* (context: Work
   return 'done';
 });
 
+const sleeps = workflow({ name: 'sleeps' }).execute(async function* (context: WorkflowContext) {
+  yield* context.sleep('1s');
+  return 'done';
+});
+
 const START = 5_000_000;
 /** Late enough that every claim taken at {@link START} has run out. */
 const LATER = START + 60_000;
@@ -234,6 +239,95 @@ export function describeConditionalCancel(
       }
       held.resolve();
       await goesOn(owner);
+    });
+
+    describe.each(['none', 'lease', 'workflow-lease'] as const)(
+      'with ownership %s',
+      (ownership) => {
+        const claimEpoch = ownership === 'workflow-lease' ? 1 : null;
+        const others: CancelWorkflowExpectation[] = [
+          { status: 'running', claimEpoch: 7 },
+          { status: 'running', claimEpoch: claimEpoch === null ? 1 : null },
+          { status: 'pending', claimEpoch },
+        ];
+
+        /** An engine that polls its timers, by a clock that a case moves. */
+        async function polling() {
+          const { storage, close } = await open();
+          cleanups.push(close);
+          let now = START;
+          const engine = await Engine.create({
+            storage: heldStorage(storage).storage,
+            workflows: { waits, sleeps },
+            ownership,
+            getNow: () => now,
+            schedulerPollIntervalMs: 5,
+          });
+          cleanups.push(() => engine[Symbol.asyncDispose]());
+          /** Starts a run and waits until the timer of its sleep is stored. */
+          const asleep = async () => {
+            const handle = await engine.start('sleeps', null, { id: ID });
+            await waitForCondition(
+              async () => {
+                for await (const _ of storage.scan('wf-deadline:')) return true;
+                return false;
+              },
+              { label: 'the run to sleep' },
+            );
+            return handle;
+          };
+          return { engine, asleep, pass: (milliseconds: number) => (now += milliseconds) };
+        }
+
+        it.each(others)(
+          'lets a sleeping run wake after it changed nothing (%p)',
+          async (expected) => {
+            const { engine, asleep, pass } = await polling();
+            const handle = await asleep();
+            const outcome = await engine.cancel(ID, { expected });
+            expect(outcome).toEqual({ workflowId: ID, status: 'changed' });
+            pass(1_000);
+            expect(await handle.result()).toBe('done');
+            expect(await engine.get(ID)).toMatchObject({ status: 'completed' });
+          },
+        );
+
+        it.each(others)(
+          'lets a run end its step after it changed nothing (%p)',
+          async (expected) => {
+            const inTheStep = Promise.withResolvers<void>();
+            const held = Promise.withResolvers<void>();
+            step = { begun: inTheStep.resolve, ends: held.promise };
+            cleanups.push(() => {
+              held.resolve();
+              step = undefined;
+            });
+            const { engine } = await polling();
+            const handle = await engine.start('waits', null, { id: ID });
+            await inTheStep.promise;
+            const outcome = await engine.cancel(ID, { expected });
+            expect(outcome).toEqual({ workflowId: ID, status: 'changed' });
+            held.resolve();
+            await handle.signal('go');
+            expect(await handle.result()).toBe('done');
+          },
+        );
+
+        it('ends the run that is as expected', async () => {
+          const { engine, asleep } = await polling();
+          await asleep();
+          const outcome = await engine.cancel(ID, { expected: { status: 'running', claimEpoch } });
+          expect(outcome).toEqual({ workflowId: ID, status: 'cancel-requested' });
+          expect(await engine.get(ID)).toMatchObject({ status: 'cancelled' });
+        });
+      },
+    );
+
+    it('throws when there is no workflow with the id', async () => {
+      const store = await opened();
+      const { engine } = await store.engine(START);
+      const expected = { status: 'running', claimEpoch: null } as const;
+      await expect(engine.cancel(ID, { expected })).rejects.toThrow('was not found');
     });
 
     it('says how the run ended when it has ended', async () => {

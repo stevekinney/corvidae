@@ -9,6 +9,7 @@ import { resolveNonEmptyPrefixRangeEnd } from '../../storage/non-empty-prefix-ra
 import { decode } from '../codec.ts';
 import type { TimerEntry } from '../types.ts';
 import { DEFAULT_POLL_INTERVAL_MS } from '../types/constants.ts';
+import { createPollWarnings, type PollWarnings } from './poll-warnings.ts';
 import { buildTimerBatchOperations } from './timer-batch.ts';
 import type { ScannedTimerEntry, TimerSource } from './timer-sources.ts';
 import {
@@ -44,10 +45,12 @@ export interface SchedulerOptions {
    */
   commitTimerCleanup?: (operations: BatchOperation[]) => Promise<void>;
   /**
-   * Told of each poll that failed, such as one that could not reach its storage. The timers it did
-   * not deliver are still stored, and the next poll reads them again. Defaults to `console.error`.
+   * Told once of what keeps timers from firing. A poll that fails hands its error on, such as one
+   * that could not reach its storage; the polls that fail after it say nothing, and the first that
+   * succeeds says that timers are read again. An entry that cannot be decoded is named once, stays
+   * stored, and holds no other timer back. Defaults to `console.error`.
    */
-  onPollFailed?: (error: unknown) => void;
+  onWarning?: (warning: Error) => void;
 }
 
 type TimerScanIterators = {
@@ -99,7 +102,7 @@ export class Scheduler implements Disposable {
   #pollIntervalMs: number;
   readonly #getNow: () => number;
   readonly #commitTimerCleanup: (operations: BatchOperation[]) => Promise<void>;
-  readonly #onPollFailed: (error: unknown) => void;
+  readonly #warnings: PollWarnings;
   #intervalHandle: ReturnType<typeof setInterval> | null = null;
   #stopped = false;
   /**
@@ -123,8 +126,7 @@ export class Scheduler implements Disposable {
     this.#getNow = options.getNow ?? Date.now;
     this.#commitTimerCleanup =
       options.commitTimerCleanup ?? ((operations) => this.#storage.batch(operations));
-    this.#onPollFailed =
-      options.onPollFailed ?? ((error) => console.error('[weft] A timer poll failed:', error));
+    this.#warnings = createPollWarnings(options.onWarning);
   }
 
   /** Start the polling loop. */
@@ -155,10 +157,7 @@ export class Scheduler implements Disposable {
 
   #armPollInterval(): void {
     this.#intervalHandle = setInterval(() => {
-      // An unhandled rejection would end the process. Once stopped, the host may close the storage.
-      this.tick().catch((error: unknown) => {
-        if (!this.#stopped) this.#onPollFailed(error);
-      });
+      void this.#warnings.watch(this.tick(), () => this.#stopped);
     }, this.#pollIntervalMs);
   }
 
@@ -301,7 +300,7 @@ export class Scheduler implements Disposable {
     respectStopped: boolean,
   ): Promise<void> {
     for (const timerSource of timerSources) {
-      await advanceTimerSource(timerSource, this.#storage);
+      await advanceTimerSource(timerSource, this.#storage, this.#warnings.undecodable);
     }
 
     while (true) {
@@ -317,7 +316,7 @@ export class Scheduler implements Disposable {
       if (respectStopped && this.#stopped) break;
 
       await this.#processSelectedTimer(nextEntry, cleanupOperations, claim);
-      await advanceTimerSource(selectedSource, this.#storage);
+      await advanceTimerSource(selectedSource, this.#storage, this.#warnings.undecodable);
     }
   }
 

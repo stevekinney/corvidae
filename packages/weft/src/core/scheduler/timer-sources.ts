@@ -8,14 +8,35 @@ export type ScannedTimerEntry = {
   entry: TimerEntry;
 };
 
+/** Told of an entry whose value cannot be decoded. It stays stored, and is stepped over. */
+export type UndecodableTimerListener = (key: string, error: unknown) => void;
+
 export type TimerSource = {
   iterator: AsyncIterator<[string, Uint8Array]>;
   next: ScannedTimerEntry | null;
   readNext: (
     iterator: AsyncIterator<[string, Uint8Array]>,
     storage: Storage,
+    onUndecodable: UndecodableTimerListener,
   ) => Promise<ScannedTimerEntry | null>;
 };
+
+/** The next entry whose value decodes, or `null` when none is left. */
+async function readNextDecoded(
+  iterator: AsyncIterator<[string, Uint8Array]>,
+  onUndecodable: UndecodableTimerListener,
+): Promise<{ readonly key: string; readonly decoded: unknown } | null> {
+  while (true) {
+    const next = await iterator.next();
+    if (next.done) return null;
+    const [key, value] = next.value;
+    try {
+      return { key, decoded: decode(value) };
+    } catch (error) {
+      onUndecodable(key, error);
+    }
+  }
+}
 
 /**
  * Who a timer delivery is on behalf of, for the in-flight guard. A schedule's callback is a tick
@@ -43,15 +64,12 @@ export function compareScannedTimerEntries(
 export async function readNextScannedTimerEntry(
   iterator: AsyncIterator<[string, Uint8Array]>,
   storage: Storage,
+  onUndecodable: UndecodableTimerListener,
 ): Promise<ScannedTimerEntry | null> {
   while (true) {
-    const next = await iterator.next();
-    if (next.done) {
-      return null;
-    }
-
-    const [key, value] = next.value;
-    const decoded = decode(value);
+    const next = await readNextDecoded(iterator, onUndecodable);
+    if (next === null) return null;
+    const { key, decoded } = next;
     if (!isTimerEntry(decoded)) {
       console.error(`Corrupted timer entry at ${key}: removing`);
       await storage.delete(key);
@@ -66,6 +84,7 @@ async function readNextWorkflowTimerEntry(
   iterator: AsyncIterator<[string, Uint8Array]>,
   storage: Storage,
   kind: 'terminal-cleanup' | 'teardown',
+  onUndecodable: UndecodableTimerListener,
 ): Promise<ScannedTimerEntry | null> {
   const { diagnosticName, prefix } =
     kind === 'terminal-cleanup'
@@ -73,18 +92,14 @@ async function readNextWorkflowTimerEntry(
       : { diagnosticName: 'teardown timer', prefix: 'wf-teardown:' };
 
   while (true) {
-    const next = await iterator.next();
-    if (next.done) {
-      return null;
-    }
-
-    const [key, value] = next.value;
+    const next = await readNextDecoded(iterator, onUndecodable);
+    if (next === null) return null;
+    const { key, decoded: decodedWorkflowId } = next;
     const separatorIndex = key.indexOf(':', prefix.length);
     const fireAtValue =
       separatorIndex === -1 ? Number.NaN : Number(key.slice(prefix.length, separatorIndex));
     const timerId =
       separatorIndex === -1 ? null : tryDecodeStorageKeyComponent(key.slice(separatorIndex + 1));
-    const decodedWorkflowId = decode(value);
 
     if (
       !Number.isSafeInteger(fireAtValue) ||
@@ -112,15 +127,17 @@ async function readNextWorkflowTimerEntry(
 export async function readNextTerminalCleanupTimerEntry(
   iterator: AsyncIterator<[string, Uint8Array]>,
   storage: Storage,
+  onUndecodable: UndecodableTimerListener,
 ): Promise<ScannedTimerEntry | null> {
-  return readNextWorkflowTimerEntry(iterator, storage, 'terminal-cleanup');
+  return readNextWorkflowTimerEntry(iterator, storage, 'terminal-cleanup', onUndecodable);
 }
 
 export async function readNextTeardownTimerEntry(
   iterator: AsyncIterator<[string, Uint8Array]>,
   storage: Storage,
+  onUndecodable: UndecodableTimerListener,
 ): Promise<ScannedTimerEntry | null> {
-  return readNextWorkflowTimerEntry(iterator, storage, 'teardown');
+  return readNextWorkflowTimerEntry(iterator, storage, 'teardown', onUndecodable);
 }
 
 /** The key prefixes a tick scans, one per timer source, each ordered by the time in its key. */
@@ -146,15 +163,21 @@ function fireAtOfTimerKey(key: string, prefix: string): number | undefined {
 /**
  * The earliest `fireAt` among the stored timers of every kind, or `undefined` when there are none.
  * Each source is ordered by time in its key, so this reads the first well-formed key of each and
- * never the rest. It only reads: a malformed key is stepped over and left for a tick to remove.
+ * never the rest. It only reads: a malformed key is stepped over and left for a tick to remove, and
+ * so is an entry that cannot be decoded, which no tick delivers.
  */
 export async function readEarliestTimerFireAt(storage: Storage): Promise<number | undefined> {
   let earliest: number | undefined;
   for (const prefix of TIMER_KEY_PREFIXES) {
-    for await (const [key] of storage.scan(prefix, { limit: EARLIEST_FIRE_SCAN_LIMIT })) {
-      const fireAt = fireAtOfTimerKey(key, prefix);
+    const entries = storage.scan(prefix, { limit: EARLIEST_FIRE_SCAN_LIMIT });
+    const iterator = entries[Symbol.asyncIterator]();
+    for (;;) {
+      const next = await readNextDecoded(iterator, () => undefined);
+      if (next === null) break;
+      const fireAt = fireAtOfTimerKey(next.key, prefix);
       if (fireAt === undefined) continue;
       if (earliest === undefined || fireAt < earliest) earliest = fireAt;
+      await iterator.return?.();
       break;
     }
   }
@@ -164,8 +187,9 @@ export async function readEarliestTimerFireAt(storage: Storage): Promise<number 
 export async function advanceTimerSource(
   timerSource: TimerSource,
   storage: Storage,
+  onUndecodable: UndecodableTimerListener,
 ): Promise<void> {
-  timerSource.next = await timerSource.readNext(timerSource.iterator, storage);
+  timerSource.next = await timerSource.readNext(timerSource.iterator, storage, onUndecodable);
 }
 
 export function selectNextTimerSource(timerSources: TimerSource[]): TimerSource | undefined {
