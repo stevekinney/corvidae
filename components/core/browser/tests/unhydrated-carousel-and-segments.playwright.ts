@@ -16,8 +16,10 @@ import { FIXTURE_ORIGIN } from '@lostgradient/testing/browser/fixture-port';
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
 import {
+  fetchHostPage,
   openServerRenderedPage,
   renderServerPage,
+  serverRenderedPage,
   type ServerRenderedPage,
   type ServerRenderedTheme,
 } from '../../../examples/browser/fixture-support/scripts/server-rendered-page.ts';
@@ -30,6 +32,8 @@ const SLIDES = ['One', 'Two', 'Three', 'Four'];
 const DESKTOP = { width: 1280, height: 900 };
 
 let rendered: ServerRenderedPage;
+/** The same page with the summary panel far below the tabs, so a jump that is lost shows. */
+let distant: ServerRenderedPage;
 
 /** The client build of `hydrate-carousel-and-segments.ts`: its script and the styles it brings. */
 let clientOutputs: { path: string; type: string; body: Buffer }[] = [];
@@ -58,6 +62,11 @@ async function buildHydration() {
 
 test.beforeAll(async () => {
   rendered = await renderServerPage(SOURCE);
+  distant = serverRenderedPage(
+    await fetchHostPage(),
+    rendered.body,
+    '<style>#panel-summary { margin-block: 100vh 200vh; }</style>',
+  );
   clientOutputs = await buildHydration();
 });
 
@@ -205,6 +214,31 @@ for (const javaScriptEnabled of [false, true]) {
         await expect(panel).toBeVisible();
         await expect(panel).toBeInViewport();
         await expect(tabs(page).getByText('Editor panel.')).toBeVisible();
+      });
+
+      // COR-3765: a scroll that focus had started, still going on, swallowed the jump to the panel.
+      test(`a tab followed by ${gesture} right after focus moved lands on a distant panel`, async ({
+        page,
+      }) => {
+        await openServerRenderedPage(page, distant, { path: `${PATH}-distant` });
+        await tab(page, 'Diff').focus();
+        if (gesture === 'pointer') {
+          // By coordinates: `click()` waits for the page to rest, and a person does not.
+          const box = await boxOf(tab(page, 'Summary'));
+          await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+        } else {
+          // The cause itself: with a smooth page, what follows depends on when the key is pressed.
+          await expect(page.locator('html')).toHaveCSS('scroll-behavior', 'auto');
+          await page.keyboard.press('Tab');
+          await expect(tab(page, 'Summary')).toBeFocused();
+          await page.keyboard.press('Enter');
+        }
+        const panel = tabs(page).getByText('Summary panel.');
+        const distanceFromTop = async () => {
+          const box = await boxOf(panel);
+          return Math.abs(box.y);
+        };
+        await expect.poll(distanceFromTop).toBeLessThan(1);
       });
     }
   });

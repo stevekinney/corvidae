@@ -142,8 +142,8 @@ async function orders(page: Page, block: string) {
 }
 
 /**
- * Opens every `<details>` in the block by its own summary, from the keyboard: the page scrolls
- * smoothly, and with script off Chromium can wait for ever for a click's target to hold still.
+ * Opens every `<details>` in the block by its own summary, from the keyboard, as a person
+ * without a pointer does.
  */
 async function openAll(page: Page, block: string): Promise<void> {
   const summaries = page.getByTestId(block).locator('summary');

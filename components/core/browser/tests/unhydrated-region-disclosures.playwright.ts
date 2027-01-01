@@ -355,8 +355,7 @@ for (const javaScriptEnabled of [false, true]) {
     test("serves the card's Details with where the request runs", async ({ page }) => {
       const details = page.getByTestId('card').locator('details').nth(1);
       await expect(details.locator('summary')).toHaveText('Details');
-      // By the keyboard: with script off, `locator.press` can wait for ever on a page that is still
-      // scrolling smoothly.
+      // By the keyboard, as a person without a pointer opens it.
       await details.locator('summary').focus();
       await page.keyboard.press('Enter');
       for (const fact of ['Local', 'support', '/work', 'policy-2026-06', 'card-1']) {
@@ -520,7 +519,7 @@ test.describe('through hydration', () => {
           trigger: '.cinder-approval-card__said-toggle',
           region: '.cinder-approval-card__said-text',
         };
-        // Smooth scrolling would move the word out from under the coordinates read for it.
+        // Without motion, so nothing moves the word out from under the coordinates read for it.
         await page.emulateMedia({ reducedMotion: 'reduce' });
         const doublePress = async (target: Locator, pressed: () => Promise<void>) => {
           // The mouse, not `dblclick()`, which waits for the box to hold still.
