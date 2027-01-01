@@ -1,5 +1,9 @@
 # Cinder changelog
 
+## 0.45.1
+
+- `@lostgradient/cinder/icons` exports `ArrowUpRight`, `Circle`, `Eye`, `LineSquiggle`, `Lock`, `Menu` and `Type`.
+
 ## 0.45.0
 
 - A focused `ScrollArea` with more content than it shows has the same focus ring as one whose content fits, where it kept its hairline edge.

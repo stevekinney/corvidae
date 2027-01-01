@@ -215,7 +215,7 @@ Cinder exports a curated product icon vocabulary from `@lostgradient/cinder`, dr
 | States | clock `Clock`, check `Check`, warning `TriangleAlert`, offline `WifiOff` |
 | Actions | share `Share`, directions `Navigation`, find where I am `LocateFixed`, more `MoreHorizontal`, add `Plus`, filter `Funnel` |
 
-`CalendarIcon` and `MapIcon` carry the suffix so they never shadow the `Calendar` component or the global `Map`. The directions icon, `Navigation`, shares its name with a component, so it comes only from `@lostgradient/cinder/icons`.
+`CalendarIcon` and `MapIcon` carry the suffix so they never shadow the `Calendar` component or the global `Map`. The directions icon, `Navigation`, shares its name with a component, so it comes only from `@lostgradient/cinder/icons`. So do `Menu` (open a collapsed navigation), `Lock` (locked), `Eye` (show or hide) and the tools of a drawing toolbar: `Circle` (ellipse), `ArrowUpRight` (arrow), `LineSquiggle` (freehand) and `Type` (text), which sit beside `Square` and `MapPin`.
 
 Size an icon with `cinder-icon-sm`, `cinder-icon-md` or `cinder-icon-lg` (16, 20 and 24px). Each class also sets the stroke for its size (2, 1.75 and 1.5), so the glyph keeps the visual weight of the text beside it. An icon is decorative by default and is hidden from assistive technology; give it an `aria-label` only when it stands alone without text.
 
