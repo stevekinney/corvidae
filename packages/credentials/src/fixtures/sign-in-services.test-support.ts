@@ -4,6 +4,7 @@ import * as client from 'openid-client';
 type SentRequest = {
   url: string;
   method: string;
+  redirect: string;
   headers: Record<string, string>;
   body: URLSearchParams;
 };
@@ -36,6 +37,7 @@ const record = (requests: SentRequest[], url: string, options: client.CustomFetc
   const request = {
     url,
     method: options.method,
+    redirect: options.redirect,
     headers: options.headers,
     body: new URLSearchParams(
       options.body instanceof URLSearchParams || typeof options.body === 'string'

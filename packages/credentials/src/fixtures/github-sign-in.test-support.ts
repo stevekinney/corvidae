@@ -31,8 +31,13 @@ export function githubSetup(
   } = {},
 ) {
   const fault: GithubFault = options.fault ?? {};
-  const calls: { url: string; method: string; headers: Record<string, string>; body: string }[] =
-    [];
+  const calls: {
+    url: string;
+    method: string;
+    redirect: string;
+    headers: Record<string, string>;
+    body: string;
+  }[] = [];
   const codes = new Map<string, string>();
   const githubFetch: client.CustomFetch = async (url, init) => {
     const body =
@@ -44,6 +49,7 @@ export function githubSetup(
     calls.push({
       url,
       method: init.method,
+      redirect: init.redirect,
       headers: Object.fromEntries(new Headers(init.headers as HeadersInit).entries()),
       body,
     });

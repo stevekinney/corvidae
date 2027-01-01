@@ -100,13 +100,13 @@ export type Oauth2Options = {
   label: string;
   /**
    * Returns the account's id at the service, which must never change or be given to another
-   * person. A sign-in is refused when it throws, or returns anything but a string of 1 to 255
-   * characters.
+   * person. A sign-in is refused when it throws, or returns anything but a well-formed string of
+   * 1 to 255 characters that isn't all white space.
    */
   accountId: (answer: {
     /** The access token the service issued for this person. */
     accessToken: string;
-    /** The provider's `fetch`, or the global one. */
+    /** The provider's `fetch`, or the global one. It follows no redirect unless `redirect` is set. */
     fetch: (input: string | URL, init?: RequestInit) => Promise<Response>;
   }) => Promise<string>;
   /** Sends the token request and `accountId`'s requests. Defaults to the global `fetch`. */
@@ -119,19 +119,26 @@ const emailLength = 254;
 const accountIdLength = 255;
 
 /**
- * Puts an email address in the one form it is stored and compared in: trimmed and lower-cased,
- * with dots and plus tags kept. Returns `null` for a text that is longer than 254 characters after
- * that, holds a space or a control character, or is not a name and a domain around one `@`.
+ * Puts an email address in the one form it is stored and compared in: ASCII spaces around it are
+ * trimmed and ASCII letters lower-cased, and every other character is kept. Returns `null` for a
+ * text that is longer than 254 characters after that, holds a space or a control character, is not
+ * well-formed Unicode, or is not a name and a domain around one `@`.
  */
 export function normalizeEmail(text: string): string | null {
-  const address = text.trim().toLowerCase();
+  // White space outside ASCII is refused wherever it is, so `trim` only meets ASCII.
+  if (!text.isWellFormed() || /[^\S\t\n\v\f\r ]/.test(text)) return null;
+  const address = text.trim().replace(/[A-Z]+/g, (letters) => letters.toLowerCase());
   if (address.length > emailLength || /[\s\p{Cc}]/u.test(address)) return null;
   const parts = address.split('@');
   return parts.length === 2 && parts[0] && parts[1] ? address : null;
 }
 
+/** Whether `value` can be stored as an account id. It is never changed to make it one. */
 const isAccountId = (value: unknown): value is string =>
-  typeof value === 'string' && value.length > 0 && value.length <= accountIdLength;
+  typeof value === 'string' &&
+  value.trim() !== '' &&
+  value.length <= accountIdLength &&
+  value.isWellFormed();
 
 const createProvider = (implementation: ProviderImplementation): Provider => ({
   [providerImplementation]: implementation,
@@ -179,8 +186,10 @@ function openIdProvider(registration: OpenIdRegistration): Provider {
   const scope = trustEmail ? 'openid email' : 'openid';
   let configuration: client.Configuration | undefined;
   // Only a successful discovery is kept, so a service that was down is asked again.
-  const configure = async () =>
-    (configuration ??= await client.discovery(
+  const configure = async () => (configuration ??= await discover());
+
+  async function discover(): Promise<client.Configuration> {
+    const discovered = await client.discovery(
       new URL(issuer),
       registration.clientId,
       { client_secret: registration.clientSecret, [client.clockTolerance]: 0 },
@@ -192,13 +201,15 @@ function openIdProvider(registration: OpenIdRegistration): Provider {
         ],
         ...(fetch === undefined ? {} : { [client.customFetch]: fetch }),
       },
-    ));
-
-  /** Whether the service may put its own accounts under `iss`, which its token carries. */
-  function speaksFor(iss: string): boolean {
-    if (tokenIssuer !== undefined) return iss === tokenIssuer;
-    // Google's and GitHub's own issuers belong to the provider that was made for that address.
-    return (iss !== GOOGLE_ISSUER && iss !== GITHUB_ISSUER) || issuer.href === new URL(iss).href;
+    );
+    const metadata = discovered.serverMetadata();
+    if (new URL(metadata.issuer).origin !== issuer.origin)
+      throw new Error("The discovered issuer must have the configured issuer's origin");
+    // An endpoint left empty is one the service doesn't have.
+    for (const [name, address] of Object.entries(metadata))
+      if (/_endpoint$|^jwks_uri$/.test(name) && typeof address === 'string' && address)
+        secureUrl(address, name);
+    return discovered;
   }
 
   return createProvider({
@@ -212,7 +223,8 @@ function openIdProvider(registration: OpenIdRegistration): Provider {
         pkceCodeVerifier: attempt.verifier,
       });
       const claims = result.claims();
-      if (!claims || !speaksFor(claims.iss)) throw new Error('Invalid identity');
+      if (!claims || (tokenIssuer !== undefined && claims.iss !== tokenIssuer))
+        throw new Error('Invalid identity');
       const email =
         trustEmail && claims['email_verified'] === true && typeof claims['email'] === 'string'
           ? normalizeEmail(claims['email'])
@@ -256,9 +268,10 @@ export function google(options: GoogleOptions): Provider {
 
 /**
  * Sign in with any OpenID Connect service. The issuer is discovered at the first sign-in, and the
- * ID token's signature is verified. Throws a `TypeError` for an issuer that isn't an `https:`
- * address or `http:` on loopback, for the address of a discovery document, and for an `upstream`
- * without issuers.
+ * ID token's signature is verified. A sign-in is refused when the discovered issuer has another
+ * origin than the configured one, or an endpoint is `http:` and not on loopback. Throws a
+ * `TypeError` for an issuer that isn't an `https:` address or `http:` on loopback, for the address
+ * of a discovery document, and for an `upstream` without issuers or with an empty one.
  */
 export function oidc(options: OidcOptions): Provider {
   const issuer = secureUrl(options.issuer, 'issuer');
@@ -268,8 +281,8 @@ export function oidc(options: OidcOptions): Provider {
   let upstream: Upstream | undefined;
   if (options.upstream) {
     const { issuers, read } = options.upstream;
-    if (!Array.isArray(issuers) || issuers.length === 0)
-      throw new TypeError('upstream.issuers must list at least one issuer');
+    if (!Array.isArray(issuers) || issuers.length === 0 || issuers.includes(''))
+      throw new TypeError('upstream.issuers must list at least one issuer and no empty one');
     upstream = { issuers: [...issuers], read };
   }
   return openIdProvider({
@@ -299,20 +312,24 @@ function basicAuthentication(clientId: string, clientSecret: string): client.Cli
   };
 }
 
-/** The global `fetch`, or `custom` called with the same request in the shape it expects. */
+/**
+ * The global `fetch`, or `custom` called with the same request in the shape it expects. A redirect
+ * is answered as it is, unless the caller asks for another `redirect`.
+ */
 const accountFetch =
   (custom: CustomFetch | undefined): Oauth2Answer['fetch'] =>
-  (input, init) =>
-    custom
+  (input, init) => {
+    const redirect = init?.redirect ?? 'manual';
+    return custom
       ? custom(String(input), {
           ...init,
           method: init?.method ?? 'GET',
           headers: Object.fromEntries(new Headers(init?.headers)),
           body: (init?.body ?? null) as client.FetchBody,
-          // The client library's own requests are all `manual`; these follow what the caller asks.
-          redirect: (init?.redirect ?? 'follow') as 'manual',
+          redirect,
         } as client.CustomFetchOptions)
-      : fetch(input, init);
+      : fetch(input, { ...init, redirect });
+  };
 
 /** An OAuth 2 service without an ID token, whose `readAccount` may also report a contact. */
 function oauth2Provider(
@@ -394,7 +411,6 @@ const githubGet = ({ accessToken, fetch }: Oauth2Answer, url: string, timeout: n
       authorization: `Bearer ${accessToken}`,
       'user-agent': 'lostgradient-credentials',
     },
-    redirect: 'manual',
     signal: AbortSignal.timeout(timeout),
   });
 

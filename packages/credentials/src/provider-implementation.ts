@@ -7,7 +7,7 @@
 export type Identity = {
   /** The issuer's address. It is stored with the account. */
   provider: string;
-  /** The account's id at that issuer, 1 to 255 characters. Equal ids at two issuers are two accounts. */
+  /** The account's id at that issuer, 1 to 255 characters, exactly as it was given. Equal ids at two issuers are two accounts. */
   accountId: string;
   /**
    * The person's address, normalized, when the provider is trusted for it and calls it verified.

@@ -103,6 +103,13 @@ async function refuses(
   expect({ status, accounts }).toEqual({ status: 400, accounts: [] });
 }
 
+/** What the sign-in was refused with, or `undefined` when it went through. */
+const failure = (provider: Provider, authorize: Authorize): Promise<unknown> =>
+  verify(provider, authorize).then(
+    () => undefined,
+    (error: unknown) => error,
+  );
+
 function googleWith(claims: Record<string, unknown> = {}, metadata: Record<string, unknown> = {}) {
   const { fetch, authorize, requests } = openIdService(GOOGLE_ISSUER, claims, metadata);
   return { provider: google({ ...credentials, fetch }), authorize, requests };
@@ -230,6 +237,14 @@ describe('AC3: normalizeEmail', () => {
     ['refuses an address without a domain', 'name@', null],
     ['refuses a space inside', 'ada lovelace@example.com', null],
     ['refuses a control character inside', 'ada\u0000@example.com', null],
+    ['trims every ASCII space', '\t\n\v\f\r ada@example.com \r\f\v\n\t', 'ada@example.com'],
+    ['refuses a no-break space at the start', '\u00a0ada@example.com', null],
+    ['refuses a no-break space at the end', 'ada@example.com\u00a0', null],
+    ['refuses a byte order mark', '\ufeffada@example.com', null],
+    ['keeps a Kelvin sign', '\u212aate@example.com', '\u212aate@example.com'],
+    ['keeps a capital letter outside ASCII', '\u00c9va@Example.com', '\u00c9va@example.com'],
+    ['keeps a small letter outside ASCII', '\u00e9va@Example.com', '\u00e9va@example.com'],
+    ['refuses a text that is not well formed', '\ud800@example.com', null],
   ] as const) {
     test(what, () => expect(normalizeEmail(text)).toBe(expected));
   }
@@ -270,7 +285,19 @@ describe('AC4: an address needs a trusted provider and email_verified', () => {
       'openid email',
       googleNoAddress,
     ],
+    [
+      'google() with an address that is not a text',
+      googleWith({ ...mail, email: 42 }),
+      'openid email',
+      googleNoAddress,
+    ],
     ['oidc() without trustEmail', oidcWith(mail), 'openid', noAddress],
+    [
+      'oidc() with trustEmail set to a text',
+      oidcWith(mail, { trustEmail: 'false' as never }),
+      'openid',
+      noAddress,
+    ],
     [
       'oidc() with trustEmail',
       oidcWith(mail, { trustEmail: true }),
@@ -397,6 +424,48 @@ describe('AC7: oauth2()', () => {
     }
   });
 
+  test('keeps an id exactly as accountId returns it', async () => {
+    const id = ' \u212aAccount ';
+    const { provider, authorize } = oauth2With({ accountId: async () => id });
+    const { identity } = await verify(provider, authorize);
+    expect(identity.accountId).toBe(id);
+  });
+
+  for (const [asked, sent] of [
+    [undefined, 'manual'],
+    ['follow', 'follow'],
+  ] as const) {
+    test(`sends accountId's request with redirect ${sent} when it asks for ${asked}`, async () => {
+      const accountId: Oauth2Options['accountId'] = async ({ fetch }) => {
+        await fetch(`${service}/account`, asked === undefined ? undefined : { redirect: asked });
+        return 'account-1';
+      };
+      const { provider, authorize, requests } = oauth2With({ accountId });
+      await verify(provider, authorize);
+      expect(requests.at(-1)?.redirect).toBe(sent);
+
+      const redirects: unknown[] = [];
+      const global = spyOn(globalThis, 'fetch').mockImplementation((async (_url, init) => {
+        redirects.push(init?.redirect);
+        return Response.json({ access_token: 'token', token_type: 'bearer' });
+      }) as typeof fetch);
+      try {
+        const plain = oauth2({
+          issuer: service,
+          authorizationEndpoint: `${service}/authorize`,
+          tokenEndpoint: `${service}/token`,
+          ...credentials,
+          label: 'Service',
+          accountId,
+        });
+        await verify(plain, () => 'code');
+        expect(redirects).toEqual(['manual', sent]);
+      } finally {
+        global.mockRestore();
+      }
+    });
+  }
+
   test('accepts an id of 255 characters', async () => {
     const id = 'a'.repeat(255);
     const { provider, authorize } = oauth2With({ accountId: async () => id });
@@ -408,6 +477,8 @@ describe('AC7: oauth2()', () => {
     ['an empty id', async () => ''],
     ['an id that is not a string', async () => 42 as never],
     ['an id of 256 characters', async () => 'a'.repeat(256)],
+    ['an id of white space', async () => ' \t\u00a0'],
+    ['an id that is not well formed', async () => 'account-\ud800'],
     ['an accountId that throws', () => Promise.reject(new Error('unknown account'))],
   ] as const) {
     test(`refuses ${what}`, async () => {
@@ -461,13 +532,49 @@ describe('AC8: oidc() without upstream', () => {
       );
   });
 
-  for (const claimed of [GOOGLE_ISSUER, GITHUB_ISSUER]) {
-    test(`refuses a service whose own issuer is ${claimed}`, async () => {
-      const host = 'https://tenant.b2clogin.com';
-      const { fetch, authorize } = openIdService(host, { iss: claimed }, { issuer: claimed });
-      await refuses(oidc({ issuer: host, ...credentials, fetch }), authorize);
+  for (const [configured, own, others] of [
+    [
+      'https://tenant.b2clogin.com/tenant/v2.0',
+      'https://tenant.b2clogin.com/directory/v2.0/',
+      ['https://identity.test', 'https://tenant.b2clogin.com:8443', GOOGLE_ISSUER, GITHUB_ISSUER],
+    ],
+    [
+      'https://login.microsoftonline.com/common/v2.0',
+      'https://login.microsoftonline.com/directory/v2.0',
+      ['https://identity.test', 'https://sts.windows.net/directory/', GOOGLE_ISSUER, GITHUB_ISSUER],
+    ],
+  ] as const) {
+    const discovered = (iss: string) => {
+      const { fetch, authorize, requests } = openIdService(configured, { iss }, { issuer: iss });
+      return { provider: oidc({ issuer: configured, ...credentials, fetch }), authorize, requests };
+    };
+
+    test(`accepts ${own}, which has the origin of ${configured}`, async () => {
+      const { provider, authorize } = discovered(own);
+      const { identity } = await verify(provider, authorize);
+      expect(identity.provider).toBe(own);
     });
+
+    for (const other of others) {
+      test(`refuses ${other}, discovered at ${configured}`, async () => {
+        const { provider, authorize, requests } = discovered(other);
+        expect(await failure(provider, authorize)).toBeInstanceOf(Error);
+        expect(requests).toHaveLength(1);
+      });
+    }
   }
+
+  test("accepts a token from a directory of Microsoft's common issuer", async () => {
+    const common = 'https://login.microsoftonline.com/common/v2.0';
+    const own = 'https://login.microsoftonline.com/directory/v2.0';
+    const { fetch, authorize } = openIdService(
+      common,
+      { iss: own, tid: 'directory' },
+      { issuer: 'https://login.microsoftonline.com/{tenantid}/v2.0' },
+    );
+    const { identity } = await verify(oidc({ issuer: common, ...credentials, fetch }), authorize);
+    expect(identity.provider).toBe(own);
+  });
 
   test('accepts Google by its issuer', async () => {
     const { provider, authorize } = oidcWith({}, { issuer: GOOGLE_ISSUER });
@@ -502,6 +609,8 @@ describe('AC9: oidc() with upstream', () => {
     ['an empty account id', { original_id: '' }],
     ['an account id that is not a string', { original_id: 4242 }],
     ['an account id of 256 characters', { original_id: 'a'.repeat(256) }],
+    ['an account id of white space', { original_id: ' ' }],
+    ['an account id that is not well formed', { original_id: 'person-\ud800' }],
   ] as const) {
     test(`refuses ${what}`, async () => {
       const { provider, authorize } = oidcWith({ ...original, ...claims }, { upstream });
@@ -518,7 +627,7 @@ describe('AC9: oidc() with upstream', () => {
   });
 
   test('needs a list of issuers', () => {
-    for (const issuers of [[], GOOGLE_ISSUER as never])
+    for (const issuers of [[], [''], [GOOGLE_ISSUER, ''], GOOGLE_ISSUER as never])
       expect(() => oidcWith({}, { upstream: { ...upstream, issuers } })).toThrow(TypeError);
   });
 
@@ -593,6 +702,34 @@ describe('AC13: http: only on loopback', () => {
       expect(() => oauth2With({ authorizationEndpoint: address })).toThrow(TypeError);
       expect(() => oauth2With({ tokenEndpoint: address })).toThrow(TypeError);
     });
+  }
+});
+
+describe('AC13: the endpoints a discovery document names', () => {
+  for (const configured of ['http://localhost:4000', issuer]) {
+    for (const endpoint of [
+      'authorization_endpoint',
+      'token_endpoint',
+      'jwks_uri',
+      'userinfo_endpoint',
+    ]) {
+      test(`refuses a remote http: ${endpoint} from ${configured}`, async () => {
+        const { fetch, authorize, requests } = openIdService(
+          configured,
+          {},
+          { [endpoint]: 'http://identity.example/endpoint' },
+        );
+        let started = false;
+        const provider = oidc({ issuer: configured, ...credentials, fetch });
+        const refused = await failure(provider, (authorization) => {
+          started = true;
+          return authorize(authorization);
+        });
+        expect(refused).toBeInstanceOf(Error);
+        expect(started).toBe(false);
+        expect(requests).toHaveLength(1);
+      });
+    }
   }
 });
 
@@ -951,6 +1088,16 @@ describe('AC12: github() and its contact', () => {
     } finally {
       timeout.mockRestore();
     }
+  });
+
+  test('github sends every request with redirect manual', async () => {
+    const { start, finish, calls } = githubSetup({
+      email: true,
+      fault: { scope: 'user:email', emails: answer([primaryEmail]) },
+    });
+    const response = await finish(await start());
+    expect(response.status).toBe(303);
+    expect(calls.map(({ redirect }) => redirect)).toEqual(['manual', 'manual', 'manual']);
   });
 
   for (const email of [undefined, false]) {

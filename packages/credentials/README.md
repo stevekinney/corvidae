@@ -21,7 +21,7 @@ The package runs on Cloudflare Workers with `nodejs_compat`. A Worker must suppl
 - `oidc`: any other OpenID Connect service, by its issuer's address. It asks for the scope `openid`.
 - `oauth2`: a service that speaks OAuth 2 without an ID token. You write the function that reads the account's ID.
 
-Each takes an optional `label`, the name for a button, and `fetch`, for hosts that route outbound requests through a Fetch implementation of their own. `oauth2` requires the `label`. Every provider uses S256 PKCE, and `google` and `oidc` also check a nonce and the ID token's signature. `google` and `oidc` discover the service at the first sign-in. Addresses must be `https:`, or `http:` on `localhost`, `127.0.0.1` or `[::1]`. Register `<publicOrigin>/auth/callback` at the provider as the callback address.
+Each takes an optional `label`, the name for a button, and `fetch`, for hosts that route outbound requests through a Fetch implementation of their own. `oauth2` requires the `label`. Every provider uses S256 PKCE, and `google` and `oidc` also check a nonce and the ID token's signature. `google` and `oidc` discover the service at the first sign-in. Addresses, the endpoints a discovery document names included, must be `https:`, or `http:` on `localhost`, `127.0.0.1` or `[::1]`. Register `<publicOrigin>/auth/callback` at the provider as the callback address.
 
 ```ts
 import { createBrowserSignIn } from '@lostgradient/credentials/browser-sign-in';
@@ -68,7 +68,9 @@ const provider = oidc({
 });
 ```
 
-A provider proves an `Identity`, `{ provider, accountId, email?, emailVerified }`. `provider` is the issuer's address, and `createBrowserSignIn` passes it and `accountId` to `resolveAccount` as `issuer` and `subject`. The address is for reaching the person and never identifies them, and `createBrowserSignIn` doesn't use it. It is there only when the provider is trusted for it and the ID token's `email_verified` is exactly `true`. `google` is trusted. `oidc` is with `trustEmail: true`, which also asks for the scope `email`. `github` and `oauth2` never give an identity an address. `normalizeEmail` puts an address in the form an identity has: trimmed and lower-cased, with dots and plus tags kept, or `null` for a text that is no address of at most 254 characters.
+The issuer the service's discovery document names must have the same origin as the one you pass. Microsoft's older issuers on `sts.windows.net` are refused, so pass a `https://login.microsoftonline.com/<tenant>/v2.0` issuer.
+
+A provider proves an `Identity`, `{ provider, accountId, email?, emailVerified }`. `provider` is the issuer's address, and `createBrowserSignIn` passes it and `accountId` to `resolveAccount` as `issuer` and `subject`. The address is for reaching the person and never identifies them, and `createBrowserSignIn` doesn't use it. It is there only when the provider is trusted for it and the ID token's `email_verified` is exactly `true`. `google` is trusted. `oidc` is with `trustEmail: true`, which also asks for the scope `email`. `github` and `oauth2` never give an identity an address. `normalizeEmail` puts an address in the form an identity has: trimmed and lower-cased, with dots and plus tags kept, or `null` for a text that is no address of at most 254 characters. Only ASCII letters are lower-cased, so `É` and `é` stay different letters, and white space outside ASCII gives `null`.
 
 To sign in with GitHub, pass `github` as the provider. A GitHub OAuth app issues no ID token, so `github` skips OpenID Connect discovery and identifies the account from the numeric user ID that `GET https://api.github.com/user` returns. It never stores an email address, login, or token, and by default it requests no scope and reads no address. It uses S256 PKCE and fixed `github.com` endpoints; GitHub Enterprise Server is not supported. Register the OAuth app's authorization callback URL as `<publicOrigin>/auth/callback`; the service keeps that path even when it is mounted under a prefix. Pass the optional `fetch` to route GitHub requests through an injected Fetch implementation.
 
@@ -113,7 +115,7 @@ To get the person's email address, pass `email: true` to `github`. GitHub's cons
 
 None of them stops the sign-in. Use the address only to reach the person. It can change hands, so never look an account up by it.
 
-For a service without an ID token, `oauth2` takes its two endpoints and an `accountId` function that reads the account's ID with the access token. The `fetch` it receives is the provider's own, or the global one. Return an ID the service never changes and never gives to another person, not a username or an address. The sign-in is refused when the function throws or returns anything but a string of 1 to 255 characters. `issuer` is stored with every account, so never change it. Set `callbackIssuer` when the service sends another value as `iss` in the callback. This signs people in with Facebook:
+For a service without an ID token, `oauth2` takes its two endpoints and an `accountId` function that reads the account's ID with the access token. The `fetch` it receives is the provider's own, or the global one. It doesn't follow redirects unless you set `redirect`. Return an ID the service never changes and never gives to another person, not a username or an address. The sign-in is refused when the function throws or returns anything but a well-formed string of 1 to 255 characters that isn't all white space. The ID is stored exactly as you return it. `issuer` is stored with every account, so never change it. Set `callbackIssuer` when the service sends another value as `iss` in the callback. This signs people in with Facebook:
 
 ```ts
 import { oauth2 } from '@lostgradient/credentials/providers';
