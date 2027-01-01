@@ -60,6 +60,8 @@ function open(
     /** What becomes of a cancel, and the runs the page asked to cancel. */
     cancels: 'work' as 'work' | 'are refused' | 'lose their answer' | 'do not arrive',
     cancelled: [] as string[],
+    /** Whether a read that `drops` names is refused, on which the page gives up, instead of lost. */
+    gaveUp: false,
     /** Whether the chat can be read again once a cancel was taken. */
     readsAfterCancel: true,
     /** How often Retry asked the Bureau to go on, and how often a message was sent. */
@@ -172,6 +174,8 @@ function open(
         (served.drops === 'every read' || url.endsWith('/run'))
       ) {
         served.dropped += 1;
+        // The page gives up at once on a read that is refused.
+        if (served.gaveUp) return new Response(null, { status: 403 });
         throw new TypeError('The network connection was lost.');
       }
       // A message sent again: its run has not begun.
@@ -478,6 +482,37 @@ describe('Stop before the page has read the run a Retry started', () => {
       served.cancels = 'work';
       served.held = false;
       served.drops = undefined;
+      await pressStop();
+
+      await waitFor(() => expect(stopButton()).toBeUndefined());
+      expect(served.cancelled).toEqual(['run-2', 'run-2']);
+      expect(served.runs.at(-1)?.status).toBe('canceled');
+      await waitFor(() => expect(alerts()).toEqual([]));
+    },
+  );
+
+  test.each(TURNS)(
+    'says so in place of Disconnected, once the page gave up reading, and can be pressed again, %s',
+    async (_label, rows) => {
+      const { served, view } = open(rows);
+      served.drops = 'every read';
+      served.gaveUp = true;
+      served.cancels = 'are refused';
+      served.answer.resolve();
+      await fireEvent.click(await view.findByRole('button', { name: 'Retry' }));
+      await view.findByRole('button', { name: CHAT_COPY.disconnected.reconnect });
+      expect(alerts()).toHaveLength(1);
+      expect(alerts()[0]).not.toContain(stopFailed);
+
+      await pressStop();
+
+      await waitFor(() => expect(alerts().join('')).toContain(stopFailed));
+      expect(alerts()).toHaveLength(1);
+      expect(alerts()[0]).toContain(CHAT_COPY.disconnected.reconnect);
+      const composer = view.container.querySelector('form');
+      expect(composer?.contains(document.activeElement)).toBe(true);
+
+      served.cancels = 'work';
       await pressStop();
 
       await waitFor(() => expect(stopButton()).toBeUndefined());

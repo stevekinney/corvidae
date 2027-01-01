@@ -369,7 +369,11 @@ export class ChatSessionState {
   #retryUnread = $state(false);
   /** The failed run that Retry goes on from, whose line stays until then. */
   #acceptedRun: string | undefined;
-  /** The run the Bureau started for it, which Stop cancels while the page has not read it. */
+  /**
+   * The run `#retryUnread` is about, which Stop cancels while the page has not read it. Not known
+   * when another tab's Retry started that run. Set wherever `#retryUnread` is, so that Stop never
+   * cancels an earlier run in its place.
+   */
   #startedRun: string | undefined;
   /** How often Stop was pressed with no stream to stop, which ends the read under way each time. */
   #stopsWithoutStream = 0;
@@ -1374,6 +1378,8 @@ export class ChatSessionState {
     queueMicrotask(() => {
       if (this.#abort.signal.aborted) return;
       this.#retryUnread = true;
+      // The run that went on is not one this page started, so it has no ID for Stop until it is read.
+      this.#startedRun = undefined;
       void this.#readAfterRetry(runId).then(({ found }) => {
         if (found === 'same' || found === 'unread') this.#tellRetryRead(found, runId);
         return undefined;

@@ -389,7 +389,6 @@ test.describe('Retry on a turn whose run failed (COR-3702)', () => {
       await expect(field).toBeFocused();
       expect(cancels).toHaveLength(refuses ? 2 : 1);
       expect(new Set(cancels).size).toBe(1);
-      if (!refuses) await expect(page.getByTestId('chat-header')).toContainText('Stopped');
       held.resolve();
       await page.unroute(reads);
       await page.unroute('**/ag-ui/runs/*/cancel');

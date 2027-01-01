@@ -72,6 +72,11 @@ function bureau(rows: readonly Row[], ...script: ('answers' | 'fails' | 'goes' |
     commands: [] as string[],
     /** What the page sent through the AG-UI door, which is how a message is sent again. */
     sent: [] as string[],
+    /** Whether a cancel is taken while the chat cannot be read, and the runs of those that were. */
+    cancels: false,
+    cancelled: [] as string[],
+    /** Whether the chat can no longer be read once a message was sent. */
+    unreadableOnceSent: false,
     /** Runs before the Bureau handles a call, or in place of its answer. */
     before: undefined as (() => void) | undefined,
     after: undefined as (() => void) | undefined,
@@ -179,6 +184,12 @@ function bureau(rows: readonly Row[], ...script: ('answers' | 'fails' | 'goes' |
       const tasks = params.contextId === undefined ? [] : state.runs.toReversed().map(task);
       return Response.json({ jsonrpc: '2.0', id: 1, result: { tasks, nextPageToken: null } });
     }
+    // The mount answers the cancel of a run that is over as it does any other.
+    const cancelled = /\/runs\/([^/]+)\/cancel$/u.exec(target)?.[1];
+    if (cancelled !== undefined && state.cancels) {
+      state.cancelled.push(cancelled);
+      return Response.json({ runId: cancelled, status: 'error' });
+    }
     if (state.unreadable) throw new TypeError('The network connection was lost.');
     if (target.endsWith('/messages')) {
       return Response.json({ threadId: THREAD, messages: state.thread });
@@ -210,6 +221,7 @@ function bureau(rows: readonly Row[], ...script: ('answers' | 'fails' | 'goes' |
     // The page tells a run whose stream ended in an error to stop, which has ended already.
     if (target.includes('/runs/')) return new Response(null, { status: 404 });
     state.sent.push(body);
+    if (state.unreadableOnceSent) state.unreadable = true;
     const held = new Set(state.thread.map((row) => row.id));
     const { messages, forwardedProps } = JSON.parse(body) as {
       messages: Row[];
@@ -385,6 +397,35 @@ describe('Retry on a turn whose run failed', () => {
     expect(session.failure).toBe(CHAT_COPY.stopLine.stopFailed);
     expect(session.disconnected).toBe(true);
     expect(session.stopping).toBe(false);
+  });
+
+  // The run that went on is another tab's, whose ID this page has not read.
+  test('does not take an earlier run of its own for the one Stop is to end', async () => {
+    const { state, open } = bureau([QUESTION], 'fails');
+    const session = await open();
+    await session.retryTurn();
+    await shown(session);
+    expect(failedStopNoteId(session.conversation)).toBe('stopped:run-2');
+    state.runs.push({ id: 'run-3', status: 'running' });
+    state.refuses = refusal('run-not-resumable');
+    state.unreadableOnceSent = true;
+    state.cancels = true;
+    await session.retryTurn();
+    await waitUntil(() => session.retryUnread && session.reconnectAttempt > 0, {
+      message: 'the run of the other tab to be out of reach',
+    });
+
+    await session.adapter.stopGenerating!('row');
+
+    expect(state.cancelled).toEqual([]);
+    expect(session.failure).toBe(CHAT_COPY.stopLine.stopFailed);
+    expect(session.retryUnread).toBe(true);
+
+    // Reconnect reads that run, and Stop then ends it like any other.
+    state.unreadable = false;
+    await session.reconnect();
+    expect(session.failure).toBeUndefined();
+    expect(session.retryUnread).toBe(false);
   });
 
   test('reads the chat once for a run that failed, though the stream gives that run back', async () => {
