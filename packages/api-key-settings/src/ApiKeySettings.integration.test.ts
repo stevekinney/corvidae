@@ -272,6 +272,24 @@ describe('issuing a key', () => {
   });
 });
 
+it('asks about the right key when two share a name', async () => {
+  const { ready, buttons, text, click } = page([
+    key({ id: 'old', label: 'sync', retiresAt: Date.now() + hour }),
+    key({ id: 'new', label: 'sync' }),
+    key({ label: 'other' }),
+  ]);
+  await ready();
+  buttons('Revoke sync')[0]?.click();
+  await waitUntil(() => text().includes('This one is retiring.'));
+  click('Cancel');
+  buttons('Revoke sync')[1]?.click();
+  await waitUntil(() => text().includes('This one is active.'));
+  click('Cancel');
+  click('Revoke other');
+  await waitUntil(() => text().includes('Whatever uses this key'));
+  expect(text()).not.toContain('More than one key');
+});
+
 describe('a refusal', () => {
   const refuse = () => {
     throw refusal();

@@ -90,6 +90,12 @@
   let making = $state<string>();
   let revoking = $state<string>();
   let revokeTarget = $state<{ id: string; label: string }>();
+  /** A rotated key and its replacement share a name, so the question says which one it means. */
+  const whichKey = $derived.by(() => {
+    const target = keys.find((key) => key.id === revokeTarget?.id);
+    if (!target || keys.filter((key) => key.label === target.label).length < 2) return '';
+    return `More than one key has this name. This one is ${keyState(target, now).toLowerCase()}. `;
+  });
   /** What went wrong, and where to say it: `form`, or the ID of a key. */
   let failure = $state<{ at: string; text: string }>();
   const failurePlace = $derived.by(() => {
@@ -565,7 +571,7 @@
   <ConfirmDialog
     open={revokeTarget !== undefined}
     title={`Revoke ${revokeTarget?.label ?? ''}`}
-    description="Whatever uses this key stops working right away. You can’t undo this."
+    description={`${whichKey}Whatever uses this key stops working right away. You can’t undo this.`}
     confirmLabel="Revoke key"
     destructive
     onCancel={() => {

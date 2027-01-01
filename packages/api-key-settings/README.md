@@ -8,7 +8,7 @@ The key service must come from `@lostgradient/credentials` 0.8.0 or later, becau
 
 `targets` returns what the caller may issue keys for: a `subject`, the `scopes` a key may have, and an optional `label`. Give every target a `label` people can read. The page shows it in place of the subject, and adds the subject when two targets share a label.
 
-`api.keys.issue` refuses a key without a scope with `InvalidParams`. A call the caller may not make answers with the `Forbidden` fault, whether a policy, a row action or the key service refused it. A key that doesn't exist gets the same answer as a key the caller may not manage. A write that `guardWrite` refuses is a plain HTTP 403.
+`api.keys.issue` refuses a key without a scope with `InvalidParams`. A call the caller may not make answers with the `Forbidden` fault, whether a policy, a row action or the key service refused it. A key that doesn't exist gets the same answer as a key the caller may not manage. A write that `guardWrite` refuses is a plain HTTP 403. The page tells a refusal from a lost response by `error.data.weftCode`, so a transport of your own must throw errors that keep the server's `data`, as `httpJsonRpcTransport` does.
 
 Mount the handler at `/key-admin/jsonrpc`. Its responses are private and non-cacheable. If composing the operations into another catalog, the host must apply the same session admission, origin and write-guard checks and response cache policy.
 
