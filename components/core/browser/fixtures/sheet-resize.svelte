@@ -28,6 +28,7 @@
   const rows = Array.from({ length: 9 }, (_, index) => `Use preset ${String(index + 1)}`);
 
   let open = $state(false);
+  let name = $state('');
   let color = $state('#22c55e');
   // `popover` takes focus and is drawn on opening, `served` has its panel in the page,
   // `arrow` points at its button and `preserve` leaves the focus there.
@@ -36,7 +37,9 @@
 
 {#snippet content()}
   <div class="form">
-    <FormField id="project-name" label="Project name"><Input id="project-name" /></FormField>
+    <FormField id="project-name" label="Project name"
+      ><Input id="project-name" bind:value={name} /></FormField
+    >
     <div class="history" role="region" aria-label="History" tabindex="-1">
       {#each rows as row (row)}<p>{row.replace('Use', 'Changed to')}</p>{/each}
     </div>
