@@ -383,6 +383,105 @@ for (const way of WAYS_TO_LEAVE) {
   });
 }
 
+for (const way of WAYS_TO_LEAVE) {
+  test(`asks before the document goes by ${way} while a change waits, after Back to another tab of the agent`, async ({
+    context,
+    page,
+    request,
+  }) => {
+    const id = `e2e-leave-back-${way.replaceAll(' ', '-')}`;
+    await createAgentFile(request, id, { tools: [] });
+    try {
+      const held = await holdCallsTo(context, UPDATE_AGENT);
+      await page.goto(`/agents/${id}`);
+      await page.getByRole('tab', { name: /^Access/ }).click();
+      await expect(allowBox(page)).toBeEnabled();
+      held.hold();
+      await allowBox(page).check();
+      await held.arrived;
+      await allowBox(page).uncheck();
+      await page.goBack();
+      await expect(page).toHaveURL(new RegExp(`/agents/${id}$`));
+      await expect(allowBox(page)).toHaveCount(0);
+
+      await expectToBeAsked(page, way);
+
+      // The person stayed: both changes are saved, in order, and then nothing is asked.
+      await held.release();
+      await expect.poll(() => held.bodies.length).toBe(2);
+      await expect.poll(async () => (await readAgent(request, id)).definition?.tools).toEqual([]);
+      await leaveBy(page, 'a link');
+      await held.close();
+    } finally {
+      await removeAgent(request, id);
+    }
+  });
+}
+
+test.describe('the question of the Access tab ends once every change is answered', () => {
+  /** Allows a tool and turns it off again, with the first change held, and asks to go to Hooks. */
+  async function askOverTwoChanges(context: BrowserContext, page: Page, id: string) {
+    const held = await holdCallsTo(context, UPDATE_AGENT);
+    await page.goto(`/agents/${id}/access`);
+    held.hold();
+    await allowBox(page).check();
+    await held.arrived;
+    await allowBox(page).uncheck();
+    await page.getByRole('link', { name: 'Hooks', exact: true }).first().click();
+    const question = page.getByRole('dialog', { name: access.leave.title });
+    await expect(question).toBeVisible();
+    return { held, question };
+  }
+
+  test('and the page goes on to where the person was going when they are saved', async ({
+    context,
+    page,
+    request,
+  }) => {
+    const id = 'e2e-leave-question-saved';
+    await createAgentFile(request, id, { tools: [] });
+    try {
+      const { held, question } = await askOverTwoChanges(context, page, id);
+      await held.release();
+      await expect(page).toHaveURL(/\/hooks$/);
+      await expect(question).toHaveCount(0);
+      expect(held.bodies).toHaveLength(2);
+      const { definition } = await readAgent(request, id);
+      expect(definition?.tools).toEqual([]);
+      await held.close();
+    } finally {
+      await removeAgent(request, id);
+    }
+  });
+
+  test('and the page stays, and says so, when one is refused', async ({
+    context,
+    page,
+    request,
+  }) => {
+    const id = 'e2e-leave-question-refused';
+    await createAgentFile(request, id, { tools: [] });
+    try {
+      const { held, question } = await askOverTwoChanges(context, page, id);
+      // Somebody else saves the agent, so the change on its way is made over an earlier revision.
+      const { definition, hash } = await readAgent(request, id);
+      await bureauCall(request, UPDATE_AGENT, {
+        id,
+        expectedHash: hash,
+        definition: { ...definition, description: 'Saved somewhere else.' },
+      });
+      await held.release();
+      await expect(question).toHaveCount(0);
+      await expect(page).toHaveURL(new RegExp(`/agents/${id}/access$`));
+      await expect(page.getByText(access.changedElsewhere)).toBeVisible();
+      await expect(allowBox(page)).not.toBeChecked();
+      await held.close();
+    } finally {
+      await removeAgent(request, id);
+    }
+  });
+});
+
 test('the Access tab says what leaving does while a change waits', async ({
   context,
   page,
