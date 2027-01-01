@@ -1,0 +1,99 @@
+{
+  "issue": "COR-3756",
+  "branch": "steve/cor-3756-sign-in-providers",
+  "checkedAt": "aedab80192a79347cf31dca108b456bbdf59e199",
+  "briefVersion": "ce3ae4067ee0",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "providers.test.ts, describe \"AC1: the entry\": exit 0"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "providers.test.ts, describe \"AC2: createBrowserSignIn signs a person in with each provider\": exit 0"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "providers.test.ts, describe \"AC3: normalizeEmail\": exit 0"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "providers.test.ts, describe \"AC4: an address needs a trusted provider and email_verified\": exit 0"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "providers.test.ts, describe \"AC5: github() and oauth2() give no address\": exit 0"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "providers.test.ts, describe \"AC6: the issuers\": exit 0"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "providers.test.ts, describe \"AC7: oauth2()\": exit 0"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "providers.test.ts, describe \"AC8: oidc() without upstream\": exit 0"
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "providers.test.ts, describe \"AC9: oidc() with upstream\": exit 0"
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "providers.test.ts, describe \"AC10: upstream without trustEmail\": exit 0"
+    },
+    {
+      "id": "AC11",
+      "status": "met-on-branch",
+      "evidence": "providers.test.ts, describe \"AC11: one account through a service and directly\": exit 0"
+    },
+    {
+      "id": "AC12",
+      "status": "met-on-branch",
+      "evidence": "providers.test.ts, describe \"AC12: github() and its contact\": exit 0"
+    },
+    {
+      "id": "AC13",
+      "status": "met-on-branch",
+      "evidence": "providers.test.ts, describe \"AC13: http: only on loopback\": exit 0"
+    },
+    {
+      "id": "AC14",
+      "status": "met-on-branch",
+      "evidence": "providers.test.ts, describe \"AC14: how the token request sends the secret\": exit 0"
+    },
+    {
+      "id": "AC15",
+      "status": "met-on-branch",
+      "evidence": "providers.test.ts, describe \"AC15: labels\": exit 0"
+    },
+    {
+      "id": "AC16",
+      "status": "met-on-branch",
+      "evidence": "browser-sign-in.integration.test.ts and shared-browser-sign-in.test.ts: exit 0; no expect line differs"
+    },
+    {
+      "id": "AC17",
+      "status": "not-met",
+      "evidence": "workerd.integration.test.ts, describe \"AC17: providers in workerd\": written and type-checked, not run here; it runs in CI"
+    },
+    {
+      "id": "AC18",
+      "status": "met-on-branch",
+      "evidence": "README.md; release:check compiled 17 examples: exit 0; the three statements are in the upstream paragraph"
+    }
+  ]
+}
