@@ -93,10 +93,18 @@
     return null;
   }
 
-  type SheetForm = 'anchored' | 'drawer' | 'docked';
   const sheetBreakpoint = $derived(readViewportBreakpoint(sheetBelow, 'Popover', 'sheetBelow'));
   const narrowViewport = useViewportBelow(() => sheetBreakpoint);
-  let sheetForm = $state<SheetForm>('anchored');
+  // Both are settled once for each opening, below.
+  let inDrawer = $state(false);
+  let mayDock = $state(false);
+  // Docking only restyles the panel, so it follows the viewport while the panel is open, as
+  // Dropdown and MultiSelect do (COR-3718). The Drawer draws the content in another element, and
+  // going in or out of it would lose the focus, the text and the scrolling in there. So a popover
+  // that opened in a Drawer stays in it, and one that did not docks its own panel.
+  const sheetForm: 'anchored' | 'drawer' | 'docked' = $derived(
+    inDrawer ? 'drawer' : mayDock && narrowViewport.current ? 'docked' : 'anchored',
+  );
   const drawerTitle = $derived(label ?? 'Popover');
 
   // The Drawer owns initial focus in the sheet, and it honors an autofocused
@@ -342,7 +350,7 @@
       lastPositionStyle = '';
       // The bottom Drawer reports its own exit (below): this anchored
       // lifecycle had no panel to wait on, so it finished at once.
-      if (sheetForm === 'drawer') return;
+      if (inDrawer) return;
       // Lets a consumer composing Popover (e.g. Combobox's listbox/empty-state
       // panels) decouple its own wrapping `{#if}` from the live open state
       // (CIN-376 round 20 review): a composed `{#if listboxVisible}` keyed
@@ -352,31 +360,35 @@
     },
   });
 
-  // Choose the form once per open session, after the trigger has bound.
-  // Below `sheetBelow` outside a modal, a focus-taking popover uses the
-  // bottom Drawer. A popover that preserves trigger focus docks its own
-  // panel, since a modal Drawer would make the trigger inert.
-  let sheetFormChosen = false;
+  // Settled once per open session, after the trigger has bound. A popover inside a modal never
+  // becomes a sheet. Elsewhere one that takes focus and opens below `sheetBelow` uses the bottom
+  // Drawer. A popover that preserves trigger focus docks its own panel, since a modal Drawer would
+  // make the trigger inert.
+  let sheetChosen = false;
   $effect.pre(() => {
     if (!open) {
-      sheetFormChosen = false;
+      sheetChosen = false;
       return;
     }
-    if (sheetFormChosen) return;
+    if (sheetChosen) return;
     // Read the DOM without caching the positioning anchor before the snippet
     // updates. Its button can become enabled in the same render that opens it.
     const anchor = resolveTriggerAnchor() ?? triggerWrapper;
     if (!anchor) return;
-    sheetForm = untrack(() => {
-      if (!narrowViewport.current || anchorIsInModalDialog(anchor)) return 'anchored';
+    untrack(() => {
+      mayDock = !anchorIsInModalDialog(anchor);
       // A served panel is never drawn a second time, so it docks itself and no Drawer replaces it.
-      return focusManagement === 'panel' && !served ? 'drawer' : 'docked';
+      inDrawer = mayDock && narrowViewport.current && focusManagement === 'panel' && !served;
     });
-    sheetFormChosen = true;
+    sheetChosen = true;
   });
-  // Read by the open lifecycle, which must not run again when an open panel's form is chosen late:
-  // its teardown would take focus back to the trigger.
-  const inDrawer = $derived(sheetForm === 'drawer');
+  // The Close button leaves with the sheet. Focus on it goes to the panel first, where it would
+  // otherwise fall to the page.
+  $effect.pre(() => {
+    if (sheetForm !== 'anchored') return;
+    const panel = untrack(() => panelElement);
+    if (panel?.querySelector(':scope > .cinder-popover__sheet-close:focus')) panel.focus();
+  });
   // A panel the stylesheet still places is docked by the stylesheet too.
   const dockedByScript = $derived(sheetForm === 'docked' && !stylesheetPlaced);
   /** How much of the top of a docked sheet its title or Close button lies over. */
@@ -830,7 +842,7 @@
     {@render children()}
     {@render arrow()}
   </div>
-{:else if sheetForm === 'drawer'}
+{:else if inDrawer}
   <Drawer
     bind:open={() => open, setOpen}
     placement="bottom"

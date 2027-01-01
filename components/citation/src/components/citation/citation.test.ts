@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 
+import { setTestViewportWidth } from '@lostgradient/component-tooling/test/viewport.ts';
 import { requiredInstance, setupHappyDom, stubPrototypeMethod } from '@lostgradient/testing';
 
 // setupHappyDom() MUST run before any `@testing-library/svelte` import. testing-library
@@ -367,6 +368,56 @@ describe('Citation', () => {
       expect(container.querySelector('section ol')).not.toBeNull();
       await rerender({ sources: numberedSources(2), inPlace: true, expanded: false });
       expect(container.querySelector('section')).toBeNull();
+    });
+
+    describe('when the viewport crosses the phone width (COR-3718)', () => {
+      afterEach(() => setTestViewportWidth(1280));
+
+      test('a list opened under the marker stays there on a phone, and the next one is a sheet', async () => {
+        setTestViewportWidth(1280);
+        const { container } = render(Citation, { sources: numberedSources(3), inPlace: true });
+        const marker = () =>
+          container.querySelector<HTMLButtonElement>('.cinder-citation__marker')!;
+        await fireEvent.click(marker());
+        const panel = container.querySelector('section')!;
+
+        setTestViewportWidth(375);
+        flushSync();
+        expect(container.querySelector('section')).toBe(panel);
+        expect(marker().getAttribute('aria-expanded')).toBe('true');
+
+        await fireEvent.click(marker());
+        expect(document.querySelector('section')).toBeNull();
+        await fireEvent.click(marker());
+        await waitFor(() =>
+          expect(document.querySelectorAll('dialog.cinder-drawer section')).toHaveLength(1),
+        );
+      });
+
+      test('a sheet stays open when the viewport grows, and gives the marker its focus back', async () => {
+        setTestViewportWidth(1280);
+        const { container } = render(Citation, { sources: numberedSources(3), inPlace: true });
+        setTestViewportWidth(375);
+        flushSync();
+        const marker = () =>
+          container.querySelector<HTMLButtonElement>('.cinder-citation__marker')!;
+        marker().focus();
+        await fireEvent.click(marker());
+        await waitFor(() =>
+          expect(document.querySelectorAll('dialog.cinder-drawer section')).toHaveLength(1),
+        );
+        const sheet = document.querySelector('dialog.cinder-drawer section')!;
+
+        setTestViewportWidth(1280);
+        flushSync();
+        expect(document.querySelector('dialog.cinder-drawer section') === sheet).toBe(true);
+
+        document.querySelector<HTMLButtonElement>('.cinder-drawer__close')!.click();
+        await waitFor(() =>
+          expect(container.querySelectorAll('.cinder-citation--in-place')).toHaveLength(1),
+        );
+        await waitFor(() => expect(document.activeElement === marker()).toBe(true));
+      });
     });
   });
 

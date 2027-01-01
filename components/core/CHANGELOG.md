@@ -2,6 +2,10 @@
 
 ## 0.45.0
 
+- An open `Popover` follows the window across `sheetBelow`. One opened wide docks to the bottom edge when the window narrows, where it stayed beside its trigger and could run off the screen, and it goes back to its trigger when the window widens. Focus, typed text and scrolled content stay. So do the calendars, color pickers and lists that open in one. A popover that opened in a bottom `Drawer` stays in it until it closes.
+
+- A `Citation` with `inPlace` keeps its open list when the window crosses the phone width, where the list vanished.
+
 - An open `SpeedDial` with more actions than its side of the trigger holds keeps them on the screen and scrolls to the rest, where the far ones ran off it. A row that fits on neither side scrolls sideways. An end of the list with more past it fades. A focused action of a short served or scripted dial is shown whole.
 
 - `scrollEdgeFade` and `overflowFadeEdges` read a `column-reverse` or `row-reverse` scroller from the end it starts at, so the edge with more past it is the one marked.

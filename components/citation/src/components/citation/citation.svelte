@@ -42,8 +42,15 @@
   let previousSourceKeys: string[] | undefined;
   const phone = useViewportBelow(() => PHONE_VIEWPORT_BREAKPOINT);
   // On a phone the sources open in the sheet whatever `inPlace` says; wider, `inPlace` keeps them
-  // under the marker instead of in a floating popover.
-  const placedHere = $derived(inPlace && !phone.current);
+  // under the marker instead of in a floating popover. An open list stays where it opened when the
+  // viewport crosses that width: the two are different elements, and a switch would close it.
+  let openedHere = $state(false);
+  let openedOver = $state(false);
+  const placedHere = $derived(inPlace && !openedOver && (openedHere || !phone.current));
+  $effect.pre(() => {
+    if (!inPlace || !expanded) openedHere = false;
+    else if (!phone.current) openedHere = true;
+  });
   const markerDisabled = $derived(sources.length === 0 && !preserveMarkerForClose);
   const noLinkText = $derived(labels?.noLink ?? 'Internal document, no public link');
   const unsafeLinkText = $derived(
@@ -79,7 +86,19 @@
       onExpandedChange?.(expanded);
     } else {
       open = !open;
+      if (open) openedOver = true;
     }
+  }
+
+  /** The list over the page is gone. Under a viewport that grew meanwhile, the marker is drawn
+      again in its own place, and keeps the focus it was just given back. */
+  async function settleClosed(): Promise<void> {
+    preserveMarkerForClose = false;
+    const focused = markerElement !== null && document.activeElement === markerElement;
+    openedOver = false;
+    onExitComplete?.();
+    await tick();
+    if (focused && document.activeElement !== markerElement) markerElement?.focus();
   }
 
   $effect(() => {
@@ -201,10 +220,7 @@
       bind:open
       {label}
       triggerRef={markerElement}
-      onExitComplete={() => {
-        preserveMarkerForClose = false;
-        onExitComplete?.();
-      }}
+      onExitComplete={settleClosed}
     >
       {#snippet trigger()}{@render marker()}{/snippet}
       <section class="cinder-citation__panel" aria-label={label} {@attach trackPanel}>

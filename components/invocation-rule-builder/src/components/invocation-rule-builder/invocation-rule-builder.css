@@ -431,7 +431,7 @@
     gap: var(--cinder-space-2);
   }
 
-  [data-cinder-sheet='drawer'] .cinder-invocation-rule-builder__editor-actions > :last-child {
+  [data-cinder-sheet] .cinder-invocation-rule-builder__editor-actions > :last-child {
     flex: 1 1 auto;
   }
 

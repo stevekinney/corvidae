@@ -779,6 +779,32 @@
   .weft-notification-popover[data-cinder-sheet='drawer'] .weft-notification-panel__bar {
     padding-inline: var(--cinder-space-5) calc(var(--cinder-space-5) - var(--cinder-space-3));
   }
+
+  /* A panel opened on a wide window and then narrowed docks itself, with its title inside its own
+     padding. The rows run to the sheet's edges there too, and their words start under the title. */
+  .weft-notification-popover[data-cinder-sheet='docked'] {
+    inline-size: auto;
+    max-inline-size: none;
+    padding: var(--cinder-space-3);
+    padding-block-end: max(var(--cinder-space-3), env(safe-area-inset-bottom));
+  }
+
+  .weft-notification-popover[data-cinder-sheet='docked'] .weft-notification-panel {
+    margin-inline: calc(-1 * var(--cinder-space-3));
+  }
+
+  .weft-notification-popover[data-cinder-sheet='docked']
+    :is(.weft-notification-panel__item, .weft-notification-panel__links) {
+    padding-inline: var(--cinder-space-3);
+  }
+
+  .weft-notification-popover[data-cinder-sheet='docked'] .weft-notification-panel__links {
+    background: none;
+  }
+
+  .weft-notification-popover[data-cinder-sheet='docked'] .weft-notification-panel__bar {
+    padding-inline: var(--cinder-space-3) 0;
+  }
 }
 
 /* The footer: the bell's own settings at the start, and Hooks for email or webhooks at the end. */

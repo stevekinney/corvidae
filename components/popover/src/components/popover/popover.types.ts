@@ -93,13 +93,14 @@ export type PopoverProps = {
   widthMode?: PopoverWidthMode;
   /**
    * Viewport width below which the popover opens as a bottom sheet instead of
-   * a panel anchored to its trigger. The choice is made when the popover
-   * opens. With `focusManagement: 'panel'` the content renders in a modal
-   * `Drawer` at its bottom placement, which owns focus, Escape, and dismissal;
-   * with `'preserve'` (focus stays on the trigger, as in Combobox) the panel
-   * itself docks to the bottom edge and keeps every other behavior. A simple
-   * CSS length such as `'640px'`, or `false` to always anchor. Default
-   * `'640px'`.
+   * a panel anchored to its trigger. With `focusManagement: 'panel'` the
+   * content renders in a modal `Drawer` at its bottom placement, which owns
+   * focus, Escape, and dismissal, and stays there until it closes; with
+   * `'preserve'` (focus stays on the trigger, as in Combobox) the panel itself
+   * docks to the bottom edge and keeps every other behavior. An open panel
+   * that is not in a `Drawer` docks when the viewport narrows past this width
+   * and goes back to its trigger when it widens. A simple CSS length such as
+   * `'640px'`, or `false` to always anchor. Default `'640px'`.
    */
   sheetBelow?: string | false;
   /** Extra class merged onto the portaled scope wrapper, which a served panel does not have. */
