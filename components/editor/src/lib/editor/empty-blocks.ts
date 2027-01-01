@@ -12,13 +12,13 @@ import { Fragment } from '@milkdown/kit/prose/model';
 /** An editor configuration that writes no empty paragraph, list item or quote. Package-internal. */
 export type EmptyBlocksOption = { omitEmptyBlocks?: boolean };
 
-/** What the editor state answers about a value from outside. Package-internal. */
-export type ValueComparison = {
+/** How the editor state takes a value from outside. Package-internal. */
+export type ValueFromOutside = {
   /**
-   * Whether `content` parses to a document that is written as the live one is, so that setting it
-   * would change nothing but the undo history and the caret.
+   * Hold `content`. Another spelling of the live document moves no caret and leaves nothing to undo.
+   * Nor does a `loading` value, whatever the document it replaces: no one edited anything yet.
    */
-  writesAsLiveDocument(content: string): boolean;
+  takeValue(content: string, loading: boolean): void;
 };
 
 /** The containers that are left out once they hold nothing. A table cell stays where it is. */
