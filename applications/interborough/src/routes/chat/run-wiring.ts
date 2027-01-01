@@ -105,6 +105,14 @@ function isMessagesSnapshot(event: unknown): event is MessagesSnapshotEvent {
   return parsed.success && parsed.data.type === EventType.MESSAGES_SNAPSHOT;
 }
 
+/**
+ * The key of a start's `forwardedProps` that names the failed run its message is sent again after:
+ * the Bureau's (`packages/bureau/src/http/ag-ui-vocabulary.ts`), restated as the event names are.
+ */
+const AFTER_RUN_FORWARDED_PROP = 'bureau.afterRunId';
+/** The Bureau's refusal of such a start when the thread has a later run. */
+export const THREAD_ADVANCED = 'THREAD_ADVANCED';
+
 /** A request the mount turned away at the door, as its `RUN_ERROR` says it. */
 export type Refusal = {
   /** The mount's code (`THREAD_BUSY`, `RUN_FAILED`, ...), when it sent one. */
@@ -217,7 +225,8 @@ export type ChatRunWiringOptions = {
    */
   readonly onWaitingApprovals?: (toolCallIds: ReadonlySet<string>) => void;
   readonly onFrame?: () => void;
-  readonly onTerminal?: (refused: boolean) => void;
+  /** Told that a stream ended: whether it was a refusal, and which run ended, when the stream named it. */
+  readonly onTerminal?: (refused: boolean, runId: string | undefined) => void;
   /**
    * Told what a run's `RUN_FINISHED` reported it used, with the run's Bureau identifier (the one
    * `bureau.tasks.inspect` takes). Not told for a run whose event carries no count.
@@ -243,12 +252,16 @@ export type ChatRunWiringOptions = {
   readonly onRunStarted?: () => void;
   /** A read of the thread could not read its last run's record, so how that run ended is unknown. */
   readonly onRunRecordUnread?: () => void;
+  /** Told the thread's last run, when a read of the thread read its record; `undefined` when it has none. */
+  readonly onLastRun?: (run: TaskView | undefined) => void;
   /** Whether a request still carries this message, so nothing says yet that it was sent. */
   readonly isCarried?: (messageId: string) => boolean;
   /** A stream an attach opened is let go of unread, so the run it follows is not being read. */
   readonly onStreamUnread?: () => void;
   /** Whether the person has pressed Remove on this message and it is still being asked. */
   readonly beingRemoved?: (messageId: string) => boolean;
+  /** The failed run after which the message `messageId` is sent again, when it is (COR-3702). */
+  readonly sentAgainAfter?: (messageId: string) => string | undefined;
   /** A start is about to carry these messages: its own, and any not sent before. */
   readonly onStartCarries?: (messageIds: readonly string[]) => void;
   /** The mount took a start, so the thread holds every message of the person's it carried. */
@@ -372,8 +385,12 @@ export type ChatRunWiring = {
    * server while the page reconnects: a Stop while reconnecting, through the same route a Stop on
    * the live stream takes. Resolves once the run has ended, with whether the Bureau accepted the
    * cancellation, or `undefined` when no stream left a run going.
+   *
+   * `unread` names a run the page knows was started and has not read, which is then the one to
+   * cancel. A cancellation the Bureau did not take, or whose answer was lost, resolves at once: the
+   * run may go on for long, and the person is to hear of it while Stop can still be pressed again.
    */
-  cancelDroppedRun(): Promise<boolean | undefined>;
+  cancelDroppedRun(unread?: string): Promise<boolean | undefined>;
   /**
    * Leaves the run it is reading going when the page's own signal ends, as it does when the person
    * leaves the chat. Without it the end of the signal is a Stop, which cancels the Bureau's run.
@@ -1303,9 +1320,13 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
   /**
    * Stops the Bureau's run: a stop on this page ends this page's stream, and the run goes on
    * unless it is told to stop. Resolves once the run has ended, so a turn sent next finds the
-   * thread free.
+   * thread free; with `tellsAtOnce`, a cancellation that was not accepted resolves without waiting
+   * for that.
    */
-  async function cancelRun(nativeRunId: string): Promise<boolean> {
+  async function cancelRun(
+    nativeRunId: string,
+    { tellsAtOnce = false }: { readonly tellsAtOnce?: boolean } = {},
+  ): Promise<boolean> {
     const encoded = encodeURIComponent(nativeRunId);
     const announcements = unstamped;
     const replay = assetRun?.id === nativeRunId ? assetRun.announcements : [];
@@ -1321,6 +1342,7 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
       () => false,
     );
     if (unendedRunId === nativeRunId) unendedRunId = undefined;
+    if (!accepted && tellsAtOnce) return false;
     // The run's own stream ends when the run does.
     const ended = readEvents(() =>
       send(`${AG_UI_PATH}/runs/${encoded}`, { headers: { accept: 'text/event-stream' } }),
@@ -1434,7 +1456,7 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
           (event['type'] === 'RUN_FINISHED' || event['type'] === 'RUN_ERROR')
         ) {
           // A request turned away at the door ends no run.
-          options.onTerminal?.(refusalOf(event, false) !== undefined);
+          options.onTerminal?.(refusalOf(event, false) !== undefined, nativeRunId ?? assetRun?.id);
           // An interrupted run is parked, not over: its next input resumes the same native run and
           // Stop must still address that run while the transcript waits on an approval.
           if (unendedRunId === nativeRunId && (interruptsOf(event)?.length ?? 0) === 0) {
@@ -1555,14 +1577,20 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
       threadId: conversation.id,
     };
     if (resume.entries.length === 0) {
+      const opener = openingTurn(conversation)?.id;
+      const afterRunId = opener === undefined ? undefined : options.sentAgainAfter?.(opener);
       return {
         ...base,
+        // The mount refuses it once the thread went on from that run, as from another tab.
+        ...(afterRunId === undefined
+          ? {}
+          : { forwardedProps: { [AFTER_RUN_FORWARDED_PROP]: afterRunId } }),
         runId: runIdFor(conversation.id, [], conversation.ids),
         messages: withAttachmentParts(
           agUiConversationAdapter.export(
             withoutDeliveryMarks(withoutBeingRemoved(withoutUnsentFollowUps(conversation))),
           ),
-          openingTurn(conversation)?.id,
+          opener,
           attachments,
         ),
       };
@@ -2096,6 +2124,7 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
         options.onRunRecordUnread?.();
         return undefined;
       });
+      options.onLastRun?.(lastRun);
       const stoppedAt =
         lastRun === undefined || (lastRun.status !== 'failed' && lastRun.status !== 'canceled')
           ? undefined
@@ -2110,9 +2139,9 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
     detach() {
       detached = true;
     },
-    async cancelDroppedRun() {
-      const runId = unendedRunId;
-      return runId === undefined ? undefined : cancelRun(runId);
+    async cancelDroppedRun(unread?: string) {
+      const runId = unread ?? unendedRunId;
+      return runId === undefined ? undefined : cancelRun(runId, { tellsAtOnce: true });
     },
     holdAnswer,
     holdValue,

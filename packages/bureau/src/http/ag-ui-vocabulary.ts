@@ -39,9 +39,23 @@ export const AG_UI_ERROR_CODES = [
    * `THREAD_NOT_FOUND`.
    */
   'THREAD_ARCHIVED',
+  /**
+   * COR-3702: the start names the run it comes after ({@link AFTER_RUN_FORWARDED_PROP}) and the
+   * thread has a later one, so it is refused and stores nothing. The client reads the thread again.
+   */
+  'THREAD_ADVANCED',
 ] as const;
 
 export type AgUiErrorCode = (typeof AG_UI_ERROR_CODES)[number];
+
+/**
+ * The key of a start's `forwardedProps` that names the run the start comes after, by its native id:
+ * a client that sends a message again because that run failed on it. The start is refused with
+ * `THREAD_ADVANCED` once the thread has a later run, decided under the thread's lease, so two pages
+ * that send it again start one run, unless a host whose clock is behind answered the first (see
+ * "Starting" in the README). A start without it is not checked. It is a one-way door.
+ */
+export const AFTER_RUN_FORWARDED_PROP = 'bureau.afterRunId';
 
 /**
  * The `name` of the `CUSTOM` event that announces one managed asset a message carries. Its `value`

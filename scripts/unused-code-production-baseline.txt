@@ -2715,6 +2715,7 @@
 ["files","packages/bureau/src/testing/goal-recovery-fixtures.test-support.ts","packages/bureau/src/testing/goal-recovery-fixtures.test-support.ts"]
 ["files","packages/bureau/src/testing/live-settings-bureau.test-support.ts","packages/bureau/src/testing/live-settings-bureau.test-support.ts"]
 ["files","packages/bureau/src/testing/lost-store-chat.test-support.ts","packages/bureau/src/testing/lost-store-chat.test-support.ts"]
+["files","packages/bureau/src/testing/lost-store-retry.test-support.ts","packages/bureau/src/testing/lost-store-retry.test-support.ts"]
 ["files","packages/bureau/src/testing/lost-store.test-support.ts","packages/bureau/src/testing/lost-store.test-support.ts"]
 ["files","packages/bureau/src/testing/memory-definition-source.test-support.ts","packages/bureau/src/testing/memory-definition-source.test-support.ts"]
 ["files","packages/bureau/src/testing/model-override.test-support.ts","packages/bureau/src/testing/model-override.test-support.ts"]

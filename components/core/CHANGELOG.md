@@ -8,6 +8,8 @@
 
 - "Add note" in a `ToolCallPanel` imported alone has its styles, where it lost the space after it and the outline it takes when only its icon fits.
 
+- `@lostgradient/cinder/icons` exports `ArrowUpRight`, `Circle`, `Eye`, `LineSquiggle`, `Lock`, `Menu` and `Type`.
+
 ## 0.45.0
 
 - An open `SpeedDial` with more actions than its side of the trigger holds keeps them on the screen and scrolls to the rest, where the far ones ran off it. A row that fits on neither side scrolls sideways. An end of the list with more past it fades. A focused action of a short served or scripted dial is shown whole.

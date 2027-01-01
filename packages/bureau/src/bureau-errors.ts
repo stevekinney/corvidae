@@ -54,6 +54,17 @@ export class BureauError extends Error {
   }
 }
 
+/** A run was asked of an agent the catalog does not have, or that cannot run now: a `NOT_FOUND`. */
+export class MissingAgentError extends BureauError {
+  /** The name of the agent that was asked for. */
+  readonly agentName: string;
+
+  constructor(message: string, agentName: string) {
+    super(message, 'NOT_FOUND');
+    this.agentName = agentName;
+  }
+}
+
 /**
  * Whether the store could not be reached, as an adapter reports it: an error with the code
  * `STORAGE_UNAVAILABLE`, or one caused by such an error. It is told by the code and not by the
