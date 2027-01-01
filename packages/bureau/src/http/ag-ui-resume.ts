@@ -47,6 +47,7 @@ import {
   digestCommandPayload,
 } from '../command-ledger.ts';
 import type { CommandLedger, CommandLedgerIdentity } from '../command-ledger.ts';
+import { wasCanceled } from '../canceled-approvals.ts';
 import { readContextTombstone } from '../context-tombstone.ts';
 import { isApprovalDecisionSurface } from '../approval-decision-metadata.ts';
 import { isApproval } from '../approval-authority.ts';
@@ -92,6 +93,7 @@ import {
   TOOL_GRANT_SETTLED_EVENT_NAME,
   type ToolGrantSettledAnnouncement,
 } from './ag-ui-vocabulary.ts';
+import { mayReadPolicy } from './bureau-reviews-operations.ts';
 import type { OwnerAccessPredicate } from './owner-predicate.ts';
 import { getOwn } from 'conversationalist';
 import {
@@ -139,7 +141,7 @@ export type ResumeBureau = {
 } & {
   readonly internals: Pick<
     BureauInternals,
-    'approvals' | 'kv' | 'reviewPolicy' | 'runStarter' | 'taskRegistry'
+    'approvals' | 'kv' | 'reviewPolicy' | 'reviewedProvenance' | 'runStarter' | 'taskRegistry'
   > & {
     readonly taskContinuations?: Pick<BureauInternals['taskContinuations'], 'runAfter'> | undefined;
   };
@@ -989,6 +991,9 @@ export function createResume(context: ResumeContext) {
       return next;
     }
     // A tool approval is the owner's alone, so the session is the caller's own.
+    const session = await readSessionOwnedBy(bureau, request.threadId, request.owner);
+    if (session !== undefined && wasCanceled(session.metadata, decidedRunId, decidedRun))
+      throw new Error('The run was canceled while the call was going.');
     const startedBy = await bureau.internals.runStarter(decidedRunId);
     return startChatContinuation(bureau, {
       sessionId: request.threadId,
@@ -1038,6 +1043,12 @@ export function createResume(context: ResumeContext) {
       await ledger.release(pendingEntry);
       return { code, message };
     };
+    /** Why `review` takes no answer: that a cancel closed it is told to who may read it. */
+    const goneMessage = async (review: PendingReview): Promise<string> =>
+      review.status === 'canceled' &&
+      (await mayReadPolicy(bureau.internals, request.principal, review))
+        ? `Interrupt "${review.id}" was closed when its run was canceled`
+        : `Interrupt "${review.id}" was not found`;
 
     // The reviews of the run these answers belong to that a client can be asked
     // to answer now, all of which a resume must answer.
@@ -1062,7 +1073,7 @@ export function createResume(context: ResumeContext) {
       // A cancelled answer to what is no longer pending is a no-op; a resolved one is not an answer to anything,
       // unless an earlier attempt at this very resume is what resolved it.
       if (!takeover && !pendingIds.has(entry.interruptId) && entry.status === 'resolved') {
-        return refuse('INTERRUPT_NOT_FOUND', `Interrupt "${entry.interruptId}" was not found`);
+        return refuse('INTERRUPT_NOT_FOUND', await goneMessage(reviews.get(entry.interruptId)!));
       }
     }
 
@@ -1095,6 +1106,8 @@ export function createResume(context: ResumeContext) {
     let leaseLost = false;
     let notWritten: ApprovalOutcomeNotWrittenError | undefined;
     let roundChanged = false;
+    /** The approval a cancel closed on another host before this one could answer it. */
+    let closed: PendingReview | undefined;
     for (const entry of entries) {
       const review = reviews.get(entry.interruptId)!;
       if (!pendingIds.has(entry.interruptId)) {
@@ -1132,6 +1145,10 @@ export function createResume(context: ResumeContext) {
         if (error instanceof ApprovalOutcomeNotWrittenError) notWritten = error;
         // Gated again between the read above and this decision: the fence refused it.
         if (error instanceof ReviewRoundChangedError) roundChanged = true;
+        if (entry.status === 'resolved') {
+          const now = await bureau.reviews.get(entry.interruptId);
+          if (now?.status === 'canceled') closed = now;
+        }
         outcomes.push({
           interruptId: entry.interruptId,
           outcome: error instanceof Error ? error.name : 'failed',
@@ -1149,6 +1166,9 @@ export function createResume(context: ResumeContext) {
       return refuse('RUN_FAILED', OUTCOME_NOT_WRITTEN.message);
     }
     const appliedAny = continued || executed || superseded;
+    if (closed !== undefined && !appliedAny) {
+      return refuse('INTERRUPT_NOT_FOUND', await goneMessage(closed));
+    }
     if (failures > 0) {
       // A review that could not be resolved is still pending: continuing, or
       // recording the command as done, would strand it. Nothing applied means

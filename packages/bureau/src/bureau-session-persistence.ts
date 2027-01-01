@@ -24,6 +24,7 @@ import {
   SessionAgentConflictError,
   SessionOwnerConflictError,
 } from './session-authority';
+import { withClosedRowsOf } from './canceled-approvals';
 import type { DiagnosticSink } from './bureau-types/options';
 import { ContextArchivedError } from './bureau-errors';
 import { displayedConversation } from './display-clock';
@@ -409,20 +410,23 @@ export function createSessionPersistence(dependencies: SessionPersistenceDepende
         );
       }
 
-      return {
+      const conversationHistory = existingSession
+        ? appendConversationMessages(
+            existingSession.conversationHistory,
+            conversation.current,
+            endStored
+              ? withRowsOf(baseConversationHistory, conversation.current)
+              : baseConversationHistory,
+          )
+        : conversation.current;
+      const saved = {
         ...nextSession,
         agentName: resolvedAgentName,
-        conversationHistory: existingSession
-          ? appendConversationMessages(
-              existingSession.conversationHistory,
-              conversation.current,
-              endStored
-                ? withRowsOf(baseConversationHistory, conversation.current)
-                : baseConversationHistory,
-            )
-          : conversation.current,
+        conversationHistory,
         metadata: mergedMetadata,
       };
+      // COR-3728: a run that was canceled can bring the question its cancel closed.
+      return markerRunId === undefined ? saved : withClosedRowsOf(saved, markerRunId);
     });
   }
 

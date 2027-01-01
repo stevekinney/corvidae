@@ -288,41 +288,53 @@ describe('an attach to a run the Bureau no longer holds', () => {
 });
 
 describe('cancelling a run that settled with an approval pending', () => {
-  it('leaves the thread busy until the interrupt is answered, and answering it as cancelled frees it', async () => {
+  it('closes the interrupt, so the thread is free and a late answer is refused', async () => {
+    const charges: number[] = [];
     await withHarness(
-      { script: [chargeCard, say('Understood.'), say('Next.')], toolbox: approvalToolbox([]) },
+      { script: [chargeCard, say('Next.')], toolbox: approvalToolbox(charges) },
       async ({ handler, bureau }) => {
         const first = await readAgUiStream(await handler(startRequest(runAgentInput())));
         const nativeRunId = String(bureauMetadata(first[0]!.event)['runId']);
         const [review] = bureau.reviews.list();
-        const next = () =>
-          handler(
-            startRequest(
-              runAgentInput({
-                runId: `next-${Math.random()}`,
-                messages: [{ id: `user-${Math.random()}`, role: 'user', content: 'again' }],
-              }),
-            ),
-          );
 
         const cancelled = await handler(cancelRequest(nativeRunId));
-        const busy = await readAgUiStream(await next());
-        await readAgUiStream(
+        const late = await readAgUiStream(
           await handler(
             startRequest(
               runAgentInput({
                 runId: 'answer',
                 messages: [],
-                resume: [{ interruptId: review!.id, status: 'cancelled' }],
+                resume: [
+                  {
+                    interruptId: review!.id,
+                    status: 'resolved',
+                    payload: { decision: 'approve' },
+                  },
+                ],
               }),
             ),
           ),
         );
-        const free = await readAgUiStream(await next());
+        const free = await readAgUiStream(
+          await handler(
+            startRequest(
+              runAgentInput({
+                runId: 'next',
+                messages: [{ id: 'user-2', role: 'user', content: 'again' }],
+              }),
+            ),
+          ),
+        );
 
         expect(cancelled.status).toBe(200);
-        expect(busy[0]!.event).toMatchObject({ code: 'THREAD_BUSY' });
-        expect(free[0]!.event.type).toBe(EventType.RUN_STARTED);
+        expect(bureau.reviews.list()).toEqual([]);
+        expect(late.at(-1)!.event).toMatchObject({
+          type: EventType.RUN_ERROR,
+          code: 'INTERRUPT_NOT_FOUND',
+          message: `Interrupt "${review!.id}" was closed when its run was canceled`,
+        });
+        expect(charges).toEqual([]);
+        expect(free.at(-1)!.event).toMatchObject({ outcome: { type: 'success' } });
       },
     );
   });
