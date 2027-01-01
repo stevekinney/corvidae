@@ -1845,13 +1845,15 @@ describe('a Worker that runs only what its owner saved', () => {
   });
 
   it('is not said of a save that puts the last saved text back, which names nobody', async () => {
-    const { ask, read, lead, byHand, author } = await onNoWorker();
+    const { ask, read, lead, byHand, author, withWorker } = await onNoWorker();
     await byHand('Lead for Bob.');
     const { hash: expectedHash } = await read();
     const asked = { id: 'lead', expectedHash, definition: lead() };
     expect(await ask('definitions.update', asked)).not.toHaveProperty('warning');
     expect(await author()).toEqual(NOBODY);
     expect(await read()).toMatchObject({ textChange: null });
+    // Like any agent nobody is recorded for, it waits once a Worker is involved, and says so there.
+    expect(await withWorker()).toContain(HAS_TO_BE_SAVED);
   });
 
   it('is shown to whoever can save the agent, once nothing else is wrong with its file', async () => {

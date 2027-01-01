@@ -147,14 +147,19 @@ test('the reason of a refused save on Settings is brought into view on a phone',
   const reason = page.getByRole('alert').filter({ hasText: copy.stale });
   const save = page.getByRole('button', { name: copy.save });
   await writeAgentFileAtomically(file, BEFORE);
-  await page.emulateMedia({ reducedMotion: 'no-preference' });
   try {
     await expect.poll(() => listedStateOf(request, READER)).toBe('ready');
-    for (const [width, height] of [
-      [320, 640],
-      [390, 844],
+    for (const [width, height, reducedMotion, place] of [
+      [320, 640, 'no-preference', 'center'],
+      [320, 640, 'no-preference', 'end'],
+      [390, 844, 'no-preference', 'center'],
+      [390, 844, 'no-preference', 'end'],
+      [320, 640, 'reduce', 'end'],
+      [390, 844, 'reduce', 'end'],
     ] as const) {
-      for (const place of ['center', 'end'] as const) {
+      await test.step(`${place} at ${width}, motion ${reducedMotion}`, async () => {
+        // The changed text slides open where motion is welcome, and opens at once where it isn't.
+        await page.emulateMedia({ reducedMotion });
         refused = false;
         await writeAgentFileAtomically(file, BEFORE);
         await resizeAndSettle(page, { width, height });
@@ -167,7 +172,7 @@ test('the reason of a refused save on Settings is brought into view on a phone',
         await writeAgentFileAtomically(file, after);
         await save.evaluate((button, block) => button.scrollIntoView({ block }), place);
         await save.click();
-        // The notice comes in above the reason, with the read that follows the refusal, and slides open.
+        // The notice comes in above the reason, with the read that follows the refusal.
         await expect(page.getByRole('region', { name: AGENT_SETUP_COPY.file.lines })).toBeVisible();
         await page.locator('.ib-agent-setup').evaluate(async (notice) => {
           const slides = notice.getAnimations({ subtree: true });
@@ -184,17 +189,19 @@ test('the reason of a refused save on Settings is brought into view on a phone',
             };
           })
           .toEqual({ above: false, below: false });
-        await captureForDesignReview(page, {
-          route: agentTabPath(READER, 'settings'),
-          state: `a refused save, from the ${place === 'end' ? 'bottom' : 'middle'}`,
-          source: SOURCE,
-        });
+        if (reducedMotion === 'no-preference') {
+          await captureForDesignReview(page, {
+            route: agentTabPath(READER, 'settings'),
+            state: `a refused save, from the ${place === 'end' ? 'bottom' : 'middle'}`,
+            source: SOURCE,
+          });
+        }
         // Reading it again keeps what was typed, which is then put back to leave the page.
         await reason.getByRole('button', { name: copy.reload }).click();
         await expect(reason).toHaveCount(0);
         await page.getByRole('button', { name: copy.discard }).click();
         await expect(save).toBeDisabled();
-      }
+      });
     }
   } finally {
     await removeAgent(request, READER);
