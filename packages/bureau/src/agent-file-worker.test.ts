@@ -1817,7 +1817,8 @@ describe('a Worker that runs only what its owner saved', () => {
         warning: UNREAD,
       });
     }
-    expect((await read()).hash).not.toBe(expectedHash);
+    const edited = await read();
+    expect(edited.hash).not.toBe(expectedHash);
     const definition = { ...input, description: 'Edited' };
     expect(await saving({ definition, ...(await shown()) }, ann)).not.toHaveProperty('warning');
     // Nothing is left to read, so a key's save leaves nothing to say.

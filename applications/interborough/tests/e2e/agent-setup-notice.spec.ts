@@ -84,10 +84,18 @@ model: anthropic/sonnet
 ${instructions}
 `;
 const BEFORE = readerWith('List the terms of the contract.\nName the clause each term is from.');
+/** The part of a longer text that two changes stand on either side of. */
+const SAME = Array.from({ length: 9 }, (_, line) => `Read part ${line + 1}.`).join('\n');
+const LONGER = readerWith(
+  `List the terms of the contract.\nName the clause each term is from.\n${SAME}\nEnd with the dates.`,
+);
 /** What a file changed outside Interborough holds: one line, one that wraps, and many. */
 const CHANGES = {
   'a short change': readerWith(
     'List the terms and the dates of the contract.\nName the clause each term is from.',
+  ),
+  'two distant changes': readerWith(
+    `List the terms and the dates of the contract.\nName the clause each term is from.\n${SAME}\nEnd with the page each date is on.`,
   ),
   'a long line changed': readerWith(
     `List the terms of the contract.\nName the clause each term is from, and ${'compare it with the clause of the contract before it, '.repeat(8)}then stop.\nhttps://contracts.example/${'archive-of-signed-agreements/'.repeat(8)}`,
@@ -128,7 +136,11 @@ test('the changed text of an agent’s file is read whole on its Settings tab', 
           ? { text: BEFORE, lastSaved: null }
           : {
               text: after,
-              lastSaved: { revision: 3, savedAt: '2026-11-02T16:00:00.000Z', text: BEFORE },
+              lastSaved: {
+                revision: 3,
+                savedAt: '2026-11-02T16:00:00.000Z',
+                text: after.includes(SAME) ? LONGER : BEFORE,
+              },
             };
       for (const width of [320, 390, 1280]) {
         await resizeAndSettle(page, { width, height: 900 });

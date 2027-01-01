@@ -2666,7 +2666,8 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
   ): Promise<AgentVersionRecord | undefined> {
     for (const version of versions) {
       const key = definitionEditorKey('agent', id, version.revision);
-      if ((await editors.read(key, version.hash))?.by === 'person') return version;
+      const editor = await editors.read(key, version.hash);
+      if (editor?.by === 'person') return version;
     }
     return undefined;
   }
