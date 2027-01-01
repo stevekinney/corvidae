@@ -27,6 +27,7 @@ export type APIKeysOperationTypes = {
         readonly workspaceId: string;
       }>;
       readonly targets: ReadonlyArray<{
+        readonly label?: string;
         readonly scopes: ReadonlyArray<string>;
         readonly subject: string;
       }>;
