@@ -712,6 +712,9 @@
     onSuccess: async ({ subject, result, content }, variables) => {
       // A document whose upload was cancelled is not added, even if the write had already landed.
       if (variables.signal.aborted) return;
+      // The saved row takes the arriving one's place in one update, before the agent is read again:
+      // the document is listed once at every moment.
+      arrivingReference = null;
       if (editor === subject) {
         subject.addReference(result.path, result.hash);
         const read = await readAgain(subject.identifier);

@@ -520,6 +520,70 @@ describe('the reference documents (row 41t)', () => {
     expect(view.container.textContent).not.toContain('references/draft.md');
   });
 
+  /** The editor of an agent that already has a `draft.md`, with a second one on its way in. */
+  async function uploadSecondDraft(): Promise<{
+    readonly answerUpload: PromiseWithResolvers<unknown>;
+    readonly answerRead: PromiseWithResolvers<void>;
+    readonly reads: () => number;
+    readonly rows: () => string[];
+    readonly seen: Set<string>;
+  }> {
+    const agent = agentWith({ references: ['references/draft.md'] });
+    const calls = bureau({ agent });
+    const answerUpload = Promise.withResolvers<unknown>();
+    const answerRead = Promise.withResolvers<void>();
+    const view = mountEditor();
+    await view.findByRole('textbox', { name: /^Description/ });
+    calls.on('bureau.agents.definitions.addreference', () => answerUpload.promise);
+    calls.on('bureau.agents.definitions.get', () => answerRead.promise.then(() => agent));
+    const before = calls.callsTo('bureau.agents.definitions.get').length;
+
+    const list = view.getByTestId('agent-references');
+    const rows = (): string[] =>
+      [...list.querySelectorAll('code')].map((name) => name.textContent ?? '');
+    const seen = new Set<string>();
+    new MutationObserver(() => seen.add(rows().join(', '))).observe(list, {
+      childList: true,
+      subtree: true,
+    });
+    const upload = view.container.querySelector<HTMLInputElement>('#agent-reference-upload');
+    if (upload === null) throw new Error('expected the reference upload input');
+    Object.defineProperty(upload, 'files', {
+      configurable: true,
+      value: [new File(['Another draft.'], 'draft.md', { type: 'text/markdown' })],
+    });
+    await fireEvent.change(upload);
+    await view.findByTestId('agent-reference-arriving');
+    expect(rows()).toEqual(['references/draft.md', 'draft.md']);
+    const reads = (): number => calls.callsTo('bureau.agents.definitions.get').length - before;
+    return { answerUpload, answerRead, reads, rows, seen };
+  }
+
+  test('lists an uploaded document once at every moment, also while the agent is read again and beside one of the same name', async () => {
+    const { answerUpload, answerRead, reads, rows, seen } = await uploadSecondDraft();
+    answerUpload.resolve({ path: 'references/draft-2.md', hash: 'hash-after-reference' });
+    await waitFor(() => expect(reads()).toBe(1));
+    await waitFor(() => expect(rows()).toContain('references/draft-2.md'));
+    expect(rows()).toEqual(['references/draft.md', 'references/draft-2.md']);
+
+    answerRead.resolve();
+    await waitFor(() =>
+      expect(document.querySelector('#agent-reference-upload')).not.toBeDisabled(),
+    );
+    expect(rows()).toEqual(['references/draft.md', 'references/draft-2.md']);
+    expect([...seen]).toEqual([
+      'references/draft.md, draft.md',
+      'references/draft.md, references/draft-2.md',
+    ]);
+  });
+
+  test('lists a document whose upload fails until it failed, and keeps the one of the same name', async () => {
+    const { answerUpload, rows, seen } = await uploadSecondDraft();
+    answerUpload.reject(new Error('The upload failed.'));
+    await waitFor(() => expect(rows()).toEqual(['references/draft.md']));
+    expect([...seen]).toEqual(['references/draft.md, draft.md', 'references/draft.md']);
+  });
+
   test('refuses PDF and oversized reference documents before it writes', async () => {
     const calls = bureau();
     const view = mountEditor();
