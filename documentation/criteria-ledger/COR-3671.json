@@ -1,7 +1,7 @@
 {
   "issue": "COR-3671",
   "branch": "steve/cor-3671-worker-waiting",
-  "checkedAt": "4407b1ac7656cff08ab01123b321d546b34bc92d",
+  "checkedAt": "3017c95d74588ebf481426d6f747ce6c06f437c1",
   "briefVersion": "2284a61c0047",
   "status": "BLOCKED",
   "criteria": [
