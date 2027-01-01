@@ -13,6 +13,9 @@ import {
   buildSqliteDeleteKeysByPrefix,
   buildSqliteKeyRangeDelete,
   buildSqliteKeyRangeQuery,
+  buildSqliteKeyValueSelectByKeys,
+  bulkReadBlocks,
+  valuesInKeyOrder,
 } from '@lostgradient/storage/sql';
 
 import { EXPECTATION_GUARD_TABLE, KEY_VALUE_TABLE, migrations } from './migrations.ts';
@@ -99,6 +102,21 @@ export class D1Storage implements Storage {
       .bind(key)
       .first<ValueRow>();
     return row === null ? null : new Uint8Array(row.value);
+  }
+
+  /** Read the values of `keys` in the order asked, with one statement per 100 distinct keys. */
+  async getMany(keys: readonly string[]): Promise<(Uint8Array | null)[]> {
+    const requested = [...keys];
+    const found = new Map<string, Uint8Array>();
+    for (const block of bulkReadBlocks(requested)) {
+      const { parameters, sql } = buildSqliteKeyValueSelectByKeys(block, KEY_VALUE_TABLE);
+      const result = await this.#database
+        .prepare(sql)
+        .bind(...parameters)
+        .all<KeyValueRow>();
+      for (const row of result.results) found.set(row.key, new Uint8Array(row.value));
+    }
+    return valuesInKeyOrder(requested, found);
   }
 
   /** Store bytes under a key. */

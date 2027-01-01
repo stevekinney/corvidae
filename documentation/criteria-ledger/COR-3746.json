@@ -1,0 +1,44 @@
+{
+  "issue": "COR-3746",
+  "branch": "steve/cor-3746-one-key",
+  "checkedAt": "ffb91e1b1fdc593934eeae805f76e0ce16622d77",
+  "briefVersion": "9051c944dfba",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "packages/api-key-settings/src/key-reads.test.ts, exit 0: 3 gets with one target, 6 with four, at 1, 25 and 500 keys"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "packages/credentials/src/api-key-statements.integration.test.ts, exit 0 on the Sprite: 11 statements on D1 and PostgreSQL with 500 keys, at most 100 parameters each"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "packages/credentials/src/api-key-lookup.test.ts and packages/api-key-settings/src/key-reads.test.ts, exit 0"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "packages/api-key-settings/src/key-reads.test.ts, exit 0"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "packages/credentials/src/api-key-lookup.test.ts, exit 0. The one existing test that changes is the contract case count in packages/storage-node-sqlite/src/node-sqlite.integration.test.ts, 60 to 64, approved by the coordinator"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "packages/storage/src/testing/bulk-read-contract.ts runs in every adapter contract and packages/storage/src/bulk-read.test.ts covers the fallback, exit 0"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "packages/storage/README.md and packages/credentials/README.md; release:check exit 0"
+    }
+  ]
+}

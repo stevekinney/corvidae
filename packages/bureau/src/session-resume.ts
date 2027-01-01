@@ -13,11 +13,17 @@
  * trailing assistant message, so what the continuation writes is a new assistant turn after the
  * partial reply, linked to the stopped run by that row; nothing of the stopped run is rewritten.
  *
+ * A run that failed before it wrote anything goes on the same way (COR-3702): the person's message
+ * is the chat's last visible row, so the continuation answers it and the chat holds it once. When
+ * that one fails too, the next goes on from it, and each leaves one hidden row. A run the person
+ * stopped before it wrote anything has nothing to go on with.
+ *
  * The start is one atomic session write: the run creation's own save, which appends the row and
  * names the new run as the chat's last, judges the history again inside its update
  * ({@link judgeResumableTurn}). A message, a discard or another continuation that lands first wins,
  * and this start is refused. A repeated `commandId` finds its row and answers the run it started,
- * after a restart too, and never starts a second.
+ * after a restart too, and never starts a second. The start holds the thread's lease, as a message
+ * sent through the AG-UI mount does, so one of the two is decided before the other is read.
  *
  * What is refused, and why:
  *
@@ -37,10 +43,11 @@
  */
 
 import type { AgentSession } from '@lostgradient/operative';
-import { parseStepRowIdentifier } from '@lostgradient/operative';
+import { MEMORY_EVIDENCE_METADATA_KEY, parseStepRowIdentifier } from '@lostgradient/operative';
 import { getOwn, type Message } from 'conversationalist';
 
 import type { RunStarter } from './run-starter';
+import { DISCARDED_RUN_METADATA_KEY } from './session-discard';
 
 /** Why a resume was refused. Each is stable: the management plane carries it as `data.reason`. */
 export type SessionResumeRefusalReason =
@@ -67,7 +74,10 @@ export type SessionResumeRefusalReason =
   | 'follow-up-delivered'
   /** A follow-up the person sent is still queued for the context. */
   | 'follow-ups-queued'
-  /** The run wrote nothing after the person's message, or its turn was discarded. */
+  /**
+   * The run wrote nothing after the person's message and did not fail on it (the person stopped it,
+   * or its turn was discarded), or a row of something else follows the message.
+   */
   | 'nothing-to-resume'
   /** The command identifier was used to resume another run's turn. */
   | 'command-conflict';
@@ -215,6 +225,41 @@ export type ResumeJudgment =
   | { readonly ok: false; readonly reason: SessionResumeRefusalReason; readonly message: string };
 
 /**
+ * Whether the chat's last run, which wrote no row, failed on the person's message and left it
+ * without an answer (COR-3702), so a new run may answer the message the chat already holds. Read
+ * back from the chat's last row: the memories the run recalled, then, for a run that was itself a
+ * retry, the continuation row that started it and the rows of the run it went on from, and so on to
+ * the run the message started. Any other row on the way (a follow-up, a hidden row of another kind,
+ * a reply) means the run answered something else, and so does a turn that was discarded.
+ */
+function failedBeforeItsAnswer(session: AgentSession, runId: string): boolean {
+  const { metadata, conversationHistory: history } = session;
+  if (metadata['lastRunStatus'] !== 'error' || metadata['lastFinishReason'] !== 'error') {
+    return false;
+  }
+  if (metadata[DISCARDED_RUN_METADATA_KEY] === runId) return false;
+  let answering = runId;
+  for (const id of history.ids.toReversed()) {
+    const row = getOwn(history.messages, id);
+    if (row === undefined) return false;
+    if (isRowOfRun(id, answering)) continue;
+    if (row.metadata?.[MEMORY_EVIDENCE_METADATA_KEY] !== undefined) continue;
+    const continued = row.metadata?.[CONTINUATION_OF_METADATA_KEY];
+    if (typeof continued === 'string') {
+      if (row.metadata?.[CONTINUATION_RUN_METADATA_KEY] !== answering) return false;
+      answering = continued;
+      continue;
+    }
+    return (
+      row.role === 'user' &&
+      !row.hidden &&
+      row.metadata?.[SESSION_INPUT_COMMAND_ID_METADATA_KEY] === undefined
+    );
+  }
+  return false;
+}
+
+/**
  * Judges whether the turn of `runId` may go on from `session` as it stands. Pure, so the save that
  * starts the continuation judges again what it writes over. Which run is the context's last, and
  * how it ended, are the task registry's to say; this reads what the chat holds: the marker of its
@@ -245,7 +290,9 @@ export function judgeResumableTurn(session: AgentSession, runId: string): Resume
   }
   const start = history.ids.findIndex((id) => isRowOfRun(id, runId));
   if (start === -1) {
-    return refuse('nothing-to-resume', 'The run wrote nothing after the person’s message.');
+    return failedBeforeItsAnswer(session, runId)
+      ? { ok: true }
+      : refuse('nothing-to-resume', 'The run wrote nothing after the person’s message.');
   }
   const calls = new Set<string>();
   const answered = new Set<string>();

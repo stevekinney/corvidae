@@ -196,11 +196,11 @@ describe("the person's cookie and authorization headers", () => {
         ]);
       });
 
-      test(`${name} and a redirect from foreign to own carries neither, then both, for ${call}`, async () => {
+      test(`${name} and a redirect from foreign to own carries neither, for ${call}`, async () => {
         const [, url] = foreign[0];
         expect(await sentBy(rewrite(url), init, redirectTo(own))).toEqual([
           { url, ...none },
-          { url: own, ...person },
+          { url: own, ...none },
         ]);
       });
     }
@@ -421,14 +421,16 @@ describe("Set-Cookie of a nested response", () => {
     );
     before?.(context.event.cookies);
     const network = spyOn(globalThis, "fetch").mockImplementation(respond);
+    let response: Response;
     try {
-      await context.event.fetch(address, init);
+      response = await context.event.fetch(address, init);
       await context.event.fetch(next);
     } finally {
       network.mockRestore();
     }
     return {
       context,
+      response,
       held,
       browser: context.apply(new Response("ok")).headers.getSetCookie(),
       cookies: context.event.cookies,
@@ -653,4 +655,128 @@ describe("Set-Cookie of a nested response", () => {
       expect(cookies.get("old")).toBeUndefined();
       expect(next).toBeNull();
     });
+
+  const past = "Expires=Thu, 01 Jan 1970 00:00:00 GMT";
+  for (const age of ["60x", "1.5", "", "+60", "0x10", '"60"', "-", "-1x"])
+    test(`reads Max-Age=${age} as if there were none`, async () => {
+      const deletion = `old=2; Path=/; Max-Age=${age}; ${past}`;
+      const deleted = await receive(deletion);
+      expect(deleted.browser).toEqual([deletion]);
+      expect(deleted.cookies.get("old")).toBeUndefined();
+      expect(deleted.next).toBeNull();
+
+      const kept = await receive(`old=2; Path=/; Max-Age=${age}`);
+      expect(kept.cookies.get("old")).toBe("2");
+      expect(kept.next).toBe("old=2");
+    });
+
+  for (const [ages, read] of [
+    ["Max-Age=60; Max-Age=x", undefined],
+    ["Max-Age=x; Max-Age=60", "2"],
+    ["Max-Age=-1; Max-Age=060", "2"],
+    ["Max-Age=0; Max-Age= 60\t", "2"],
+  ] as const)
+    test(`reads the last Max-Age of ${ages}`, async () => {
+      const { cookies, next } = await receive(
+        `old=2; Path=/; ${ages}; ${past}`,
+      );
+      expect(cookies.get("old")).toBe(read);
+      expect(next).toBe(read === undefined ? null : "old=2");
+    });
+
+  const returns: [name: string, pass: (response: Response) => Response][] = [
+    ["itself", (response) => response],
+    ["as a copy", (response) => new Response(response.body, response)],
+    [
+      "as a copy with another header changed",
+      (response) => {
+        const headers = new Headers(response.headers);
+        headers.set("x-changed", "yes");
+        return new Response(response.body, { status: 201, headers });
+      },
+    ],
+  ];
+
+  for (const [name, pass] of returns) {
+    test(`reaches the browser once when the application returns that response ${name}`, async () => {
+      const { context, response } = await receive(
+        "theme=dark; HttpOnly",
+        "old=; Path=/; Max-Age=0",
+        "old=2; Path=/",
+      );
+      context.event.cookies.set("old", "3", { path: "/" });
+      expect(context.apply(pass(response)).headers.getSetCookie()).toEqual([
+        "theme=dark; HttpOnly; Path=/account",
+        "old=; Path=/; Max-Age=0",
+        "old=2; Path=/",
+        "old=3; Path=/; Secure; HttpOnly; SameSite=Lax",
+      ]);
+    });
+
+    for (const [source, from] of [
+      [
+        "from a foreign address",
+        { address: "https://other.test/account/nested" },
+      ],
+      ['for credentials: "omit"', { init: { credentials: "omit" } }],
+    ] as const)
+      test(`stays as it is when the application returns a response ${source} ${name}`, async () => {
+        const sent = ["theme=dark; HttpOnly", "theme=light; Path=/"];
+        const { context, response } = await receiveFrom(from, ...sent);
+        context.event.cookies.set("old", "3", { path: "/" });
+        expect(context.apply(pass(response)).headers.getSetCookie()).toEqual([
+          ...sent,
+          "old=3; Path=/; Secure; HttpOnly; SameSite=Lax",
+        ]);
+      });
+  }
+
+  test("stays on a returned response when its domain doesn't cover the application", async () => {
+    const other = "theme=dark; Domain=other.test; Path=/";
+    const { context, response } = await receive(other, "old=2; Path=/");
+    expect(context.apply(response).headers.getSetCookie()).toEqual([
+      other,
+      "old=2; Path=/",
+    ]);
+  });
+
+  test("keeps its place around the cookies the application adds to a copy", async () => {
+    const { context, response } = await receive("theme=dark", "old=2; Path=/");
+    const [first, ...rest] = response.headers.getSetCookie();
+    const headers = new Headers();
+    for (const header of ["before=1", first!, ...rest, "old=4; Path=/"])
+      headers.append("set-cookie", header);
+    expect(
+      context.apply(new Response("ok", { headers })).headers.getSetCookie(),
+    ).toEqual([
+      "before=1",
+      "theme=dark; Path=/account",
+      "old=2; Path=/",
+      "old=4; Path=/",
+    ]);
+  });
+
+  test("keeps the order of two nested responses when the application returns either", async () => {
+    for (const returned of [0, 1]) {
+      const request = new Request("https://app.test/start");
+      const { event, apply } = createEvent(
+        request,
+        new URL(request.url),
+        new AbortController().signal,
+        async (input) =>
+          new Response("ok", {
+            headers: {
+              "set-cookie": `theme=${new URL((input as Request).url).search.slice(1)}; Path=/`,
+            },
+          }),
+        options,
+        { original: request, waitUntil() {} },
+      );
+      const responses = [await event.fetch("/a?1"), await event.fetch("/a?2")];
+      expect(apply(responses[returned]!).headers.getSetCookie()).toEqual([
+        "theme=1; Path=/",
+        "theme=2; Path=/",
+      ]);
+    }
+  });
 });

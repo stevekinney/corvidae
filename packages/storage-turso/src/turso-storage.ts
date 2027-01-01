@@ -19,11 +19,14 @@ import {
   buildSqliteKeyRangeDelete,
   buildSqliteKeyRangeSelect,
   buildSqliteKeyValueRangeSelect,
+  buildSqliteKeyValueSelectByKeys,
+  bulkReadBlocks,
   SQLITE_CREATE_KEY_VALUE_TABLE,
   SQLITE_DELETE_VALUE_BY_KEY,
   SQLITE_SELECT_KEY_PRESENCE,
   SQLITE_SELECT_VALUE_BY_KEY,
   SQLITE_UPSERT_VALUE_BY_KEY,
+  valuesInKeyOrder,
 } from '@lostgradient/storage/sql';
 
 const LIBSQL_CREATE_KEY_VALUE_TABLE_STATEMENT = `${SQLITE_CREATE_KEY_VALUE_TABLE};`;
@@ -265,6 +268,24 @@ export class TursoClientStorage implements Storage {
     const raw = result.rows[0]!['value'] as unknown;
     if (raw === null || raw === undefined) return null;
     return new Uint8Array(raw as ArrayBuffer);
+  }
+
+  /** Read the values of `keys` in the order asked, with one statement per block of keys. */
+  async getMany(keys: readonly string[]): Promise<(Uint8Array | null)[]> {
+    const requested = [...keys];
+    if (requested.length === 0) return [];
+    const client = await this.#ensureTable();
+
+    const found = new Map<string, Uint8Array>();
+    for (const block of bulkReadBlocks(requested)) {
+      const { parameters, sql } = buildSqliteKeyValueSelectByKeys(block);
+      const result = await client.execute({ sql, args: parameters });
+      for (const row of result.rows) {
+        const raw = row['value'] as unknown;
+        found.set(row['key'] as string, new Uint8Array(raw as ArrayBuffer));
+      }
+    }
+    return valuesInKeyOrder(requested, found);
   }
 
   /** Store `value` under `key`, replacing any earlier value. */
