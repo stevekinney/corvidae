@@ -798,9 +798,11 @@
       // A cancel is the person's own choice, not a failure.
       if (variables.signal.aborted) return;
       const { name } = variables.file;
+      const notAdded = copy.edit.references.addFailed(name);
+      const reason = error instanceof Error ? error.message : String(error);
       documentFailure = {
-        title: waitsForDocument ? copy.saveFailed : copy.edit.references.addFailed(name),
-        message: error instanceof Error ? error.message : String(error),
+        title: waitsForDocument ? copy.saveFailed : notAdded,
+        message: waitsForDocument ? `${notAdded}. ${reason}` : reason,
         name,
         heldSave: waitsForDocument,
       };

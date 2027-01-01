@@ -650,6 +650,7 @@ describe('the reference documents (row 41t)', () => {
     const reason = view.getByText('The upload failed.', { exact: false });
     const documents = view.container.querySelector('#agent-reference-documents');
     expect(documents?.contains(reason)).toBe(true);
+    expect(reason.textContent).toContain(editCopy.references.addFailed('draft.md'));
 
     await fireEvent.click(view.getByRole('button', { name: editCopy.notSaved.showDocument }));
     expect(document.activeElement?.contains(reason)).toBe(true);
