@@ -420,6 +420,38 @@ describe("a nested request that is redirected", () => {
       expect(arrivals.map(({ url }) => url)).toEqual([foreign[0]]);
     });
 
+  for (const [name, addresses] of [
+    ["a foreign host to itself", [foreign[0], "https://other.test/second"]],
+    ["a foreign host to another", foreign],
+  ] as const)
+    test(`from ${name} carries only the origin that the call set`, async () => {
+      for (const set of [
+        {},
+        { origin: "https://service.test" },
+        { origin: "https://service.test", "sec-fetch-site": "same-site" },
+      ] as Record<string, string>[])
+        for (const status of [302, 308]) {
+          const { arrivals, status: answered } = await answer(
+            { method: "POST", body: "a", headers: set },
+            along(addresses, status),
+          );
+          expect(answered).toBe(200);
+          expect(
+            arrivals.map(({ url, headers }) => [
+              url,
+              headers.get("origin"),
+              headers.get("sec-fetch-site"),
+            ]),
+          ).toEqual(
+            addresses.map((url) => [
+              url,
+              set["origin"] ?? null,
+              set["sec-fetch-site"] ?? null,
+            ]),
+          );
+        }
+    });
+
   test("over a foreign address is refused as a write to the own host over http", async () => {
     // `visit` answers this address as a proxy in front of the application does.
     const insecure = "http://app.test/first";

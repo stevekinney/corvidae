@@ -277,8 +277,10 @@ export function createEvent(
           const hasBody = target.method !== "GET" && target.method !== "HEAD";
           const preservedBody = hasBody ? target.clone() : undefined;
           const isOwn = new URL(target.url).origin === url.origin;
-          // Also for a foreign address, because a proxy can lead from there to the application.
-          if (crossSite) {
+          // Also for the own host over another scheme.
+          const placed = new URL(target.url);
+          placed.protocol = url.protocol;
+          if (crossSite && placed.origin === url.origin) {
             target.headers.set("origin", "null");
             target.headers.set("sec-fetch-site", "cross-site");
           }
