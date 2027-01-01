@@ -1,7 +1,7 @@
 /** The moment after the page took a question away, in which a press hits nothing (COR-3748). */
 import { afterEach, beforeEach, expect, jest, test } from 'bun:test';
 
-import { PRESS_SHIELD_MILLISECONDS, shieldPresses } from './press-shield.ts';
+import { shieldPresses } from './press-shield.ts';
 
 beforeEach(() => {
   jest.useFakeTimers();
@@ -39,7 +39,7 @@ test('swallows a click, Enter and Space until it ends, and lets every other key 
   expect(press(key('Tab'))).toBe(true);
   expect(heard).toEqual(['keydown']);
 
-  jest.advanceTimersByTime(PRESS_SHIELD_MILLISECONDS);
+  jest.advanceTimersByTime(500);
   expect(press(click())).toBe(true);
   expect(press(key('Enter'))).toBe(true);
   expect(heard).toEqual(['keydown', 'click', 'keydown']);

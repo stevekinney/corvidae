@@ -5,7 +5,7 @@
  */
 
 /** Long enough for a press that was already on its way, and short enough not to be noticed. */
-export const PRESS_SHIELD_MILLISECONDS = 500;
+const PRESS_SHIELD_MILLISECONDS = 500;
 
 const POINTER_EVENTS = ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'] as const;
 
