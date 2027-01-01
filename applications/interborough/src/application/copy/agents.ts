@@ -182,7 +182,7 @@ export const AGENT_EDITOR_COPY = {
       because: (reason: string): string => `Not saved. ${reason}`,
       /** The reason when the server failed the save, or did not answer at all. */
       serverFailure,
-      changedElsewhere: 'Not saved. This agent changed outside Interborough.',
+      changedElsewhere: 'Not saved. The file has changed since this page opened.',
       document: (name: string): string => `Not saved, because ${name} couldn’t be added.`,
       /** Leads from the bar to what happened to the document. */
       showDocument: 'Go to reference documents',
