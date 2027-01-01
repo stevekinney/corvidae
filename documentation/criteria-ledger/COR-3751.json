@@ -1,0 +1,44 @@
+{
+  "issue": "COR-3751",
+  "branch": "steve/cor-3751-prosemirror-view",
+  "checkedAt": "70cc6d4e19",
+  "briefVersion": "25963ffd0b63",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "On a Sprite at 70cc6d4e19, in Chromium: with prosemirror-view 1.41.3, set by a root override, the whole Editor suite (396 of 396) and Chat suite (794 of 794); with 1.46.0 the whole Editor suite (396 of 396). Chat's whole suite on 1.46.0 in Chromium is left to CI. The caret specs ran on both in Chromium, Firefox and WebKit."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "bun.lock holds prosemirror-view 1.46.0, and one copy each of it, prosemirror-model 1.26.0 and prosemirror-transform 1.14.0. The range stays ^1.41.3, which Milkdown asks for too: at 82598ee74b the caret specs pass twice in three engines with 1.41.3, 1.42.3, 1.42.9, 1.43.0, 1.43.1, 1.44.0, 1.44.1, 1.44.2, 1.44.4 and 1.45.0. 1.44.3 was not run."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "markdown-field-caret.playwright.ts and chat-composer.playwright.ts on 1.46.0 in three engines. MarkdownField: Home, End, both arrow keys, a click and a tap, after focus('start') and focus('end'). MarkdownEditor: Home after focus('end'). Chat's composer, which is RichComposer: Home, End, Arrow Left, a click and a tap. No browser case was removed or changed. RichComposer's own focus('start') has no browser case."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "Each part taken out alone, on 1.46.0. The read before a key: 'Enter right after Arrow Up into a list adds an item on a busy page, and sends nothing' fails 9 of 9 in three engines. The end of the 200 ms at a key: the composer's Home case fails 9 of 9. The read 20 ms after a focus: the tap cases in both specs fail every time in Firefox and never in the other two, and CI does not run Firefox. The rest of caretKeeper and hasFocusInternals is gone."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "editor.hidden-view-parts.test.ts: with domObserver and input both missing for our code, the editor is made, and Enter splits a paragraph. It fails against the source before."
+    },
+    {
+      "id": "AC6",
+      "status": "needs-decision",
+      "evidence": "Chromium: as AC1. Firefox and WebKit, whole suites, against the commit before on the same Sprite: Editor 36 failed, 39 before, none of them new; Chat 50 failed, 52 before. Two of Chat's 50 were not among the 52. Repeated six times on both: size-containers light-mobile passes every time on both, and quoting from a selection in WebKit fails 6 of 6 here and 5 of 6 before."
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "components/core/CHANGELOG.md, under 0.45.0."
+    }
+  ]
+}
