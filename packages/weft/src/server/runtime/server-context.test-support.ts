@@ -12,6 +12,7 @@ import {
   type BatchOperation,
   type ConditionalBatchCondition,
   MemoryStorage,
+  type Storage,
 } from '@lostgradient/storage';
 import { decodeRemoteTaskRecord } from '../../core/task-ledger/task-ledger.ts';
 import { MetricsCollector } from '../../observability/metrics.ts';
@@ -89,7 +90,7 @@ export function minimalServerContext(
  * public `ServeOptions` type (not `never`) so call sites see the correct option
  * shape.
  */
-export function minimalServeOptions(storage: MemoryStorage = new MemoryStorage()): ServeOptions {
+export function minimalServeOptions(storage: Storage = new MemoryStorage()): ServeOptions {
   // Test-only: the handlers under test touch storage and may emit engine events,
   // so a full Engine is unnecessary. The cast covers the deliberately partial
   // `engine`.
