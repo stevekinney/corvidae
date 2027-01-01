@@ -1836,7 +1836,7 @@ describe('a Worker that runs only what its owner saved', () => {
     // Asked again, the same change answers the same.
     for (let asked = 0; asked < 2; asked += 1) {
       expect(await renaming('lead', 'chief', { expectedHash })).toMatchObject(moved);
-      expect((await read('chief')).textChange).not.toBeNull();
+      expect(await read('chief')).toMatchObject({ textChange: { lastSaved: null } });
     }
     const definition = lead({ instructions: 'Lead for Bob.\n', description: 'Moved' });
     const edited = { definition, ...(await shown('chief')) };
