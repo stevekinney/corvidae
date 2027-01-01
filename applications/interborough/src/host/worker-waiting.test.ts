@@ -105,8 +105,23 @@ async function afterLease(done: () => Promise<boolean>): Promise<void> {
   });
 }
 
+/** How long Weft waits for a Worker that left before it takes its tasks back. */
+const GRACE = 2_000;
+
+/** Has Weft take the tasks of a Worker that leaves from now on back at once, until the test ends. */
+function withoutGrace(): void {
+  const schedule = globalThis.setTimeout;
+  const timeouts = spyOn(globalThis, 'setTimeout').mockImplementation(((
+    run: () => void,
+    after?: number,
+    ...rest: unknown[]
+  ) => schedule(run, after === GRACE ? 0 : after, ...(rest as []))) as typeof setTimeout);
+  cleanups.push(() => timeouts.mockRestore());
+}
+
 /** A task the Worker took and never answered, queued again once its lease ran out. */
 async function givenBack() {
+  withoutGrace();
   const own = await paired();
   const answer = barrier();
   cleanups.push(answer.release);
