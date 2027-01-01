@@ -339,6 +339,8 @@ test.describe('Settings API keys on touch', () => {
       });
       expect(visible).toBe(true);
       const calendar = page.getByRole('button', { name: 'Open Expires at calendar' });
+      // The form is below the keys, so a person scrolls to it before they tap.
+      await calendar.scrollIntoViewIfNeeded();
       const target = await calendar.evaluate((button) => {
         const bounds = button.getBoundingClientRect();
         const x = bounds.left + bounds.width / 2;
