@@ -1,8 +1,10 @@
 # Cinder changelog
 
-## 0.45.0
+## 0.45.1
 
 - A link to a place on the page, such as a served tab's link to its panel, always scrolls there. Pressing Enter within half a second of Tab could leave the page short of the place or past it, because the foundation styles scrolled the page to the focused element smoothly and that scroll was still going on. They no longer do: the page moves to a focused element at once.
+
+## 0.45.0
 
 - An open `SpeedDial` with more actions than its side of the trigger holds keeps them on the screen and scrolls to the rest, where the far ones ran off it. A row that fits on neither side scrolls sideways. An end of the list with more past it fades. A focused action of a short served or scripted dial is shown whole.
 
