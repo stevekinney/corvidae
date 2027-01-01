@@ -89,15 +89,11 @@ const followed = (actor: string, run: string) => ({
 });
 
 /** The command line, as somebody uses it who is `actor`. */
-async function commandAs(actor: string, output: 'text' | 'json', ...words: string[]) {
-  const answered = await executeCli([...words, '--output', output], {
-    fetch: (input, init) => {
-      const { pathname, search } = new URL(input instanceof Request ? input.url : String(input));
-      return world.fetchAs(actor, `${pathname}${search}`, init);
-    },
-  });
-  return `${answered.exitCode} ${answered.stdout} ${answered.stderr}`;
-}
+type CommandAs = (
+  actor: string,
+  output: 'text' | 'json',
+  ...words: readonly string[]
+) => Promise<string>;
 
 /** What an A2A caller with the credential of `actor` is answered. */
 async function overA2A(actor: string, agent: string, method: string, params: object) {
@@ -112,7 +108,7 @@ async function overA2A(actor: string, agent: string, method: string, params: obj
 type WaitingChat = Awaited<ReturnType<typeof waitingChat>>;
 
 /** Everything the host answers `actor` about one run, once it is read. */
-async function readings(actor: string, { run, contextId, agent }: WaitingChat) {
+async function readings(actor: string, { run, contextId, agent }: WaitingChat, typed: CommandAs) {
   const operation = async (method: string, params: object) =>
     JSON.stringify(await world.call(actor, method, params));
   return {
@@ -131,9 +127,9 @@ async function readings(actor: string, { run, contextId, agent }: WaitingChat) {
     }),
     'the same over A2A': await overA2A(actor, agent, 'GetTask', { id: run }),
     messages: await textAs(actor, `/bureau/ag-ui/threads/${contextId}/messages`),
-    'command as text': await commandAs(actor, 'text', 'runs', 'get', '--kind', 'task', run),
-    'command as JSON': await commandAs(actor, 'json', 'runs', 'get', '--kind', 'task', run),
-    'command that lists': await commandAs(actor, 'json', 'runs', 'list', '--kind', 'task'),
+    'command as text': await typed(actor, 'text', 'runs', 'get', '--kind', 'task', run),
+    'command as JSON': await typed(actor, 'json', 'runs', 'get', '--kind', 'task', run),
+    'command that lists': await typed(actor, 'json', 'runs', 'list', '--kind', 'task'),
   };
 }
 
@@ -146,7 +142,19 @@ function telling(texts: Record<string, string>, ...planted: string[]): string[] 
 }
 
 describe('who reads the name of a run’s Worker', () => {
+  // spawn-free: the command runs in this process, over the injected fetch to the host in it.
   test('is whoever paired it, and nobody else, while it waits and once it is over', async () => {
+    const commandAs: CommandAs = async (actor, output, ...words) => {
+      const answered = await executeCli([...words, '--output', output], {
+        fetch: (input, init) => {
+          const { pathname, search } = new URL(
+            input instanceof Request ? input.url : String(input),
+          );
+          return world.fetchAs(actor, `${pathname}${search}`, init);
+        },
+      });
+      return `${answered.exitCode} ${answered.stdout} ${answered.stderr}`;
+    };
     const hook = await world.call(world.me, 'bureau.hooks.create', {
       name: 'Every end',
       events: ['run.settled'],
@@ -170,7 +178,7 @@ describe('who reads the name of a run’s Worker', () => {
     const keys = await taskAs('key:admin', run);
     expect(keys).not.toHaveProperty('worker');
     expect(keys.waiting).toEqual({ reason: 'worker-offline', message: NOBODYS_WAIT });
-    expect(telling(await readings('key:admin', chat), ...planted)).toEqual([]);
+    expect(telling(await readings('key:admin', chat, commandAs), ...planted)).toEqual([]);
     // Nobody else may read the run at all.
     for (const actor of ['other-admin', 'bob', 'key:robot', 'key:operator']) {
       const answered = await world.call(actor, 'bureau.tasks.get', { taskId: run });
@@ -192,7 +200,7 @@ describe('who reads the name of a run’s Worker', () => {
     expect(ended).toMatchObject({ status: 'failed', worker });
     // What her run's page shows of it.
     expect(oneLine(ended.statusMessage)).toBe(endOf(LABEL));
-    const over = await readings('key:admin', chat);
+    const over = await readings('key:admin', chat, commandAs);
     // Each is an answer, so the search is of the right things. The step itself is nobody's to read.
     const refusedReads = Object.entries(over).filter(([, text]) => text.includes('"error":{'));
     expect(refusedReads.map(([name]) => name)).toEqual(['step']);
