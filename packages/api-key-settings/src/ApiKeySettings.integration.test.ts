@@ -75,7 +75,27 @@ function stage(mount: (target: HTMLElement) => Record<string, unknown>) {
     );
   const panel = () => target.querySelector<HTMLElement>('section[aria-label^="New API key"]');
   const ready = () => waitUntil(() => target.querySelector('form') !== null);
-  return { target, text, buttons, button, click, submit, name, permit, row, facts, panel, ready };
+  /** Presses a row's button and then the one in the question it asks. */
+  const confirm = async (action: 'Rotate' | 'Revoke', label: string) => {
+    click(`${action} ${label}`);
+    await waitUntil(() => buttons(`${action} key`).length > 0);
+    click(`${action} key`);
+  };
+  return {
+    target,
+    text,
+    buttons,
+    button,
+    click,
+    confirm,
+    submit,
+    name,
+    permit,
+    row,
+    facts,
+    panel,
+    ready,
+  };
 }
 
 const hour = 3_600_000;
@@ -172,6 +192,80 @@ describe('the list', () => {
     click('Key ID of sync');
     await waitUntil(() => row('sync')?.textContent?.includes(id) ?? false);
   });
+
+  it('shows what a host or a stored key repeats once, and can still end such a key', async () => {
+    const repeated = key({ label: 'sync', scopes: ['read', 'write', 'read'] });
+    const shop = { subject: 'svc_7f', label: 'Repair shop', scopes: ['read', 'read', 'write'] };
+    const { ready, facts, target, confirm, sent, row } = page([repeated, { ...repeated }], {}, [
+      shop,
+      { ...shop, label: 'Repair shop again' },
+    ]);
+    await ready();
+    expect(target.querySelectorAll('.key-list > li')).toHaveLength(1);
+    expect(facts('sync')).toMatchObject({ Permissions: 'read write', Target: 'Repair shop' });
+    expect(target.querySelectorAll('input[type="checkbox"]')).toHaveLength(2);
+    expect(target.querySelector('select')?.options).toHaveLength(1);
+    await confirm('Revoke', 'sync');
+    await waitUntil(() => row('sync')?.textContent?.includes('Revoked') ?? false);
+    expect(sent('api.keys.revoke')).toHaveLength(1);
+  });
+
+  it('says once when a retiring key ends, and offers Rotate only for an active key', async () => {
+    const retiresAt = Date.now() + hour;
+    const { ready, row, facts, buttons } = page([
+      key({ label: 'works' }),
+      key({ label: 'retiring', retiresAt }),
+      key({ label: 'expired', expiresAt: 1 }),
+    ]);
+    await ready();
+    expect(row('retiring')?.querySelectorAll('.key-state time')).toHaveLength(1);
+    expect(facts('retiring')).not.toHaveProperty('Expires');
+    expect(facts('works')).toHaveProperty('Expires');
+    expect(buttons('Rotate works')).toHaveLength(1);
+    expect(buttons('Rotate retiring')).toHaveLength(0);
+    expect(buttons('Rotate expired')).toHaveLength(0);
+    expect(buttons('Revoke expired')).toHaveLength(1);
+  });
+});
+
+describe('a list that isn’t there yet', () => {
+  it('is announced and drawn as a list while it loads', async () => {
+    let answer: (() => void) | undefined;
+    const { ready, target } = page([key({ label: 'sync' })], {
+      'api.keys.list': () =>
+        new Promise((resolve) => {
+          answer = () => resolve({ keys: [], targets: [] });
+        }),
+    });
+    const announced = () =>
+      [...target.querySelectorAll('[role="status"]')].map((item) => item.textContent?.trim());
+    await waitUntil(() => answer !== undefined && announced().includes('Loading API keys'));
+    expect(target.querySelectorAll('.key-loading .key-row')).toHaveLength(3);
+    answer?.();
+    await ready();
+    expect(announced()).not.toContain('Loading API keys');
+  });
+
+  it('takes focus once it loads after "Try again", and "Try again" keeps it until then', async () => {
+    const fail = () => {
+      throw new Error('Connection interrupted');
+    };
+    const fixture = page([key({ label: 'sync' })], { 'api.keys.list': fail });
+    const { target, buttons, button, click, ready, answers, sent } = fixture;
+    await waitUntil(() => buttons('Try again').length > 0);
+    // Not focused first: Safari leaves a clicked button without focus.
+    click('Try again');
+    await waitUntil(
+      () =>
+        sent('api.keys.list').length === 2 &&
+        buttons('Try again').length > 0 &&
+        document.activeElement === button('Try again'),
+    );
+    delete answers['api.keys.list'];
+    click('Try again');
+    await ready();
+    await waitUntil(() => document.activeElement === target.querySelector('.key-issued'));
+  });
 });
 
 describe('issuing a key', () => {
@@ -264,12 +358,45 @@ describe('issuing a key', () => {
   });
 
   it('says after a rotation how long the old key works', async () => {
-    const { ready, click, panel } = page([key({ label: 'sync' })]);
+    const { ready, confirm, panel } = page([key({ label: 'sync' })]);
     await ready();
-    click('Rotate sync');
+    await confirm('Rotate', 'sync');
     await waitUntil(() => panel() !== null);
     expect(panel()?.textContent?.replace(/\s+/g, ' ')).toMatch(/The old key works until .*\d/);
   });
+});
+
+it('asks before it rotates: Cancel sends nothing, and the press in the dialog sends once', async () => {
+  const { ready, click, button, buttons, text, sent, panel } = page([key({ label: 'sync' })]);
+  await ready();
+  click('Rotate sync');
+  await waitUntil(() => buttons('Rotate key').length > 0);
+  expect(text()).toContain(
+    'You’ll get a new secret. The old key stops working soon after, and you can’t undo this.',
+  );
+  expect(button('Rotate key').className).not.toContain('danger');
+  click('Cancel');
+  await waitUntil(() => buttons('Rotate key').length === 0);
+  expect(sent('api.keys.rotate')).toHaveLength(0);
+
+  click('Rotate sync');
+  await waitUntil(() => buttons('Rotate key').length > 0);
+  const press = button('Rotate key');
+  press.click();
+  press.click();
+  await waitUntil(() => document.activeElement === panel() && panel() !== null);
+  // The dialog gives focus back when it has gone, and the panel keeps it.
+  await waitUntil(() => buttons('Rotate key').length === 0);
+  expect(document.activeElement).toBe(panel());
+  expect(sent('api.keys.rotate')).toHaveLength(1);
+});
+
+it('asks about ending a key that no longer works in words that are true of it', async () => {
+  const { ready, click, text } = page([key({ label: 'sync', expiresAt: 1 })]);
+  await ready();
+  click('Revoke sync');
+  await waitUntil(() => text().includes('This key no longer works.'));
+  expect(text()).not.toContain('stops working');
 });
 
 it('asks about the right key when two share a name', async () => {
@@ -301,7 +428,7 @@ describe('a refusal', () => {
       'api.keys.rotate': refuse,
       'api.keys.revoke': refuse,
     });
-    const { ready, name, permit, submit, click, target, row } = fixture;
+    const { ready, name, permit, submit, confirm, target, row } = fixture;
     await ready();
     name('another');
     permit('read');
@@ -311,13 +438,11 @@ describe('a refusal', () => {
         target.querySelector('form')?.textContent?.includes('not allowed to issue this key') ??
         false,
     );
-    click('Rotate sync');
+    await confirm('Rotate', 'sync');
     await waitUntil(
       () => row('sync')?.textContent?.includes('not allowed to rotate this key') ?? false,
     );
-    click('Revoke sync');
-    await waitUntil(() => fixture.buttons('Revoke key').length > 0);
-    click('Revoke key');
+    await confirm('Revoke', 'sync');
     await waitUntil(
       () => row('sync')?.textContent?.includes('not allowed to revoke this key') ?? false,
     );
@@ -328,9 +453,7 @@ describe('a refusal', () => {
     await fixture.ready();
     fixture.answers['api.keys.revoke'] = refuse;
     fixture.answers['api.keys.list'] = refuse;
-    fixture.click('Revoke sync');
-    await waitUntil(() => fixture.buttons('Revoke key').length > 0);
-    fixture.click('Revoke key');
+    await fixture.confirm('Revoke', 'sync');
     await waitUntil(() => fixture.text().includes('You can’t manage API keys'));
     expect(fixture.target.querySelector('form')).toBeNull();
     expect(fixture.target.querySelector('.key-list')).toBeNull();
@@ -338,25 +461,81 @@ describe('a refusal', () => {
   });
 });
 
-it('sends nothing more until a lost outcome is settled, and says so', async () => {
+it('says that a key which was rotated already, or has ended, was not rotated', async () => {
+  const { ready, confirm, row } = page([key({ label: 'sync' })], {
+    'api.keys.rotate': () => {
+      throw Object.assign(new Error('Conflict'), { data: { weftCode: 'Conflict' } });
+    },
+  });
+  await ready();
+  await confirm('Rotate', 'sync');
+  await waitUntil(() => row('sync')?.textContent?.includes('This key wasn’t rotated.') ?? false);
+  expect(row('sync')?.textContent).not.toContain('may or may not');
+});
+
+describe('a lost answer', () => {
   const lost = () => {
     throw new Error('Connection interrupted');
   };
-  const fixture = page([key({ label: 'sync' })], { 'api.keys.rotate': lost });
-  const { ready, click, text, sent, answers, panel } = fixture;
-  await ready();
-  answers['api.keys.list'] = lost;
-  click('Rotate sync');
-  await waitUntil(() => text().includes('may or may not have been rotated'));
-  await waitUntil(() => text().includes('may be out of date'));
-  click('Rotate sync');
-  await waitUntil(() => text().includes('Nothing was changed'));
-  expect(sent('api.keys.rotate')).toHaveLength(1);
-  delete answers['api.keys.list'];
-  delete answers['api.keys.rotate'];
-  click('Rotate sync');
-  await waitUntil(() => panel() !== null);
-  expect(sent('api.keys.rotate')).toHaveLength(2);
+
+  it.each(['issue', 'rotate', 'revoke'] as const)(
+    'to %s stays uncertain, and sends nothing more, until the list is read',
+    async (operation) => {
+      const method = `api.keys.${operation}`;
+      const fixture = page([key({ label: 'sync' })], { [method]: lost });
+      const { ready, text, sent, answers, name, permit, submit, confirm } = fixture;
+      const again = async () => {
+        if (operation !== 'issue') {
+          await confirm(operation === 'rotate' ? 'Rotate' : 'Revoke', 'sync');
+          return;
+        }
+        name('sync');
+        permit('read');
+        submit();
+      };
+      const uncertain = `“sync” may or may not have been ${operation}d.`;
+      await ready();
+      answers['api.keys.list'] = lost;
+      await again();
+      await waitUntil(() => text().includes(uncertain));
+      await waitUntil(() => text().includes('may be out of date'));
+      await again();
+      await waitUntil(() => text().includes(`${uncertain} The list has to load`));
+      expect(text()).not.toContain('Nothing was changed');
+
+      // The first press after the list is back shows it, and sends nothing by itself.
+      delete answers['api.keys.list'];
+      delete answers[method];
+      await again();
+      await waitUntil(() => text().includes(`${uncertain} The list is up to date now`));
+      expect(sent(method)).toHaveLength(1);
+      await again();
+      await waitUntil(() => sent(method).length === 2);
+      await waitUntil(() => !text().includes(uncertain));
+    },
+  );
+
+  it('to a refused call is not called uncertain', async () => {
+    const fixture = page([key({ label: 'sync' })], {
+      'api.keys.rotate': () => {
+        throw refusal();
+      },
+    });
+    const { ready, text, sent, answers, confirm, panel } = fixture;
+    await ready();
+    answers['api.keys.list'] = lost;
+    await confirm('Rotate', 'sync');
+    await waitUntil(() => text().includes('not allowed to rotate this key'));
+    await waitUntil(() => text().includes('may be out of date'));
+    await confirm('Rotate', 'sync');
+    await waitUntil(() => text().includes('The list has to load'));
+    expect(text()).not.toContain('may or may not');
+    delete answers['api.keys.list'];
+    delete answers['api.keys.rotate'];
+    await confirm('Rotate', 'sync');
+    await waitUntil(() => panel() !== null);
+    expect(sent('api.keys.rotate')).toHaveLength(2);
+  });
 });
 
 it('drops one-time values and reconciles an uncertain write exactly once', async () => {

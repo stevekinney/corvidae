@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import {
   endsAt,
-  isForbidden,
+  isFault,
   keyState,
   nextEnd,
   orderKeys,
@@ -89,14 +89,36 @@ it('names a target by its label, and adds the subject where two share one', () =
   ]);
 });
 
-it('reads a refusal through the errors that wrap it, and nothing else as one', () => {
+it('tells apart every two targets that would read the same', () => {
+  const names = targetNames([
+    { subject: 'one', label: 'Workshop ', scopes: [] },
+    { subject: 'two', label: 'Workshop', scopes: [] },
+    { subject: 'three', label: 'North  depot', scopes: [] },
+    { subject: 'four', label: 'North depot', scopes: [] },
+    { subject: 'five', label: 'six', scopes: [] },
+    { subject: 'six', scopes: [] },
+    { subject: 'seven', label: '   ', scopes: [] },
+  ]);
+  expect([...names.values()]).toEqual([
+    'Workshop (one)',
+    'Workshop (two)',
+    'North depot (three)',
+    'North depot (four)',
+    'six (five)',
+    'six',
+    'seven',
+  ]);
+});
+
+it('reads a fault through the errors that wrap it, and nothing else as one', () => {
   const refusal = Object.assign(new Error('Forbidden'), { data: { weftCode: 'Forbidden' } });
-  expect(isForbidden(refusal)).toBe(true);
-  expect(isForbidden(new Error('unknown', { cause: refusal }))).toBe(true);
-  expect(isForbidden(new Error('Forbidden'))).toBe(false);
-  expect(isForbidden({ data: { weftCode: 'EngineFailure' } })).toBe(false);
-  expect(isForbidden(null)).toBe(false);
+  expect(isFault(refusal, 'Forbidden')).toBe(true);
+  expect(isFault(refusal, 'Conflict')).toBe(false);
+  expect(isFault(new Error('unknown', { cause: refusal }), 'Forbidden')).toBe(true);
+  expect(isFault(new Error('Forbidden'), 'Forbidden')).toBe(false);
+  expect(isFault({ data: { weftCode: 'EngineFailure' } }, 'Forbidden')).toBe(false);
+  expect(isFault(null, 'Forbidden')).toBe(false);
   const circular: { cause?: unknown } = {};
   circular.cause = circular;
-  expect(isForbidden(circular)).toBe(false);
+  expect(isFault(circular, 'Forbidden')).toBe(false);
 });

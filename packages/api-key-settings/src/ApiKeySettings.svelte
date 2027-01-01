@@ -21,12 +21,14 @@
     Select,
     Skeleton,
     StatusDot,
+    VisuallyHidden,
   } from '@lostgradient/cinder';
   import { onDestroy, tick, type Snippet } from 'svelte';
   import { get, type Readable } from 'svelte/store';
+  import { firstOfEach } from './first-of-each.ts';
   import {
     endsAt,
-    isForbidden,
+    isFault,
     keyState,
     nextEnd,
     orderKeys,
@@ -69,11 +71,29 @@
     return () => clearTimeout(timer);
   });
 
-  const keys = $derived(orderKeys(list.data?.keys ?? [], now));
-  const targets = $derived(list.data?.targets ?? []);
+  const keys = $derived(
+    orderKeys(
+      firstOfEach(list.data?.keys ?? [], (key) => key.id),
+      now,
+    ),
+  );
+  const targets = $derived(firstOfEach(list.data?.targets ?? [], (target) => target.subject));
   const names = $derived(targetNames(targets));
-  // What the caller may no longer manage is taken off the screen, not left from an earlier read.
-  const refused = $derived(isForbidden(list.initialError) || isForbidden(list.refreshError));
+  /** The server rotates a key only once, and only while it works, whatever a host's policy says. */
+  const canRotate = (key: (typeof keys)[number]) =>
+    key.actions.includes('rotate') && keyState(key, now) === 'Active';
+  const view = $derived.by(() => {
+    // What the caller may no longer manage is taken off the screen, not left from an earlier read.
+    if (isFault(list.initialError, 'Forbidden') || isFault(list.refreshError, 'Forbidden'))
+      return 'refused';
+    if (list.initialError) return 'failed';
+    return list.data ? 'ready' : 'loading';
+  });
+  // Filled after the region is on the page, so a screen reader hears the text arrive.
+  let announcement = $state('');
+  $effect(() => {
+    announcement = view === 'loading' ? 'Loading API keys' : '';
+  });
 
   let label = $state('');
   let chosen = $state('');
@@ -81,7 +101,9 @@
   let expiresAt = $state<string | undefined>();
   let problems = $state<{ label?: string; scopes?: string | undefined; expiresAt?: string }>({});
   const subject = $derived(chosen || (targets.length === 1 ? (targets[0]?.subject ?? '') : ''));
-  const available = $derived(targets.find((target) => target.subject === subject)?.scopes ?? []);
+  const available = $derived(
+    firstOfEach(targets.find((target) => target.subject === subject)?.scopes ?? []),
+  );
 
   /** The new secret, held here alone until its panel closes. */
   let issued = $state<{ id: string; label: string; secret: string; oldKeyEndsAt?: number }>();
@@ -89,13 +111,14 @@
   /** Where a secret is being made: `form`, or the ID of the key being rotated. */
   let making = $state<string>();
   let revoking = $state<string>();
-  let revokeTarget = $state<{ id: string; label: string }>();
-  /** A rotated key and its replacement share a name, so the question says which one it means. */
-  const whichKey = $derived.by(() => {
-    const target = keys.find((key) => key.id === revokeTarget?.id);
-    if (!target || keys.filter((key) => key.label === target.label).length < 2) return '';
-    return `More than one key has this name. This one is ${keyState(target, now).toLowerCase()}. `;
-  });
+  /** What the question on screen is about. It stays after the answer, while the dialog leaves. */
+  let question = $state<{
+    action: 'rotate' | 'revoke';
+    id: string;
+    label: string;
+    description: string;
+  }>();
+  let asking = $state(false);
   /** What went wrong, and where to say it: `form`, or the ID of a key. */
   let failure = $state<{ at: string; text: string }>();
   const failurePlace = $derived.by(() => {
@@ -105,9 +128,35 @@
       : 'page';
   });
 
+  let root = $state<HTMLElement>();
   let panel = $state<HTMLElement>();
   let listRegion = $state<HTMLElement>();
+  let trouble = $state<HTMLElement>();
   let form = $state<HTMLFormElement>();
+
+  /**
+   * Where focus was before the list or its loading changed the page: a key's row, or the page. A
+   * change can take the focused control away, such as "Try again" or a revoked key's buttons.
+   */
+  let held: Element | undefined;
+  $effect.pre(() => {
+    void view;
+    void keys;
+    const active = document.activeElement;
+    if (active && root?.contains(active)) held = active.closest('.key-row') ?? root;
+  });
+  $effect(() => {
+    void keys;
+    if (view === 'loading' || held === undefined) return;
+    const was = held;
+    held = undefined;
+    if (document.activeElement !== document.body) return;
+    const place =
+      was instanceof HTMLElement && was !== root && was.isConnected
+        ? was
+        : (listRegion ?? trouble?.querySelector('button') ?? trouble);
+    place?.focus();
+  });
   const rows = new Map<string, HTMLElement>();
   const trackRow = (key: string) => (element: HTMLElement) => {
     rows.set(key, element);
@@ -142,25 +191,44 @@
     }
   }
 
+  /** What may have happened when a command's answer was lost. Empty when the answer was a refusal. */
+  const doubts = new Map<unknown, string>();
+
   /** Sends one command. A failure is said at `at`, after which the list is read once more. */
   async function attempt<Input, Output>(
     command: Command<Input, Output>,
     input: Input,
     at: string,
-    words: { refused: string; uncertain: string },
+    words: { refused: string; uncertain: string; conflict?: string },
   ): Promise<Output | undefined> {
     failure = undefined;
-    // An earlier outcome that was never settled holds back the next command.
-    if (get(command.fault) !== undefined && !(await settle(command))) {
-      failure = { at, text: 'Nothing was changed, because the list didn’t load. Try again.' };
-      return undefined;
+    // An earlier outcome that was never settled holds back the next command. One that is in doubt
+    // does so until the person has seen the list it is settled by.
+    if (get(command.fault) !== undefined) {
+      // A page mounted again over the same host has the doubt and not the words.
+      const doubt = doubts.get(command) ?? 'An earlier change may or may not have gone through.';
+      const settled = await settle(command);
+      if (gone()) return undefined;
+      if (!settled || doubt) {
+        const next = settled
+          ? 'The list is up to date now, so check it before you try again.'
+          : 'The list has to load before you try again.';
+        failure = { at, text: `${doubt} ${next}`.trim() };
+        return undefined;
+      }
     }
     try {
       const result = await command.mutateAsync(input);
       return gone() ? undefined : result;
     } catch (error) {
       if (gone()) return undefined;
-      failure = { at, text: isForbidden(error) ? words.refused : words.uncertain };
+      const known = isFault(error, 'Forbidden')
+        ? words.refused
+        : isFault(error, 'Conflict')
+          ? words.conflict
+          : undefined;
+      doubts.set(command, known === undefined ? words.uncertain : '');
+      failure = { at, text: known ?? `${words.uncertain} Check the list before you try again.` };
       await settle(command);
       return undefined;
     }
@@ -211,7 +279,7 @@
       'form',
       {
         refused: 'You’re not allowed to issue this key.',
-        uncertain: 'The key may or may not have been issued. Check the list before you try again.',
+        uncertain: `“${name}” may or may not have been issued.`,
       },
     );
     making = undefined;
@@ -228,7 +296,8 @@
     making = old;
     const result = await attempt(rotate, { id: old }, old, {
       refused: 'You’re not allowed to rotate this key.',
-      uncertain: 'The key may or may not have been rotated. Check the list before you try again.',
+      uncertain: `“${name}” may or may not have been rotated.`,
+      conflict: 'This key wasn’t rotated. It was rotated before, or it no longer works.',
     });
     making = undefined;
     if (result)
@@ -240,19 +309,45 @@
       });
   }
 
-  async function revokeKey(key: string) {
+  async function revokeKey(key: { id: string; label: string }) {
     if (revoking !== undefined) return;
-    revoking = key;
-    const result = await attempt(revoke, { id: key }, key, {
+    revoking = key.id;
+    const result = await attempt(revoke, { id: key.id }, key.id, {
       refused: 'You’re not allowed to revoke this key.',
-      uncertain: 'The key may or may not have been revoked. Check the list before you try again.',
+      uncertain: `“${key.label}” may or may not have been revoked.`,
     });
     if (result) await list.refresh().catch(() => undefined);
     revoking = undefined;
-    if (!result || gone()) return;
-    await tick();
-    // The button that had focus is gone from a revoked key's row.
-    if (document.activeElement === document.body) rows.get(key)?.focus();
+  }
+
+  function ask(action: 'rotate' | 'revoke', key: (typeof keys)[number]) {
+    const state = keyState(key, now);
+    // A rotated key and its replacement share a name, so the question says which one it means.
+    const which =
+      keys.filter((entry) => entry.label === key.label).length > 1
+        ? `More than one key has this name. This one is ${state.toLowerCase()}. `
+        : '';
+    const consequence =
+      action === 'rotate'
+        ? 'You’ll get a new secret. The old key stops working soon after, and you can’t undo this.'
+        : state === 'Expired' || state === 'Revoked'
+          ? 'This key no longer works. Revoking it only marks it as revoked, and you can’t undo this.'
+          : 'Whatever uses this key stops working right away. You can’t undo this.';
+    question = { action, id: key.id, label: key.label, description: which + consequence };
+    asking = true;
+  }
+
+  function answer() {
+    if (!asking || !question) return;
+    asking = false;
+    void (question.action === 'rotate' ? rotateKey(question) : revokeKey(question));
+  }
+
+  /** Takes a person to the first field, clear of the window's edges and a host's fixed bars. */
+  function goToForm() {
+    const field = form?.querySelector<HTMLElement>('input');
+    field?.scrollIntoView({ block: 'center' });
+    field?.focus({ preventScroll: true });
   }
 </script>
 
@@ -260,7 +355,8 @@
   {#if failure && failurePlace === at}<Alert variant="danger">{failure.text}</Alert>{/if}
 {/snippet}
 
-<section class="api-key-settings" {@attach activateResource(list)}>
+<section class="api-key-settings" bind:this={root} {@attach activateResource(list)}>
+  <VisuallyHidden role="status">{announcement}</VisuallyHidden>
   <div class="key-page">
     {#if showHeading}<h1>API keys</h1>{/if}
 
@@ -294,7 +390,8 @@
                   if (copied) copyFailed = false;
                 }}>Copy secret</CopyButton
               >
-              <Button size="sm" variant="secondary" onclick={() => void close()}
+              <!-- Quieter than Copy, which is the thing to press here. -->
+              <Button size="sm" variant="ghost" onclick={() => void close()}
                 >Close and discard the secret</Button
               >
             </div>
@@ -305,20 +402,28 @@
 
     {@render problem('page')}
 
-    {#if refused}
-      <ErrorState
-        headingLevel={2}
-        title="You can’t manage API keys"
-        description="Your account isn’t allowed to see or change keys here."
-      />
-    {:else if list.initialError}
-      <ErrorState
-        headingLevel={2}
-        title="The API keys didn’t load"
-        description="Check your connection, then try again."
-        onRetry={() => void list.refresh().catch(() => undefined)}
-      />
-    {:else if list.data}
+    {#if view === 'refused' || view === 'failed'}
+      <div tabindex="-1" bind:this={trouble}>
+        {#if view === 'refused'}
+          <ErrorState
+            headingLevel={2}
+            title="You can’t manage API keys"
+            description="Your account isn’t allowed to see or change keys here."
+          />
+        {:else}
+          <ErrorState
+            headingLevel={2}
+            title="The API keys didn’t load"
+            description="Check your connection, then try again."
+            onRetry={() => {
+              // Safari gives a clicked button no focus, so say that it belongs here.
+              held = root;
+              void list.refresh().catch(() => undefined);
+            }}
+          />
+        {/if}
+      </div>
+    {:else if view === 'ready'}
       <div class="key-columns">
         <section class="key-issued" aria-label="Issued keys" tabindex="-1" bind:this={listRegion}>
           {#if list.refreshError}
@@ -338,15 +443,10 @@
           {:else}
             <SectionHeading title="Issued keys">
               {#snippet actions()}
-                <Button
-                  size="xs"
-                  class="key-jump"
-                  onclick={() => form?.querySelector<HTMLElement>('input')?.focus()}
-                  >Issue a key</Button
-                >
+                <Button size="xs" class="key-jump" onclick={goToForm}>Issue a key</Button>
               {/snippet}
             </SectionHeading>
-            {#if issued && keys.some((key) => key.actions.includes('rotate'))}
+            {#if issued && keys.some(canRotate)}
               <p id="{id}-rotate-reason" class="key-reason">
                 To rotate a key, close the new secret above first.
               </p>
@@ -381,13 +481,14 @@
                     items={[
                       { term: 'Permissions', definition: permissions },
                       { term: 'Target', definition: names.get(key.subject) ?? key.subject },
-                      { term: 'Expires', definition: expiry },
                       { term: 'Last used', definition: lastUse },
+                      // A retiring key says when it ends beside its name.
+                      ...(state === 'Retiring' ? [] : [{ term: 'Expires', definition: expiry }]),
                     ]}
                   />
-                  {#if key.actions.length > 0}
+                  {#if canRotate(key) || key.actions.includes('revoke')}
                     <div class="key-actions">
-                      {#if key.actions.includes('rotate')}
+                      {#if canRotate(key)}
                         <Button
                           size="sm"
                           variant="secondary"
@@ -398,22 +499,20 @@
                             ? 'true'
                             : undefined}
                           aria-describedby={issued ? `${id}-rotate-reason` : undefined}
-                          onclick={() => void rotateKey(key)}>Rotate</Button
+                          onclick={() => ask('rotate', key)}>Rotate</Button
                         >
                       {/if}
                       {#if key.actions.includes('revoke')}
                         <Button
                           size="sm"
-                          variant="soft-danger"
+                          variant="ghost-danger"
                           aria-label={`Revoke ${key.label}`}
                           loading={revoking === key.id}
                           loadingStatus="Revoking the key"
                           aria-disabled={revoking !== undefined && revoking !== key.id
                             ? 'true'
                             : undefined}
-                          onclick={() => {
-                            revokeTarget = { id: key.id, label: key.label };
-                          }}>Revoke</Button
+                          onclick={() => ask('revoke', key)}>Revoke</Button
                         >
                       {/if}
                     </div>
@@ -439,7 +538,8 @@
                 {#snippet permissions()}
                   {#if key.scopes.length === 0}None{:else}
                     <span class="key-scopes">
-                      {#each key.scopes as scope (scope)}<code>{scope}</code>{' '}{/each}
+                      {#each firstOfEach(key.scopes) as scope (scope)}<code>{scope}</code
+                        >{' '}{/each}
                     </span>
                   {/if}
                 {/snippet}
@@ -564,23 +664,35 @@
         </section>
       </div>
     {:else}
-      <Skeleton label="Loading API keys" />
+      <!-- The page's own columns and rows, so what loads takes the place of what stood for it. -->
+      <div class="key-columns key-loading" aria-hidden="true">
+        <div class="key-issued">
+          <Skeleton width="8rem" height="1.5rem" />
+          {#each { length: 3 } as _, index (index)}
+            <div class="key-row">
+              <Skeleton width="12rem" height="1.25rem" />
+              <Skeleton lines={2} />
+            </div>
+          {/each}
+        </div>
+        <Card><Skeleton variant="form" rows={4} /></Card>
+      </div>
     {/if}
   </div>
 
   <ConfirmDialog
-    open={revokeTarget !== undefined}
-    title={`Revoke ${revokeTarget?.label ?? ''}`}
-    description={`${whichKey}Whatever uses this key stops working right away. You can’t undo this.`}
-    confirmLabel="Revoke key"
-    destructive
+    open={asking}
+    title={`${question?.action === 'rotate' ? 'Rotate' : 'Revoke'} ${question?.label ?? ''}`}
+    description={question?.description ?? ''}
+    confirmLabel={question?.action === 'rotate' ? 'Rotate key' : 'Revoke key'}
+    destructive={question?.action !== 'rotate'}
     onCancel={() => {
-      revokeTarget = undefined;
+      asking = false;
     }}
-    onConfirm={() => {
-      const target = revokeTarget;
-      revokeTarget = undefined;
-      if (target) void revokeKey(target.id);
+    onConfirm={answer}
+    onExitComplete={() => {
+      // The dialog gives focus back to the row as it goes, which can be after the secret came.
+      if (question?.action === 'rotate') panel?.focus();
     }}
   />
 </section>
@@ -713,9 +825,12 @@
     font-size: var(--cinder-text-xs);
   }
 
+  /* The buttons keep their own height beside a name that wraps. */
   .key-actions {
     display: flex;
     flex-wrap: wrap;
+    align-items: start;
+    align-content: start;
     gap: var(--cinder-space-2);
   }
 

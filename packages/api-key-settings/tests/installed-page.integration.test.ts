@@ -19,7 +19,7 @@ it('installs the public entries and exercises the page against durable credentia
   // tomorrow by the browser's clock.
   const day = 86_400_000;
   let clock = Date.now() - 30 * day;
-  const cutoff = Date.now() + day;
+  let cutoff = Date.now() + day;
   let writes = 0;
   let reads = 0;
   const diagnostics: string[] = [];
@@ -245,7 +245,17 @@ it('installs the public entries and exercises the page against durable credentia
     await expectNoSidewaysScroll();
     await inspect(first);
     await page.getByRole('button', { name: 'Rotate' }).click();
+    const beforeRotate = writes;
+    const rotateDialog = page.getByRole('dialog', { name: 'Rotate sync' });
+    await rotateDialog.getByRole('button', { name: 'Cancel' }).click();
+    await page.locator('dialog[open]').waitFor({ state: 'detached' });
+    expect(writes).toBe(beforeRotate);
+    await page.getByRole('button', { name: 'Rotate' }).click();
+    await rotateDialog.getByRole('button', { name: 'Rotate key' }).click();
     await newSecret.waitFor();
+    await page.locator('dialog[open]').waitFor({ state: 'detached' });
+    await page.waitForFunction(() => document.activeElement?.matches('.key-secret'));
+    expect(writes).toBe(beforeRotate + 1);
     const second = await secretText();
     if (!second) throw new Error('Missing replacement secret');
     const afterRotate = await call('api.keys.list', {});
@@ -318,13 +328,39 @@ it('installs the public entries and exercises the page against durable credentia
     );
     await issue();
     await page
-      .getByText('The key may or may not have been issued. Check the list before you try again.')
+      .getByText('“sync” may or may not have been issued. Check the list before you try again.')
       .waitFor();
     await page.locator('.key-list > li').nth(beforeRows).waitFor();
     expect(writes).toBe(beforeWrites + 1);
     expect(reads).toBe(beforeReads + 1);
     await inspect(first);
     await inspect(second);
+
+    // Beside a name that wraps, on an active and a retiring key, the row's buttons keep the height
+    // they have beside a short one.
+    cutoff = clock + day;
+    const long = 'Weekly inventory report for the accounts team at north depot';
+    const added = await call('api.keys.issue', {
+      label: long,
+      subject: 'service',
+      scopes: ['equipment:read'],
+    });
+    const { result } = (await added.json()) as { result: { id: string } };
+    await call('api.keys.rotate', { id: result.id });
+    await page.reload();
+    await page
+      .getByRole('button', { name: `Revoke ${long}` })
+      .nth(1)
+      .waitFor();
+    for (const width of [320, 390, 640, 768, 1024, 1100, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const heights = await page
+        .locator('.key-actions button')
+        .evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().height));
+      expect(heights.length).toBeGreaterThan(3);
+      expect({ width, heights: [...new Set(heights)] }).toEqual({ width, heights: [heights[0]!] });
+      expect(heights[0]).toBeLessThan(40);
+    }
   } finally {
     await browser?.close();
     await server.stop(true);

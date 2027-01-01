@@ -41,22 +41,30 @@ export function orderKeys(keys: readonly ListedKey[], now: number): ListedKey[] 
 }
 
 /**
- * What to call each target, by its subject: the host's label, or the subject without one. Targets
- * that share a label carry their subject too, so a key is never issued for the wrong one.
+ * What to call each target, by its subject: the host's label, or the subject without one. A label
+ * that reads the same as another target's name carries its subject too, so a key is never issued
+ * for the wrong one. Names are compared as a browser shows them, with runs of spaces as one.
  */
 export function targetNames(targets: readonly Target[]): Map<string, string> {
+  const named = targets.map(({ subject, label }) => ({
+    subject,
+    name: label?.replace(/\s+/g, ' ').trim() || subject,
+  }));
   const uses = new Map<string, number>();
-  for (const { label } of targets) if (label) uses.set(label, (uses.get(label) ?? 0) + 1);
+  for (const { name } of named) uses.set(name, (uses.get(name) ?? 0) + 1);
   return new Map(
-    targets.map(({ subject, label }) => {
-      if (!label) return [subject, subject];
-      return [subject, uses.get(label) === 1 ? label : `${label} (${subject})`];
-    }),
+    named.map(({ subject, name }) => [
+      subject,
+      name === subject || uses.get(name) === 1 ? name : `${name} (${subject})`,
+    ]),
   );
 }
 
-/** Whether a failed call was refused. A command wraps the server's answer, so causes are read too. */
-export function isForbidden(error: unknown): boolean {
+/**
+ * Whether a failed call was answered with the fault `code`. A command wraps the server's answer, so
+ * causes are read too.
+ */
+export function isFault(error: unknown, code: 'Forbidden' | 'Conflict'): boolean {
   let current = error;
   const seen = new Set<unknown>();
   while (typeof current === 'object' && current !== null && !seen.has(current)) {
@@ -66,7 +74,7 @@ export function isForbidden(error: unknown): boolean {
       typeof data === 'object' &&
       data !== null &&
       Object.hasOwn(data, 'weftCode') &&
-      (data as { weftCode: unknown }).weftCode === 'Forbidden'
+      (data as { weftCode: unknown }).weftCode === code
     )
       return true;
     current = cause;

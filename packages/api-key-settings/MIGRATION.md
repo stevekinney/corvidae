@@ -6,10 +6,14 @@ Give each target a name people can read. `targets` may now return a `label` besi
 
 Handle `Forbidden`. A call the caller may not make now answers with the `Forbidden` fault (`error.data.weftCode` is `Forbidden`, JSON-RPC code `-32011`), where it used to answer `EngineFailure`. Change any client that looked for the old code. Your policies and your key service can keep throwing `new Error('Forbidden')`. A key that doesn't exist and a key of a target the caller may not manage get the same answer. A write your `guardWrite` refuses is still a plain HTTP 403. If you pass the page a transport of your own, its errors must keep the server's `data`, or a refusal reads as a lost response.
 
-Send at least one scope to `api.keys.issue`. An empty `scopes` list is now refused with `InvalidParams`. Keys issued earlier without a scope stay listed, and can still be rotated and revoked.
+Send at least one scope to `api.keys.issue`. An empty `scopes` list is now refused with `InvalidParams`. Keys issued earlier without a scope stay listed, and can still be rotated and revoked. A scope sent twice is stored once.
+
+Handle `Conflict` from `api.keys.rotate`. A key that was rotated before, was revoked or has expired now answers `Conflict`, where it used to answer `EngineFailure`. Nothing is changed.
 
 Update tests that read the page:
 
+- Rotate now asks first. Press "Rotate key" in the dialog, as you press "Revoke key" after Revoke.
+- Rotate shows only for an active key, even if `allowedActions` still returns `rotate`.
 - "Dismiss" is now "Close and discard the secret".
 - The new secret's region is named "New API key: " and the key's label.
 - The row buttons are named for their key, such as "Rotate sync" and "Revoke sync".
