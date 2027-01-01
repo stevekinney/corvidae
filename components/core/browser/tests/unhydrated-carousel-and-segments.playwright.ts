@@ -222,10 +222,13 @@ for (const javaScriptEnabled of [false, true]) {
       }) => {
         await openServerRenderedPage(page, distant, { path: `${PATH}-distant` });
         await tab(page, 'Diff').focus();
-        // The cause itself: with a smooth page, what follows depends on when the key is pressed.
-        await expect(page.locator('html')).toHaveCSS('scroll-behavior', 'auto');
-        if (gesture === 'pointer') await tab(page, 'Summary').click();
-        else {
+        if (gesture === 'pointer') {
+          // By coordinates: `click()` waits for the page to rest, and a person does not.
+          const box = await boxOf(tab(page, 'Summary'));
+          await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+        } else {
+          // The cause itself: with a smooth page, what follows depends on when the key is pressed.
+          await expect(page.locator('html')).toHaveCSS('scroll-behavior', 'auto');
           await page.keyboard.press('Tab');
           await expect(tab(page, 'Summary')).toBeFocused();
           await page.keyboard.press('Enter');
