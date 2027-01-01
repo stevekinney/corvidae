@@ -1,4 +1,4 @@
-import type { Node as ProseMirrorNode } from '@milkdown/kit/prose/model';
+import { Slice, type Node as ProseMirrorNode } from '@milkdown/kit/prose/model';
 import { $inputRule, $prose, $remark, replaceAll } from '@milkdown/kit/utils';
 import { Plugin, EditorState as ProseMirrorState, Selection } from 'prosemirror-state';
 import {
@@ -14,10 +14,11 @@ import {
   trimBlankEnds,
   withoutEmptyBlocks,
   type EmptyBlocksOption,
-  type ValueComparison,
+  type ValueFromOutside,
 } from './empty-blocks.ts';
 import { createFlankingMarkInputRules } from './flanking-input-rules.ts';
 import { createEditorKeymap } from './keymap-plugin.ts';
+import { takeListMarkers } from './list-markers.ts';
 import { markdownTextSlice, type MarkdownParser } from './markdown-text.ts';
 import { preloadLazyPluginRuntime } from './milkdown-plugin-runtime.js';
 import { isLiteralAutolink, minimizeEscapes, type MinimalEscapeNode } from './minimal-escapes.ts';
@@ -670,22 +671,39 @@ export async function createEditor(
     hasPendingInternalChange = false;
   }
 
-  const state: EditorState & ValueComparison = {
+  const state: EditorState & ValueFromOutside = {
     editor,
     view,
 
-    writesAsLiveDocument(content: string) {
+    takeValue(content: string, loading: boolean) {
       // Newlines at either end are no part of a document, so a value that differs only there
       // needs no parsing, which a long text would feel.
       const bare = (text: string): string => text.replace(/^\n+|\n+$/g, '');
       const live = writtenMarkdown();
-      if (bare(content) === bare(live)) return true;
-      // A parser that cannot read it leaves the answer to `setMarkdown`.
+      if (bare(content) === bare(live)) return;
+      let document: ProseMirrorNode | undefined;
+      // A value the parser cannot read is left to `setMarkdown`.
       try {
-        const document = editor.ctx.get(parserCtx)(content);
-        return !!document && written(document) === live;
+        document = editor.ctx.get(parserCtx)(content);
+        if (document && written(document) === live) return;
       } catch {
-        return false;
+        document = undefined;
+      }
+      const transaction = view.state.tr.setMeta('addToHistory', false);
+      const onlyMarkers = document !== undefined && takeListMarkers(transaction, document);
+      if (!document || (!onlyMarkers && !loading)) {
+        state.setMarkdown(content);
+        return;
+      }
+      if (!onlyMarkers) {
+        transaction.replace(0, transaction.doc.content.size, new Slice(document.content, 0, 0));
+        transaction.setSelection(Selection.atStart(transaction.doc));
+      }
+      isExternalUpdate = true;
+      try {
+        view.dispatch(transaction);
+      } finally {
+        isExternalUpdate = false;
       }
     },
 
