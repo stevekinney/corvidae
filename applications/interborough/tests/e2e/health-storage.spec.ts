@@ -33,7 +33,8 @@ const SOURCE = 'health-storage.spec.ts';
 // browser's clock is the sample world's in a capture and the real one otherwise.
 const UPDATED_SUMMARY =
   /^Chat sessions, [\d.]+\u00a0(B|KB), updated (today, \d{1,2}:\d{2}\s(AM|PM)|yesterday|[A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2}(?:, \d{4})?, \d{1,2}:\d{2}\s(AM|PM))$/;
-const WHEN = /^(Today|Yesterday|[A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2}(?:, \d{4})?), \d{1,2}:\d{2}\s(AM|PM)$/;
+const WHEN =
+  /^(Today|Yesterday|[A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2}(?:, \d{4})?), \d{1,2}:\d{2}\s(AM|PM)$/;
 
 /** The first rows of the table, as the key, the group, the size and the time each one says. */
 async function firstRows(page: Page, count: number): Promise<string[][]> {
