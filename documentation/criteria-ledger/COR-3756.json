@@ -1,9 +1,9 @@
 {
   "issue": "COR-3756",
   "branch": "steve/cor-3756-sign-in-providers",
-  "checkedAt": "aedab80192a79347cf31dca108b456bbdf59e199",
+  "checkedAt": "76dc09366ca78500143e5125b4532406a375bd75",
   "briefVersion": "ce3ae4067ee0",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
       "id": "AC1",
@@ -87,8 +87,8 @@
     },
     {
       "id": "AC17",
-      "status": "not-met",
-      "evidence": "workerd.integration.test.ts, describe \"AC17: providers in workerd\": written and type-checked, not run here; it runs in CI"
+      "status": "met-on-branch",
+      "evidence": "workerd.integration.test.ts, describe \"AC17: providers in workerd\": both cases pass in run 53120855296, job 164495847412, at 76dc09366c"
     },
     {
       "id": "AC18",

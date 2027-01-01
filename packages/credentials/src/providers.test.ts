@@ -819,6 +819,20 @@ describe('discovery', () => {
     const { identity } = await verify(provider, identityService.authorize);
     expect(identity.accountId).toBe('person');
   });
+
+  test('reads and checks the document again after a refused one', async () => {
+    const { fetch, authorize, requests } = openIdService(
+      issuer,
+      {},
+      { token_endpoint: 'http://identity.example/token' },
+    );
+    const provider = oidc({ issuer, ...credentials, fetch });
+    const document = `${issuer}/.well-known/openid-configuration`;
+    expect(await failure(provider, authorize)).toBeInstanceOf(TypeError);
+    expect(requests.map(({ url }) => url)).toEqual([document]);
+    expect(await failure(provider, authorize)).toBeInstanceOf(TypeError);
+    expect(requests.map(({ url }) => url)).toEqual([document, document]);
+  });
 });
 
 describe('AC12: github() and its contact', () => {
