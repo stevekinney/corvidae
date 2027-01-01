@@ -36,7 +36,10 @@ test.beforeAll(async () => {
   }
 });
 
-test('the picker of a Combobox imported alone has one clear button, Cinder’s', async ({ page }) => {
+// Only Chromium draws a clear button of its own that a press reaches here.
+test('the picker of a Combobox imported alone has one clear button, Cinder’s @chromium', async ({
+  page,
+}) => {
   for (const { name, type, body } of outputs) {
     await page.route(new URL(`/${name}`, FIXTURE_ORIGIN).href, (route) =>
       route.fulfill({ contentType: type, body }),
