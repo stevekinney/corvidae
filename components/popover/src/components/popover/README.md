@@ -76,6 +76,8 @@ Use Popover for rich, interactive contextual content anchored to a trigger — h
 - **`"panel"` (default):** Focus moves to the first focusable element inside the panel when it opens. Use this when the panel contains a form field or search input that needs immediate keyboard access (date pickers, filter panels, inline editors).
 - **`"preserve"`:** Focus stays on the trigger after the panel opens. Use this for content-first panels (account settings, help text, status details) where the user is reading, not immediately interacting.
 
+A panel beside its trigger is never taller than the room on its side, nor than its own `max-block-size` (28rem unless your `class` sets one), and scrolls when its content is. Where neither side has 192 pixels of room, a panel that took the focus covers some of its trigger; with `focusManagement="preserve"` it never does.
+
 A Popover whose trigger is inside an open modal dialog, including a bottom sheet, stays anchored to that trigger at every viewport width. A panel in the server HTML docks where the text below says it opens a `Drawer`.
 
 ## Props
@@ -85,7 +87,7 @@ A Popover whose trigger is inside an open modal dialog, including a bottom sheet
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `ariaLabelledby` | `string` | no | — | Id of an element labelling the panel. Wins over `label`. |
-| `arrowVisible` | `boolean` | no | — | Render a directional arrow on the panel. Default `false`. |
+| `arrowVisible` | `boolean` | no | — | Render a directional arrow on the panel, except while its content has to scroll. Default `false`. |
 | `class` | `string` | no | — | Extra class merged onto `.cinder-popover`. |
 | `closeButtonVisible` | `boolean` | no | `true` | Whether the phone sheet draws its own X. The anchored panel never has one. Pass `false` when the content ends in its own way out, such as a Done button, so the sheet does not offer two. |
 | `closeOnEscape` | `boolean` | no | — | Whether Escape closes the Popover. Default `true`. Set `false` when a parent composite widget (e.g. Combobox) owns Escape for the whole interaction, so the Popover does not shadow the parent's handler while its panel is open. |

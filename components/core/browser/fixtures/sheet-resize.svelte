@@ -47,7 +47,7 @@
   </div>
 {/snippet}
 
-<main>
+<main class:boxed={kind.endsWith('-boxed')}>
   <h1>Project settings</h1>
   {#if kind === 'color-picker'}
     <Popover lazy bind:open label="Any color" placement="bottom-start">
@@ -91,9 +91,10 @@
     <MultiSelect id="pick" label="Pick" {items} selectedIds={[]} filterable />
   {:else if kind === 'date-picker'}
     <DatePicker id="day" label="Day" value="2026-03-18" />
-  {:else if kind === 'citation'}
+  {:else if kind === 'citation' || kind === 'citation-in-place'}
     <Citation
       label="Sources"
+      inPlace={kind === 'citation-in-place'}
       sources={rows.map((row) => ({
         label: row.replace('Use preset', 'Release notes, part'),
         url: 'https://example.com/',
@@ -116,7 +117,7 @@
       label="Project settings"
       placement="bottom-start"
       arrowVisible={kind.startsWith('arrow')}
-      focusManagement={kind === 'preserve' ? 'preserve' : 'panel'}
+      focusManagement={kind.startsWith('preserve') ? 'preserve' : 'panel'}
       class={kind.startsWith('sized') ? 'sized' : ''}
     >
       {#snippet trigger(attributes)}<Button
@@ -125,7 +126,13 @@
           label="Open settings"
           onclick={() => (open = !open)}
         />{/snippet}
-      {@render content()}
+      {#if kind === 'preserve-text'}
+        {#each [...rows, ...rows] as row, index (index)}<p>
+            {row}, which is only to be read.
+          </p>{/each}
+      {:else}
+        {@render content()}
+      {/if}
     </Popover>
   {/if}
 </main>
@@ -137,6 +144,17 @@
     gap: var(--cinder-space-4);
     /* Far enough down that a tall panel under its trigger ends below a phone's screen. */
     padding-block-start: calc(var(--cinder-space-4) * 8);
+  }
+
+  /* The trigger stands in a part of the page that scrolls. */
+  .boxed {
+    max-block-size: calc(100dvh - var(--cinder-space-8));
+    overflow-y: auto;
+  }
+
+  .boxed::after {
+    content: '';
+    block-size: 100dvh;
   }
 
   /* A page's own width for the anchored panel. */

@@ -48,6 +48,7 @@ function registerPopoverFloatingUiMock(): void {
     flip: flipSpy,
     shift: shiftSpy,
     offset: offsetSpy,
+    size: (options: unknown) => ({ name: 'size', options }),
   }));
 }
 

@@ -76,6 +76,10 @@
     onOpenChange?.(nextOpen);
   }
 
+  // Pixels. With less room than this on either side, a panel that took the focus covers some of its
+  // trigger. One that left the focus there never does: the person is still using the trigger.
+  const SMALLEST_SCROLLING_PANEL = 192;
+
   const FOCUSABLE_SELECTOR =
     'details > summary:first-of-type, button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])';
 
@@ -413,9 +417,6 @@
     return () => observer.disconnect();
   };
 
-  // Whether a served panel is capped and scrolls: a scripted one that draws an arrow cannot clip.
-  const scrollsItself = $derived(stylesheetPlaced || dockedByScript || !arrowVisible);
-
   // A browser without popovers reads `:popover-open` as an invalid selector.
   function isShowing(panel: HTMLElement): boolean {
     return panel.matches(':popover-open');
@@ -499,11 +500,12 @@
     // `open` read, no spurious effect invalidation on ordinary closes.
     open: () => exitState.renderPanel && !stylesheetPlaced,
     anchor: () => resolvedAnchorElement,
-    // A served panel opens in the top layer, inside a dialog too, where only `fixed` holds; and it
-    // cannot run off the screen, where nothing could scroll to it.
+    // A served panel opens in the top layer, inside a dialog too, where only `fixed` holds.
     strategy: () => (served ? 'fixed' : undefined),
-    size: () => served && !arrowVisible,
-    sizeMaxBlockSize: () => '28rem',
+    // The panel is never taller than the room it has, or what ran off the screen could not be
+    // scrolled to: a phone turned on its side leaves less of it than most panels need (COR-3718).
+    size: () => true,
+    sizeMinBlockSize: () => (focusManagement === 'panel' ? SMALLEST_SCROLLING_PANEL : 0),
     panel: () => panelElement,
     arrow: () => arrowElement,
     placement: () => placement as Placement,
@@ -533,6 +535,17 @@
     }
   });
   const resolvedPositionStyle = $derived(anchoredOverlay.positionStyle || lastPositionStyle);
+
+  // Whether the panel beside its trigger holds more than it has the room to show. An arrow hangs
+  // outside the box, so a panel that scrolls draws none.
+  const contentCut = $derived(sheetForm === 'anchored' && anchoredOverlay.scrolls);
+  // Whether a served panel clips and scrolls: one that draws an arrow does so only when it must.
+  const scrollsItself = $derived(stylesheetPlaced || dockedByScript || !arrowVisible || contentCut);
+  // With nothing in it that takes focus, the scrolling panel does, so the keyboard can scroll it.
+  $effect(() => {
+    if (!panelElement) return;
+    panelElement.tabIndex = contentCut && !findFirstFocusable(panelElement) ? 0 : -1;
+  });
 
   // A window that grows gives a docked sheet room for all of its content before the panel goes back
   // to its trigger, where it is capped again. The browser takes the scrolling away in between, so
@@ -865,6 +878,7 @@
     data-cinder-closing={exitState.isClosing ? '' : undefined}
     data-cinder-has-position={!stylesheetPlaced && resolvedPositionStyle ? '' : undefined}
     data-cinder-sheet={dockedByScript ? 'docked' : undefined}
+    data-cinder-scrolls={contentCut ? '' : undefined}
     data-cinder-title-scrolls={titleCover?.scrolls ? '' : undefined}
     style:--_cinder-popover-title-cover={titleCover && `${titleCover.pixels}px`}
     style={stylesheetPlaced
@@ -929,13 +943,20 @@
         ? undefined
         : 'true'}
       inert={exitState.isClosing ? true : undefined}
-      class={classNames('cinder-_floating-surface', 'cinder-popover', className)}
+      class={classNames(
+        'cinder-_floating-surface',
+        'cinder-popover',
+        contentCut && 'cinder-_scroll-fade',
+        className,
+      )}
+      {@attach contentCut ? overflowFade() : undefined}
       data-cinder-portal-owner={`${panelId}-scope`}
       data-cinder-placement={anchoredOverlay.resolvedPlacement}
       data-cinder-position-ready={anchoredOverlay.positionReady}
       data-cinder-closing={exitState.isClosing ? '' : undefined}
       data-cinder-has-position={resolvedPositionStyle ? '' : undefined}
       data-cinder-sheet={sheetForm === 'docked' ? 'docked' : undefined}
+      data-cinder-scrolls={contentCut ? '' : undefined}
       style={sheetForm === 'docked' ? undefined : resolvedPositionStyle}
       tabindex="-1"
     >

@@ -71,6 +71,7 @@ A `mousedown` outside the panel and outside the resolved anchor closes the popov
 Run from `packages/playground/` with `bun run dev` and exercise the popover example in Chrome and Safari:
 
 - Anchor visibility: popover renders at `bottom-start` by default.
+- A panel whose content is taller than its room scrolls. When nothing in it takes focus, the panel itself is a Tab stop, so the keyboard can scroll it.
 - Flip on scroll: scroll the page until the trigger nears the viewport bottom; the popover should flip to `top-start`.
 - ESC restores focus to the trigger.
 - Outside-mousedown closes; mousedown on the trigger does not close (clicks toggle through the trigger's own handler).

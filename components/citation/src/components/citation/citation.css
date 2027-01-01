@@ -114,6 +114,14 @@
     overflow-y: visible;
   }
 
+  /* On a phone the page's own margin can be less than what a row reaches out by, and a row past the
+     screen's edge makes the page scroll sideways. So the list stays inside its paragraph there. */
+  @media (width < 640px) {
+    .cinder-citation--in-place .cinder-citation__panel {
+      margin-inline: 0;
+    }
+  }
+
   /* Citation owns a compact sheet contract while Popover/Drawer continue to own modal focus,
      safe-area handling and dismissal. The drawer remains one raised surface; only its body carries
      the citation panel's shared 12px edge. */

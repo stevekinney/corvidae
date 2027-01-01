@@ -38,7 +38,7 @@ export type PopoverProps = {
   placement?: PopoverPlacement;
   /** Distance in px between trigger and panel. Default `8`. */
   offset?: number;
-  /** Render a directional arrow on the panel. Default `false`. */
+  /** Render a directional arrow on the panel, except while its content has to scroll. Default `false`. */
   arrowVisible?: boolean;
   /** Accessible name. Sets `aria-label` when `ariaLabelledby` is not supplied. */
   label?: string;

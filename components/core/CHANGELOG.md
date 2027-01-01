@@ -2,9 +2,13 @@
 
 ## 0.45.1
 
-- An open `Popover` follows the window across `sheetBelow`. One opened wide docks to the bottom edge when the window narrows, where it stayed beside its trigger and could run off the screen, and it goes back to its trigger when the window widens. The docked sheet fills the window's width, whatever width your `class` gives the panel. Focus, typed text and scrolled content stay. So do the calendars, color pickers and lists that open in one. A popover that opened in a bottom `Drawer` stays in it until it closes.
+- An open `Popover` follows the window across `sheetBelow`. One opened wide docks to the bottom edge when the window narrows, where it stayed beside its trigger and could run off the screen, and it goes back to its trigger when the window widens. The docked sheet fills the window's width, whatever width your `class` gives the panel. Focus, typed text and scrolled content stay. So do the calendars, color pickers and lists that open in one. A popover that opened in a bottom `Drawer` stays in it until it closes. Styles of yours for `[data-cinder-sheet='drawer']` alone need the same for `[data-cinder-sheet='docked']`: a popover that took the focus had no docked sheet before.
 
-- A `Citation` with `inPlace` keeps its open list when the window crosses the phone width, where the list vanished.
+- A `Popover` beside its trigger is never taller than the room it has, and scrolls when its content is. So a phone turned on its side keeps all of an open one in reach, and content taller than 28rem no longer hangs out below the panel. A panel that scrolls draws no arrow. One that took the focus covers some of its trigger where there is less than 192 pixels of room on either side, and a calendar stays whole.
+
+- A `Citation` with `inPlace` keeps its open list when the window crosses the phone width, where the list vanished. On a phone the list stays inside its paragraph, where it could make the page scroll sideways.
+
+- The caret of a `MarkdownField` or `MarkdownEditor` starts at the beginning of a value set while the editor loads too.
 
 - "Add note" in a `ToolCallPanel` imported alone has its styles, where it lost the space after it and the outline it takes when only its icon fits.
 
@@ -26,7 +30,7 @@
 
 - An image without a title no longer stops a `MarkdownField`, `MarkdownEditor` or Chat's composer from reading its Markdown, as it did with `prosemirror-model` 1.25.12 or newer and `@milkdown/kit` older than 7.22.3.
 
-- Loading a value in a `MarkdownField` or `MarkdownEditor` leaves nothing to undo, and `MarkdownEditor` reports no change for it, where a list with blank lines between its items did both, and with `@milkdown/kit` 7.24.0 or newer any list written with `*` or `+`. The caret starts at the beginning of such a value too. So does a value set while the editor loads.
+- Loading a value in a `MarkdownField` or `MarkdownEditor` leaves nothing to undo, and `MarkdownEditor` reports no change for it, where a list with blank lines between its items did both, and with `@milkdown/kit` 7.24.0 or newer any list written with `*` or `+`. The caret starts at the beginning of such a value too.
 
 - A `SettingRow`'s error is as large as its description, where it was smaller. `--cinder-setting-row-message-font-size`, on the row or an ancestor, sizes its description, note, warning and error.
 

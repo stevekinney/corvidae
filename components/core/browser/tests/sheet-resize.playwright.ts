@@ -18,6 +18,10 @@ const SURFACES = {
   arrow: { trigger: 'Open settings', panel: '.cinder-popover', phone: 'drawer' },
   'arrow-served': { trigger: 'Open settings', panel: '.cinder-popover', phone: 'docked' },
   preserve: { trigger: 'Open settings', panel: '.cinder-popover', phone: 'docked' },
+  // Its trigger stands in a part of the page that scrolls.
+  'preserve-boxed': { trigger: 'Open settings', panel: '.cinder-popover', phone: 'docked' },
+  // It holds nothing that takes the focus while it is beside its trigger.
+  'preserve-text': { trigger: 'Open settings', panel: '.cinder-popover', phone: 'docked' },
   // The page gives the anchored panel a width of its own.
   sized: { trigger: 'Open settings', panel: '.cinder-popover', phone: 'drawer' },
   'sized-served': { trigger: 'Open settings', panel: '.cinder-popover', phone: 'docked' },
@@ -42,7 +46,7 @@ const SURFACES = {
 
 type Kind = keyof typeof SURFACES;
 
-const KINDS = Object.keys(SURFACES) as Kind[];
+const KINDS = (Object.keys(SURFACES) as Kind[]).filter((kind) => kind !== 'preserve-text');
 
 /** Opens the surface at `size` and returns whatever holds its content. */
 async function openAt(page: Page, kind: Kind, size: typeof DESKTOP): Promise<Locator> {
@@ -54,7 +58,7 @@ async function openAt(page: Page, kind: Kind, size: typeof DESKTOP): Promise<Loc
     : page.getByRole('button', { name: trigger, exact: true });
   await opener.click();
   const surface =
-    size === PHONE && phone === 'drawer'
+    size.width < 640 && phone === 'drawer'
       ? page.locator('dialog.cinder-drawer')
       : page.locator(panel);
   await expect(surface).toBeVisible();
@@ -186,6 +190,129 @@ for (const kind of ['popover', 'served', 'arrow', 'preserve'] as const) {
     });
   }
 }
+
+/** Tabs from the first field to the last control, each of which has to be where a press reaches it. */
+async function expectEachReachedByTab(page: Page, surface: Locator): Promise<void> {
+  await surface.getByLabel('Project name').focus();
+  for (let preset = 1; preset <= 9; preset += 1) {
+    await page.keyboard.press('Tab');
+    const control = surface.getByRole('button', { name: `Use preset ${preset}`, exact: true });
+    await expect(control).toBeFocused();
+    await expect
+      .poll(() =>
+        control.evaluate((element) => {
+          const { left, top, width, height } = element.getBoundingClientRect();
+          return element.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+        }),
+      )
+      .toBe(true);
+  }
+}
+
+// A phone turned on its side is wider than `sheetBelow` and shorter than most panels. The panel
+// that went back to its trigger there had its first line above the screen and nothing to scroll.
+for (const kind of [
+  'popover',
+  'served',
+  'arrow',
+  'arrow-served',
+  'preserve',
+  'preserve-boxed',
+] as const) {
+  for (const [upright, turned] of [
+    [
+      { width: 390, height: 844 },
+      { width: 844, height: 390 },
+    ],
+    [
+      { width: 390, height: 664 },
+      { width: 844, height: 300 },
+    ],
+  ] as const) {
+    for (const [from, to] of [
+      [upright, turned],
+      [turned, upright],
+    ] as const) {
+      test(`${kind}: everything can be reached after the phone turns from ${from.width}x${from.height} to ${to.width}x${to.height}, and back`, async ({
+        page,
+      }) => {
+        const surface = await openAt(page, kind, from);
+        for (const size of [from, to, from]) {
+          await resizeTo(page, surface, size);
+          await expectOnScreen(surface, size);
+          expect(await unreachable(surface)).toEqual([]);
+          await expectEachReachedByTab(page, surface);
+        }
+      });
+    }
+  }
+
+  test(`${kind}: content taller than the panel scrolls inside it on a large window`, async ({
+    page,
+  }) => {
+    const size = { width: 1440, height: 900 };
+    const surface = await openAt(page, kind, size);
+    await expectOnScreen(surface, size);
+    expect(await unreachable(surface)).toEqual([]);
+    await expectEachReachedByTab(page, surface);
+    // The last control stands inside the panel's own edge, not below it.
+    const [panel, last] = await Promise.all([
+      surface.boundingBox(),
+      surface.getByRole('button', { name: 'Use preset 9', exact: true }).boundingBox(),
+    ]);
+    expect(last!.y + last!.height).toBeLessThanOrEqual(panel!.y + panel!.height);
+  });
+}
+
+test('a panel that holds only text is scrolled by the keyboard, once it has to scroll', async ({
+  page,
+}) => {
+  const surface = await openAt(page, 'preserve-text', { width: 844, height: 390 });
+  const trigger = page.getByRole('button', { name: 'Open settings', exact: true });
+  await expect(trigger).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(surface).toBeFocused();
+  await page.keyboard.press('End');
+  const last = surface.getByText('Use preset 9, which is only to be read.').last();
+  await expect(last).toBeInViewport({ ratio: 1 });
+  // The trigger has the focus the panel left with it, so the panel never lies over it.
+  const [panel, button] = await Promise.all([surface.boundingBox(), trigger.boundingBox()]);
+  expect(panel!.y >= button!.y + button!.height || panel!.y + panel!.height <= button!.y).toBe(
+    true,
+  );
+});
+
+test('a scrolled panel keeps its place as the phone turns', async ({ page }) => {
+  const turned = { width: 844, height: 390 };
+  const surface = await openAt(page, 'preserve', { width: 390, height: 664 });
+  const place = () => surface.evaluate((element) => element.scrollTop);
+  await resizeTo(page, surface, turned);
+  await surface.evaluate((element) => {
+    element.scrollTop = 30;
+  });
+  await resizeTo(page, surface, { width: 390, height: 500 });
+  await expect(surface).toHaveAttribute('data-cinder-sheet', 'docked');
+  expect(await place()).toBe(30);
+  await resizeTo(page, surface, turned);
+  expect(await place()).toBe(30);
+});
+
+test('a Citation in its place keeps the page as wide as a phone', async ({ page }) => {
+  await resizeAndSettle(page, DESKTOP);
+  await page.goto(`${fixtureRoute('sheet-resize')}&kind=citation-in-place`, { waitUntil: 'load' });
+  await page.locator('.cinder-citation__marker').click();
+  const list = page.locator('.cinder-citation__panel');
+  await resizeTo(page, list, PHONE);
+  const row = (await list.locator('.cinder-citation__row').first().boundingBox())!;
+  expect(row.x).toBeGreaterThanOrEqual(0);
+  expect(row.x + row.width).toBeLessThanOrEqual(PHONE.width);
+  expect(
+    await page.evaluate(() => {
+      const { scrollWidth, clientWidth } = document.documentElement;
+      return scrollWidth - clientWidth;
+    }),
+  ).toBe(0);
+});
 
 test('a served panel that scrolls itself keeps its place when it docks and returns', async ({
   page,
