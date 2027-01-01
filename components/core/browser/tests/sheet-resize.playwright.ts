@@ -185,6 +185,8 @@ test('a served panel that scrolls itself keeps its place when it docks and retur
 }) => {
   const surface = await openAt(page, 'served', DESKTOP);
   const place = () => surface.evaluate((element) => element.scrollTop);
+  // In view throughout: WebKit scrolls to a focused field that the sheet's title would cover.
+  await surface.getByRole('button', { name: 'Use preset 4', exact: true }).focus();
   await surface.evaluate((element) => {
     // Within what the sheet can scroll too: it is taller, so less of the content is out of view.
     element.scrollTop = 40;

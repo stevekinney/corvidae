@@ -534,6 +534,44 @@
   });
   const resolvedPositionStyle = $derived(anchoredOverlay.positionStyle || lastPositionStyle);
 
+  // A window that grows gives a docked sheet room for all of its content before the panel goes back
+  // to its trigger, where it is capped again. The browser takes the scrolling away in between, so
+  // the panel is scrolled back once it has the form and the size that go with the window.
+  let scrolledTo = 0;
+  let scrolledAtHeight = 0;
+  let drawnForm: typeof sheetForm | undefined;
+  let scrollsBack = false;
+  $effect(() => {
+    const panel = panelElement;
+    if (!panel) return;
+    const keepPlace = () => {
+      const { scrollTop, scrollHeight, clientHeight } = panel;
+      // A panel of another height, scrolled less and to its very end, was moved there by its size
+      // and not by a person.
+      const cutShort = scrollTop < scrolledTo && scrollTop + clientHeight >= scrollHeight - 1;
+      if (cutShort && clientHeight !== scrolledAtHeight) return;
+      scrolledTo = scrollTop;
+      scrolledAtHeight = clientHeight;
+      scrollsBack = false;
+    };
+    panel.addEventListener('scroll', keepPlace, { passive: true });
+    return () => panel.removeEventListener('scroll', keepPlace);
+  });
+  $effect(() => {
+    if (!open) {
+      scrolledTo = 0;
+      drawnForm = undefined;
+      scrollsBack = false;
+      return;
+    }
+    if (drawnForm !== undefined && drawnForm !== sheetForm) scrollsBack = scrolledTo > 0;
+    drawnForm = sheetForm;
+    // The anchored panel's cap arrives with its position.
+    void resolvedPositionStyle;
+    const panel = untrack(() => panelElement);
+    if (scrollsBack && panel) panel.scrollTop = scrolledTo;
+  });
+
   // True once the mount has reached the DOM.
   let mountRendered = $state(false);
   $effect(() => {
