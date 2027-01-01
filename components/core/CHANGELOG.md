@@ -1,6 +1,6 @@
 # Cinder changelog
 
-## 0.45.1
+## 0.45.2
 
 - An open `Popover` follows the window across `sheetBelow`. One opened wide docks to the bottom edge when the window narrows, where it stayed beside its trigger and could run off the screen, and it goes back to its trigger when the window widens. The docked sheet fills the window's width, whatever width your `class` gives the panel. Focus, typed text and scrolled content stay. So do the calendars, color pickers and lists that open in one. A popover that opened in a bottom `Drawer` stays in it until it closes. Styles of yours for `[data-cinder-sheet='drawer']` alone need the same for `[data-cinder-sheet='docked']`: a popover that took the focus had no docked sheet before.
 
@@ -11,6 +11,8 @@
 - The caret of a `MarkdownField` or `MarkdownEditor` starts at the beginning of a value set while the editor loads too.
 
 - "Add note" in a `ToolCallPanel` imported alone has its styles, where it lost the space after it and the outline it takes when only its icon fits.
+
+## 0.45.1
 
 - A link to a place on the page, such as a served tab's link to its panel, always scrolls there. Pressing Enter within half a second of Tab could leave the page short of the place or past it, because the foundation styles scrolled the page to the focused element smoothly and that scroll was still going on. They no longer do: the page moves at once to a focused element, to a link's target, and to where a script scrolls it without a `behavior`. A page that wants the old motion sets `html { scroll-behavior: smooth }` itself, which can lose a quick jump by keyboard again.
 
