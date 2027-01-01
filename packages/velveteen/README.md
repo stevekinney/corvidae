@@ -70,9 +70,9 @@ handleFetch({ event, request, fetch }) {
 
 A `Set-Cookie` header of a nested response from one of the application's own addresses reaches the browser with the value and the attributes that response sent: no default is added for `SameSite`, `Secure` or `HttpOnly`, unlike with `cookies.set`. Only one without a `Path` gains an attribute, the folder of the nested address, up to a semicolon.
 
-Every such header is sent on, in order, also when several name the same cookie. `event.cookies` and later nested requests use the last one: `event.cookies.get` returns its value percent-decoded, or `undefined` when it deletes the cookie. `cookies.set` replaces only what `cookies.set` gave before. A header without a cookie name, one whose `Domain` doesn't cover the application, one from a foreign address and one that answers a call with `credentials: "omit"` are dropped.
+Every such header is sent on, in order, also when several name the same cookie. `event.cookies` and later nested requests use the last one: `event.cookies.get` returns its value percent-decoded, or `undefined` when it deletes the cookie. `cookies.set` replaces only what `cookies.set` gave before. A header without a cookie name, one whose `Domain` doesn't cover the application, one from a foreign address and one that answers a call with `credentials: "omit"` are dropped, unless the application returns that response itself.
 
-Name `SameSite` on every cookie. One without it reaches the browser without it, and some browsers then send the cookie with a form post from another site for a short time after it is set.
+Name `SameSite` on every cookie. One without it reaches the browser without it, and some browsers then send the cookie with a form post from another site, for a short time or for as long as it lasts.
 
 ### Mounts
 

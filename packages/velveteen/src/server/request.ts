@@ -102,7 +102,8 @@ export function createEvent(
       header: serializeCookie(cookie),
       nested: false,
     });
-    if (stored) jar.set(cookie.name, cookie.value || undefined);
+    if (stored)
+      jar.set(cookie.name, isExpired(stored) ? undefined : cookie.value);
   };
   const event: RequestEvent = {
     request,

@@ -551,6 +551,54 @@ describe("Set-Cookie of a nested response", () => {
     expect(cookies.get("theme")).toBe("third");
   });
 
+  /** What `event.cookies`, the browser and the next nested request get from one change. */
+  const change = async (apply: (cookies: RequestEvent["cookies"]) => void) => {
+    const { context, cookies, next } = await receiveFrom({ before: apply });
+    return {
+      read: cookies.get("old"),
+      listed: cookies.getAll(),
+      browser: context.apply(new Response("ok")).headers.getSetCookie(),
+      next,
+    };
+  };
+
+  test("cookies.set keeps an empty value readable, and sends it", async () => {
+    expect(
+      await change((cookies) => cookies.set("old", "", { path: "/" })),
+    ).toEqual({
+      read: "",
+      listed: [{ name: "old", value: "" }],
+      browser: ["old=; Path=/; Secure; HttpOnly; SameSite=Lax"],
+      next: "old=",
+    });
+  });
+
+  for (const [name, apply, header] of [
+    [
+      "cookies.delete",
+      (cookies) => cookies.delete("old", { path: "/" }),
+      "old=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax",
+    ],
+    [
+      "cookies.set with maxAge: 0",
+      (cookies) => cookies.set("old", "2", { path: "/", maxAge: 0 }),
+      "old=2; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax",
+    ],
+    [
+      "cookies.set with a past expires",
+      (cookies) => cookies.set("old", "2", { path: "/", expires: new Date(0) }),
+      "old=2; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Secure; HttpOnly; SameSite=Lax",
+    ],
+  ] as [string, (cookies: RequestEvent["cookies"]) => void, string][])
+    test(`${name} leaves no cookie to read or to carry`, async () => {
+      expect(await change(apply)).toEqual({
+        read: undefined,
+        listed: [],
+        browser: [header],
+        next: null,
+      });
+    });
+
   for (const [name, source, header] of [
     [
       "from a foreign address",
