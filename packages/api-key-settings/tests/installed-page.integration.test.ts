@@ -69,7 +69,8 @@ it('installs the public entries and exercises the page against durable credentia
     outdir: join(fixture.consumer, 'dist'),
     target: 'browser',
     metafile: true,
-    plugins: [sveltePlugin({ generate: 'client' })],
+    // With the page's own styles, as a host builds it, so its widths can be measured.
+    plugins: [sveltePlugin({ generate: 'client', injectCss: true })],
   });
   expect(build.success).toBe(true);
   expect(
