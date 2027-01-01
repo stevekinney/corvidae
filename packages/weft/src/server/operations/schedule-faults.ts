@@ -2,6 +2,7 @@ import type { OperationFault } from '@lostgradient/backchannel';
 import { invalidParamsFault } from '@lostgradient/backchannel/internals';
 import { DynamicWorkflowSourceUnavailableError } from '../../core/engine/dynamic-source-errors.ts';
 import { ScheduleOccurrenceNotNextError } from '../../core/engine/schedule-occurrence-not-next-error.ts';
+import { ScheduleSkipChangedError } from '../../core/engine/schedule-skip-changed-error.ts';
 import { ScheduleStaleRevisionError } from '../../core/engine/schedule-stale-revision-error.ts';
 import {
   isValidScheduleOverlapPolicy,
@@ -185,6 +186,13 @@ export function mapScheduleErrorToFault(scheduleId: string, error: unknown): Ope
       code: 'Conflict',
       message: error.message,
       data: { reason: 'occurrence-not-next', weftCode: error.code },
+    };
+  }
+  if (error instanceof ScheduleSkipChangedError) {
+    return {
+      code: 'Conflict',
+      message: error.message,
+      data: { reason: 'skip-changed', weftCode: error.code },
     };
   }
   const revisionFault = mapRevisionUnavailableToFault(error);

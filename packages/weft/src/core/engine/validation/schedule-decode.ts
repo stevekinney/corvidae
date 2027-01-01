@@ -1,7 +1,7 @@
 import { decode } from '../../codec.ts';
 import { isRecord } from '../../debug-output.ts';
 import { isValidTimeZone } from '../../schedule.ts';
-import type { ScheduleQueuedRun, ScheduleState } from '../../types.ts';
+import type { ScheduleQueuedRun, ScheduleSkipIdentity, ScheduleState } from '../../types.ts';
 import { decodeScheduleCadence } from './schedule-cadence.ts';
 import { isScheduleMetadata } from './schedule-options.ts';
 import { decodeScheduleRevisionPolicyFields } from './schedule-revision.ts';
@@ -66,6 +66,7 @@ type ScheduleRuntimeFields = Pick<
   | 'lastMissedFireAt'
   | 'nextFireAt'
   | 'skippedOccurrences'
+  | 'skipIdentities'
   | 'currentWorkflowId'
   | 'missedFireCount'
   | 'skippedCount'
@@ -224,6 +225,39 @@ function decodeScheduleSkippedOccurrences(
   return { ok: true, value: sorted.length === 0 ? undefined : sorted };
 }
 
+/**
+ * The identities of the skips in `skipped` (COR-3748), ascending by occurrence. Absent on a record
+ * written before skips had them, or whose skips have none. One whose occurrence isn't skipped names
+ * nothing and is left out.
+ */
+function decodeScheduleSkipIdentities(
+  decoded: Record<string, unknown>,
+  scheduleId: string,
+  skipped: readonly number[] | undefined,
+): { ok: true; value: ScheduleSkipIdentity[] | undefined } | { ok: false } {
+  const values = decoded['skipIdentities'];
+  if (values === undefined) return { ok: true, value: undefined };
+  const identityOf = new Map<number, string>();
+  for (const value of Array.isArray(values) ? values : [undefined]) {
+    const occurrence: unknown = isRecord(value) ? value['occurrence'] : undefined;
+    const identity: unknown = isRecord(value) ? value['identity'] : undefined;
+    if (
+      !isValidScheduleTimestamp(occurrence) ||
+      typeof identity !== 'string' ||
+      identity.length === 0
+    ) {
+      rejectInvalidScheduleRecord(scheduleId, 'with invalid skipIdentities');
+      return { ok: false };
+    }
+    identityOf.set(occurrence, identity);
+  }
+  const kept = (skipped ?? []).flatMap((occurrence) => {
+    const identity = identityOf.get(occurrence);
+    return identity === undefined ? [] : [{ occurrence, identity }];
+  });
+  return { ok: true, value: kept.length === 0 ? undefined : kept };
+}
+
 function decodeScheduleCurrentWorkflowId(
   decoded: Record<string, unknown>,
   scheduleId: string,
@@ -367,7 +401,7 @@ function decodeScheduleCounterFields(
   scheduleId: string,
 ): Pick<
   ScheduleRuntimeFields,
-  'skippedCount' | 'lastSkippedAt' | 'revision' | 'skippedOccurrences'
+  'skippedCount' | 'lastSkippedAt' | 'revision' | 'skippedOccurrences' | 'skipIdentities'
 > | null {
   const skipFields = decodeScheduleSkipFields(decoded, scheduleId);
   if (skipFields === null) return null;
@@ -375,12 +409,19 @@ function decodeScheduleCounterFields(
   if (revision === null) return null;
   const skippedOccurrences = decodeScheduleSkippedOccurrences(decoded, scheduleId);
   if (!skippedOccurrences.ok) return null;
+  const skipIdentities = decodeScheduleSkipIdentities(
+    decoded,
+    scheduleId,
+    skippedOccurrences.value,
+  );
+  if (!skipIdentities.ok) return null;
   return {
     ...skipFields,
     revision,
     ...(skippedOccurrences.value !== undefined && {
       skippedOccurrences: skippedOccurrences.value,
     }),
+    ...(skipIdentities.value !== undefined && { skipIdentities: skipIdentities.value }),
   };
 }
 

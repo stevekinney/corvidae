@@ -86,7 +86,8 @@ export type WeftErrorCode =
   | 'PinnedWorkflowRevisionDivergedError'
   | 'ForkSourceReplacedError'
   | 'WorkflowCheckpointConflictError'
-  | 'ScheduleOccurrenceNotNextError';
+  | 'ScheduleOccurrenceNotNextError'
+  | 'ScheduleSkipChangedError';
 
 /**
  * Generic abstract base for all Weft library errors. The `TCode` parameter
@@ -181,6 +182,7 @@ const publicWeftErrorCodeMap = {
   ForkSourceReplacedError: true,
   WorkflowCheckpointConflictError: true,
   ScheduleOccurrenceNotNextError: true,
+  ScheduleSkipChangedError: true,
 } satisfies Record<WeftErrorCode, true>;
 
 const PUBLIC_WEFT_ERROR_CODES = new Set<string>(Object.keys(publicWeftErrorCodeMap));

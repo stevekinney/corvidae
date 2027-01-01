@@ -89,6 +89,7 @@ export {
   ScheduleHandle,
   ScheduleOccurrenceNotNextError,
   ScheduleReservedKeyError,
+  ScheduleSkipChangedError,
   ScheduleStaleRevisionError,
   StartOrSignalConflictError,
   UndeclaredWorkflowMessageError,

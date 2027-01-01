@@ -160,7 +160,7 @@ export type SharedAttributesFailedStepLimi_0c9f0a5f = {
   readonly tags?: ReadonlyArray<string>;
   readonly type?: string;
 };
-export type SharedBackfillCreatedAtCronExp_d35299f1 = {
+export type SharedBackfillCreatedAtCronExp_82088414 = {
   readonly backfill: boolean;
   readonly createdAt: number;
   readonly cronExpression?: string;
@@ -185,6 +185,10 @@ export type SharedBackfillCreatedAtCronExp_d35299f1 = {
   }>;
   readonly revision: number;
   readonly revisionPolicy: 'active-at-fire' | 'pinned';
+  readonly skipIdentities?: ReadonlyArray<{
+    readonly identity: string;
+    readonly occurrence: number;
+  }>;
   readonly skippedCount: number;
   readonly skippedOccurrences?: ReadonlyArray<number>;
   readonly status: 'active' | 'paused' | 'cancelled';

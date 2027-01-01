@@ -84,6 +84,28 @@ export interface ScheduleQueuedRun {
 }
 
 /**
+ * The identity of one skip of a schedule's run: which skip of `occurrence` it is, when the same run
+ * was skipped, taken back and skipped again.
+ *
+ * @example
+ * ```ts
+ * import type { ScheduleSkipIdentity } from '@lostgradient/weft';
+ *
+ * const skip: ScheduleSkipIdentity = {
+ *   occurrence: Date.parse('2026-03-09T09:00:00.000Z'),
+ *   identity: 'f1b7c6a0-3c1f-4b60-9a3e-2f6f5a4f7f10',
+ * };
+ * void skip;
+ * ```
+ */
+export interface ScheduleSkipIdentity {
+  /** The skipped occurrence, in milliseconds since the epoch. */
+  occurrence: number;
+  /** What tells this skip from any other, an opaque text made with the skip. */
+  identity: string;
+}
+
+/**
  * Recurrence specification for a schedule. A schedule fires either on a cron
  * cadence (`{ cron: '0 9 * * *' }`) or at a fixed interval
  * (`{ every: '1h' }`). Exactly one of `cron` or `every` must be supplied.
@@ -397,6 +419,14 @@ export interface ScheduleMetadata {
    * stored schedule with the single `skipUntil` it replaced reads as a set of that one.
    */
   skippedOccurrences?: number[];
+  /**
+   * The identity of each skip in {@link skippedOccurrences} that has one, ascending by occurrence.
+   * A skip gets an identity of its own when it is made and keeps it until it ends, so a run skipped,
+   * taken back and skipped again has another one; {@link Engine.unskipScheduleOccurrence} can name
+   * it to take back that skip and no other. Absent when no skip has one, and a skip stored before
+   * skips had identities, or by an engine that doesn't write them, is missing from it.
+   */
+  skipIdentities?: ScheduleSkipIdentity[];
   currentWorkflowId?: string;
   /** Ordered durable occurrences waiting behind `currentWorkflowId`. */
   queuedRuns: ScheduleQueuedRun[];
