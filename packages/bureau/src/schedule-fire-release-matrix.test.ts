@@ -42,7 +42,10 @@ const keysOf = (value: unknown): string[] =>
   typeof value === 'object' && value !== null ? Object.keys(value) : [];
 
 /** A fire that leaves one tool approval; `continuing` takes another step with it pending. */
-async function fireWithApproval(kind: 'stopped' | 'continuing') {
+async function fireWithApproval(
+  kind: 'stopped' | 'continuing',
+  authority: { approvalAuthority?: () => Promise<{ mayAnswer: () => boolean }> } = {},
+) {
   const path = harness.nextDatabasePath();
   const charges: number[] = [];
   const generate: GenerateFunction = async (context) => {
@@ -69,6 +72,7 @@ async function fireWithApproval(kind: 'stopped' | 'continuing') {
       return harness.sqliteHandle(path);
     },
     retention: { tasks: { olderThan: 1 } },
+    ...authority,
   };
   const bureau = await harness.open(options);
   const { fireId, scheduleId } = await fireOnce(bureau, OWNER.alice, SESSION);
@@ -203,6 +207,34 @@ describe('every ending of a fire’s approval leaves nothing of it behind', () =
       expect(context.charges).toEqual([]);
     });
   }
+
+  it('when the task of a fire that has ended on it is canceled, with an authority', async () => {
+    const context = await fireWithApproval('stopped', {
+      approvalAuthority: async () => ({ mayAnswer: () => true }),
+    });
+
+    expect(await context.bureau.tasks.cancel(context.fireId)).toEqual({ receipt: 'canceled' });
+
+    await expectNothingRemains(context.bureau, context.fireId, context.options);
+    expect(context.charges).toEqual([]);
+  });
+
+  it('keeps the approval when the task of a fire that has ended on it is canceled', async () => {
+    const context = await fireWithApproval('stopped');
+
+    expect(await context.bureau.tasks.cancel(context.fireId)).toEqual({
+      receipt: 'rejected',
+      reason: 'already-terminal',
+    });
+
+    expect(reviewsOf(context.bureau, context.fireId)).toHaveLength(1);
+    expect(await sessionKeys(context.bureau)).toMatchObject({
+      overrides: [context.review.id],
+      authorities: [context.fireId],
+    });
+    await stopped.approved(context);
+    expect(context.charges).toHaveLength(1);
+  });
 
   it('keeps the approval when only the schedule is canceled, which ends no fire', async () => {
     const context = await fireWithApproval('stopped');

@@ -74,6 +74,7 @@ import {
   withInheritedAccounting,
 } from './task-usage';
 import { isTryAgentName } from './agent-try';
+import { isTaskCanceled } from './canceled-approvals';
 import { isRunStarter, type RunStarter, startedByField } from './run-starter';
 import { runRefusalOf, type RunRefusal } from './run-refusal';
 import {
@@ -612,14 +613,20 @@ export interface TaskRegistryHost {
   /** Cancels a durable run this process holds no live run for. */
   readonly cancelDurable: (taskId: string) => Promise<CancelDurableRunOutcome>;
   /**
-   * Cancels a tool approval whose invocation has already settled. It revokes the approval binding
-   * before resolving `true`, so an approval racing this request cannot execute after the task is
-   * reported canceled. `false` means the approval was resolved before this request reached it.
+   * Resolves once the tool approvals of a live task whose abort was requested here are closed in its
+   * chat, so no host lists or answers them. Rejects when that could not be recorded, and is
+   * `undefined` when it waits on none.
    */
-  readonly cancelParkedToolApproval?: (taskId: string) => Promise<boolean>;
+  readonly approvalsClosed?: (taskId: string) => Promise<unknown> | undefined;
   /**
-   * Whether canceling any task that waits on a tool approval closes the approval. Otherwise only a
-   * tried agent's does, and every other such task has already ended.
+   * Cancels the tool approvals a task still waits on after its invocation has settled, whichever
+   * host ran it. They are closed before this resolves, so an answer racing this request either came
+   * first or runs nothing.
+   */
+  readonly cancelParkedToolApproval?: (taskId: string) => Promise<ParkedApprovalCancel>;
+  /**
+   * Whether canceling a schedule's fire that waits on a tool approval closes the approval. Otherwise
+   * only a tried agent's does, and every other such fire has already ended.
    */
   readonly cancelsParkedTasks?: boolean | undefined;
   /**
@@ -704,6 +711,12 @@ export interface TaskClaimFence {
   readonly elsewhere: boolean;
   readonly holder: { readonly key: string; readonly expectedValue: string | null };
 }
+
+/**
+ * What canceling the tool approvals of an ended task came to: they are `closed`, one was answered
+ * first and its call is being carried out (`deciding`), or the task waits on `none`.
+ */
+export type ParkedApprovalCancel = 'closed' | 'deciding' | 'none';
 
 /** The receipt `bureau.tasks.cancel` answers with. */
 export type TaskCancelReceipt = TaskCleanupState | 'rejected';
@@ -2302,7 +2315,11 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
       update(
         taskId,
         (record) => {
-          const next = withSettlement(record, settlement);
+          // A run can end after its task was canceled, on this host or another. What it used counts,
+          // and the task stays canceled. A run that its host left can still be settled elsewhere.
+          const canceled =
+            isTaskCanceled(record) && settlement.status !== 'canceled' ? record.settled : undefined;
+          const next = withSettlement(record, { ...settlement, ...canceled });
           // COR-1946 — `owner-lost` is an inference, so the owner's real settlement of the task
           // replaces it and is announced as the settlement; any other earlier one is not.
           captured.replacedInference =
@@ -3326,29 +3343,20 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
         live?.phase === 'submitted' || live?.phase === 'running' || live?.phase === 'aborting';
       if (!isLive) {
         // A tool approval can outlive the invocation that requested it. The invocation is then
-        // terminal, but the approval still keeps this task actionable. Revoke it through the
+        // terminal, but the approval still keeps this task actionable. Close it through the
         // review lifecycle before committing the task's cancellation; this is deliberately not
         // used for a human wait, whose live workflow is stopped by `abort` above.
-        if (
-          (host.cancelsParkedTasks === true || isTryAgentName(record.agentName ?? '')) &&
-          before.status === 'input-required' &&
-          reviews.some((review) => review.kind === 'tool-approval') &&
-          (await host.cancelParkedToolApproval?.(taskId)) === true
-        ) {
+        const cancelParked = async (): Promise<TaskCancelOutcome | undefined> => {
+          const closed = (await host.cancelParkedToolApproval?.(taskId)) ?? 'none';
+          if (closed === 'none' || record.settled?.status === 'canceled') return undefined;
           const canceled: { record?: TaskRecord; newlySettled: boolean } = {
             newlySettled: false,
           };
           const recorded = await update(taskId, (current) => {
             // A parked approval deliberately reads as input-required even after its invocation
             // recorded `completed`, so that older settlement is what this cancellation replaces.
-            // Revoking the approval can advance its completed invocation's record before this
-            // task write gets its compare-and-swap. That completed record is still the held
-            // invocation this cancellation owns. A different terminal outcome wins instead.
-            if (
-              (current.revision ?? 0) !== (record.revision ?? 0) &&
-              current.settled?.status !== 'completed' &&
-              host.liveTask(taskId)?.phase !== 'completed'
-            )
+            // A different terminal outcome wins instead.
+            if (current.settled !== undefined && current.settled.status !== 'completed')
               return undefined;
             canceled.newlySettled = current.settled === undefined;
             const {
@@ -3372,10 +3380,22 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
             return next;
           });
           if (recorded && canceled.record !== undefined) {
+            // The call that was answered first may have been refused and asked again since.
+            if (closed === 'deciding') await host.cancelParkedToolApproval?.(taskId);
             await announceRecordedSettlement(taskId, canceled.record, canceled.newlySettled);
             return { receipt: 'canceled' };
           }
           return { receipt: 'rejected', reason: 'already-terminal' };
+        };
+        const isFire = record.kind === 'schedule-fire';
+        if (
+          isFire &&
+          (host.cancelsParkedTasks === true || isTryAgentName(record.agentName ?? '')) &&
+          before.status === 'input-required' &&
+          reviews.some((review) => review.kind === 'tool-approval')
+        ) {
+          const parked = await cancelParked();
+          if (parked !== undefined) return parked;
         }
         if (live === undefined && record.settled === undefined) {
           // A durable run this process holds no live run for.
@@ -3412,10 +3432,25 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
             if (recorded && canceled.record !== undefined) {
               await announceRecordedSettlement(taskId, canceled.record, canceled.newlySettled);
             }
+            // The holder can have asked, or asked again, until the record said so.
+            if (!isFire) await host.cancelParkedToolApproval?.(taskId);
             return { receipt: 'canceled' };
           }
           if (outcome.status === 'failed') throw outcome.error;
-          return { receipt: 'rejected', reason: 'already-terminal' };
+          // The run has ended and its host has not recorded that yet; it may have ended on an
+          // approval.
+          const parked = isFire ? undefined : await cancelParked();
+          return parked ?? { receipt: 'rejected', reason: 'already-terminal' };
+        }
+        if (live?.phase === 'aborted') {
+          // It was stopped here, so what it still waits on is listed here.
+          const closing = host.approvalsClosed?.(taskId);
+          if (closing !== undefined) await closing;
+        } else if (!isFire && record.settled?.status !== 'failed') {
+          // Read from the chat, not from the reviews listed here: another host may have asked. A
+          // task that failed is over, whatever it asked before.
+          const parked = await cancelParked();
+          if (parked !== undefined) return parked;
         }
         if (before.status === 'canceled') {
           // The same bound a first cancel has: what the cleanup has reported by now, or what it
@@ -3436,6 +3471,8 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
       if (host.abort(taskId) === 'already-terminal') {
         return { receipt: 'rejected', reason: 'already-terminal' };
       }
+      const closing = host.approvalsClosed?.(taskId);
+      if (closing !== undefined) await closing;
       const watched = watchers.get(taskId);
       if (watched === undefined || waitMilliseconds <= 0) {
         const view = (await this.get(taskId)) ?? before;

@@ -236,6 +236,10 @@ async function decide(host: Host, id: string, caller?: Caller): Promise<string |
   return answered.result?.decision ?? answered.error?.message ?? answered.error;
 }
 
+/** What a late answer is told by the Reviews of a host whose run was canceled. */
+const closedByCancel = (runId: string, reviewId: string): string =>
+  `Run "${runId}" was canceled, so review "${reviewId}" is closed`;
+
 const deny = (host: Host, id: string, reason: string, caller?: Caller) =>
   rpc(host, '/bureau/jsonrpc', 'bureau.reviews.resolve', { id, decision: 'deny', reason }, caller);
 
@@ -677,7 +681,7 @@ describe('a waiting call is canceled', () => {
         message: 'the task to be canceled',
       });
       expect(await pendingIds(host)).toEqual([]);
-      expect(await decide(host, reviewId)).toBe('NOT_FOUND');
+      expect(await decide(host, reviewId)).toBe(closedByCancel(taskId, reviewId));
       expect(home.charges).toEqual([]);
     });
 
@@ -694,7 +698,7 @@ describe('a waiting call is canceled', () => {
 
       expect(await stateOf(host, taskId)).toBe('canceled');
       expect(await pendingIds(host)).toEqual([]);
-      expect(await decide(host, reviewId)).toBe('NOT_FOUND');
+      expect(await decide(host, reviewId)).toBe(closedByCancel(taskId, reviewId));
       expect(home.charges).toEqual([]);
     });
   }
@@ -809,7 +813,7 @@ describe('a waiting call is canceled', () => {
 
     await shareSetting(host, { payer: true });
 
-    expect(await decide(host, reviewId)).toBe('NOT_FOUND');
+    expect(await decide(host, reviewId)).toBe(closedByCancel(taskId, reviewId));
     expect(await stateOf(host, taskId)).toBe('canceled');
     expect(charges).toEqual([]);
   });
@@ -836,7 +840,7 @@ describe('a waiting call is canceled', () => {
 
     expect(await stateOf(host, taskId)).toBe('canceled');
     expect(await pendingIds(host)).toEqual([]);
-    expect(await decide(host, reviewId)).toBe('NOT_FOUND');
+    expect(await decide(host, reviewId)).toBe(closedByCancel(taskId, reviewId));
     expect(charges).toEqual([]);
   });
 });
@@ -993,6 +997,33 @@ describe('on a host with an administrator and a member', () => {
       expect(await decidedReviews(host, member)).toEqual([]);
     },
   );
+
+  test('only the administrator is told that a canceled call is closed', async () => {
+    const { host, key, charges, signIn } = await membersHome();
+    const { taskId, reviewId } = await askOverA2A(host, key.secret);
+    await shareSetting(host, { payer: false });
+    await waitUntil(async () => (await stateOf(host, taskId)) === 'canceled', {
+      message: 'the task to be canceled',
+    });
+    const answer = async (id: string, who: Caller): Promise<string> => {
+      const params = { id, decision: 'approve' };
+      const answered = await rpc(host, '/bureau/jsonrpc', 'bureau.reviews.resolve', params, who);
+      return JSON.stringify(answered.error).replaceAll(id, 'the review');
+    };
+
+    for (const who of [await signIn('member'), 'member-key', 'admin-key', key.secret]) {
+      expect(await decide(host, reviewId, who)).toBe('NOT_FOUND');
+      // The same answer as for a review there never was.
+      const refused = await answer(reviewId, who);
+      expect(refused).toBe(await answer('approval:no-run:no-call', who));
+      expect(refused).not.toContain(taskId);
+      expect(refused).not.toContain('canceled');
+    }
+    expect(await decide(host, reviewId, await signIn('admin'))).toBe(
+      closedByCancel(taskId, reviewId),
+    );
+    expect(charges).toEqual([]);
+  });
 
   test('each administrator reads what was decided, also once its agent is not shared', async () => {
     const { host, key, directory, member, signIn } = await membersHome();
