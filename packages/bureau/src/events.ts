@@ -1571,8 +1571,9 @@ export interface BureauEventMap extends EventMap {
   [SteeringAppliedRecordedEvent.type]: SteeringAppliedRecordedEvent;
   /** A hook of a run's plan threw (COR-2097). */
   [HookPlanFailedRecordedEvent.type]: HookPlanFailedRecordedEvent;
-  /** A run stopped making progress outside a declared wait (COR-2526). */
+  /** What a run waits for its paired Worker for began, changed or ended (COR-3671). */
   [RunWaitChangedEvent.type]: RunWaitChangedEvent;
+  /** A run stopped making progress outside a declared wait (COR-2526). */
   [RunStalledEvent.type]: RunStalledEvent;
   /** A run's toolbox reported a loop (COR-2526). */
   [RunLoopingEvent.type]: RunLoopingEvent;
