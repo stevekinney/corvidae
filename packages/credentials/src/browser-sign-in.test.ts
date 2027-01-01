@@ -855,7 +855,9 @@ for (const email of [undefined, false]) {
     expect(attempt.authorization.searchParams.get('scope')).toBeNull();
     const response = await finish(attempt);
     expect(response.status).toBe(303);
-    expect(received).toEqual([[{ issuer: 'https://github.com', subject: '4242' }]]);
+    expect(received).toEqual([
+      [{ issuer: 'https://github.com', subject: '4242' }, { login: 'octocat' }],
+    ]);
     expect(calls.some((call) => call.url.includes('/user/emails'))).toBe(false);
   });
 }
@@ -1000,4 +1002,168 @@ test('onRefused is not called for any other refusal', async () => {
   expect(first.status).toBe(303);
   await rejected(await finish(attempt));
   expect(seen).toEqual([]);
+});
+
+const githubSubject = { issuer: 'https://github.com', subject: '4242' };
+
+/** Signs in once for each user record and returns what `resolveAccount` received each time. */
+async function githubSignIns(
+  userBodies: unknown[],
+  options: { email?: boolean; fault?: GithubFault } = {},
+) {
+  const received: unknown[][] = [];
+  const fault: GithubFault = { ...options.fault };
+  const setup = githubSetup({
+    ...(options.email === undefined ? {} : { email: options.email }),
+    fault,
+    resolveAccount: async (...details) => {
+      received.push(details);
+      return 'account';
+    },
+  });
+  for (const userBody of userBodies) {
+    fault.userBody = userBody;
+    const response = await setup.finish(await setup.start());
+    expect(response.status).toBe(303);
+  }
+  return { ...setup, received };
+}
+
+test("github reports the account's current login at every sign-in, to the same account", async () => {
+  const { received, storage, calls } = await githubSignIns([
+    { id: 4242, login: 'octocat' },
+    { id: 4242, login: 'renamed-octocat' },
+  ]);
+  expect(received).toStrictEqual([
+    [githubSubject, { login: 'octocat' }],
+    [githubSubject, { login: 'renamed-octocat' }],
+  ]);
+  expect(calls.filter((call) => call.url === 'https://api.github.com/user')).toHaveLength(2);
+  expect(calls.some((call) => call.url.includes('/user/emails'))).toBe(false);
+  for await (const [key, value] of storage.scan(''))
+    expect(key + new TextDecoder().decode(value)).not.toContain('octocat');
+});
+
+const unusableLogins: [string, Record<string, unknown>][] = [
+  ['missing', {}],
+  ['null', { login: null }],
+  ['a number', { login: 4242 }],
+  ['an empty string', { login: '' }],
+  ['over 255 characters', { login: 'a'.repeat(256) }],
+];
+for (const [name, record] of unusableLogins) {
+  for (const email of [false, true]) {
+    test(`github sign-in leaves out a login that is ${name} (email: ${email})`, async () => {
+      const { received } = await githubSignIns([{ id: 4242, ...record }], {
+        email,
+        fault: { scope: 'user:email', emails: answer([primaryEmail]) },
+      });
+      expect(received).toStrictEqual([
+        [
+          githubSubject,
+          email ? { email: { status: 'verified', address: 'octocat@example.test' } } : {},
+        ],
+      ]);
+    });
+  }
+}
+
+test('github reports a login of 255 characters', async () => {
+  const login = 'a'.repeat(255);
+  const { received } = await githubSignIns([{ id: 4242, login }]);
+  expect(received).toStrictEqual([[githubSubject, { login }]]);
+});
+
+for (const [name, emails, email] of [
+  ['is verified', answer([primaryEmail]), { status: 'verified', address: 'octocat@example.test' }],
+  ['cannot be read', answer({ message: 'nope' }, 503), { status: 'unreadable' }],
+] as const) {
+  test(`github reports the login beside an address that ${name}`, async () => {
+    const { received } = await githubSignIns([{ id: 4242, login: 'octocat' }], {
+      email: true,
+      fault: { scope: 'user:email', emails },
+    });
+    expect(received).toStrictEqual([[githubSubject, { login: 'octocat', email }]]);
+  });
+}
+
+test('an application whose resolveAccount takes only the identity still signs in', async () => {
+  const oneArgument = async (identity: { issuer: string; subject: string }) => identity.subject;
+  const { start, finish, service } = githubSetup({ resolveAccount: oneArgument });
+  const response = await finish(await start());
+  expect(response.status).toBe(303);
+  const cookieValue = response.headers.getSetCookie()[0].split(';')[0];
+  const session = await service.currentSession(
+    new Request(githubOrigin, { headers: { cookie: cookieValue } }),
+  );
+  expect(session?.subjectId).toBe('4242');
+});
+
+test('an OpenID Connect provider passes resolveAccount no second argument', async () => {
+  const keys = await crypto.subtle.generateKey(
+    {
+      name: 'RSASSA-PKCS1-v1_5',
+      modulusLength: 2048,
+      publicExponent: new Uint8Array([1, 0, 1]),
+      hash: 'SHA-256',
+    },
+    true,
+    ['sign', 'verify'],
+  );
+  const jwk = await crypto.subtle.exportKey('jwk', keys.publicKey);
+  const issuer = 'https://identity.test';
+  let nonce = '';
+  const configuration = new client.Configuration(
+    {
+      issuer,
+      authorization_endpoint: `${issuer}/authorize`,
+      token_endpoint: `${issuer}/token`,
+      jwks_uri: `${issuer}/jwks`,
+    },
+    'application',
+    'secret',
+  );
+  configuration[client.customFetch] = async (url) => {
+    if (url === `${issuer}/jwks`)
+      return Response.json({ keys: [{ ...jwk, kid: 'key', alg: 'RS256', use: 'sig' }] });
+    const now = Math.floor(Date.now() / 1000);
+    const claims = { iss: issuer, sub: 'person', aud: 'application', iat: now, exp: now + 600 };
+    const payload = `${json({ alg: 'RS256', kid: 'key' })}.${json({ ...claims, nonce, login: 'octocat' })}`;
+    const signature = await crypto.subtle.sign(
+      'RSASSA-PKCS1-v1_5',
+      keys.privateKey,
+      new TextEncoder().encode(payload),
+    );
+    return Response.json({
+      access_token: 'upstream-secret',
+      token_type: 'Bearer',
+      id_token: `${payload}.${base64(new Uint8Array(signature))}`,
+    });
+  };
+  const received: unknown[][] = [];
+  const resolveAccount: BrowserSignInOptions['resolveAccount'] = async (...details) => {
+    received.push(details);
+    return 'account';
+  };
+  using storage = new MemoryStorage();
+  const service = createBrowserSignIn({
+    publicOrigin: githubOrigin,
+    storage,
+    workspaceId: 'workspace',
+    cookieName: 'session',
+    provider: Promise.resolve(configuration),
+    resolveAccount,
+    resolveMembership: async ({ workspaceId }) => ({ workspaceId }),
+  });
+  const started = await service.fetch(new Request(`${githubOrigin}/auth/sign-in`));
+  const authorization = new URL(started.headers.get('location')!);
+  nonce = authorization.searchParams.get('nonce')!;
+  const response = await service.fetch(
+    new Request(
+      `${githubOrigin}/auth/callback?code=code&state=${authorization.searchParams.get('state')}`,
+      { headers: { cookie: started.headers.getSetCookie()[0].split(';')[0] } },
+    ),
+  );
+  expect(response.status).toBe(303);
+  expect(received).toStrictEqual([[{ issuer, subject: 'person' }]]);
 });
