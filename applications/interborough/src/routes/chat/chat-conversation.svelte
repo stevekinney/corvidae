@@ -161,7 +161,11 @@
     listTasks,
     type TaskView,
   } from '~/src/lib/bureau-tasks.ts';
-  import { WORKER_WAIT_READ_MILLISECONDS, workerWaitOf } from '~/src/lib/worker-wait.ts';
+  import {
+    usesWorker,
+    WORKER_WAIT_READ_MILLISECONDS,
+    workerWaitOf,
+  } from '~/src/lib/worker-wait.ts';
   import { CHATGPT_RUN_FAILURE, chatgptRunFailure } from '~/src/lib/chatgpt-run-failure.ts';
   import { getChatgptConnection, openChatgptSignIn } from '~/src/lib/host-chatgpt.ts';
   import { queryKeys } from '~/src/lib/query.ts';
@@ -3012,13 +3016,10 @@
     () => ({
       queryKey: queryKeys.bureauTasks.sessionWait(sessionId, runsGone),
       queryFn: async ({ signal }) => (await getLastRun(sessionId, { signal })) ?? null,
-      enabled:
-        runGoing &&
-        !choosing &&
-        agents.data !== undefined &&
-        (agentSummary === undefined || agentSummary.worker === true),
-      // poll-reason: time-derived
-      refetchInterval: WORKER_WAIT_READ_MILLISECONDS,
+      enabled: runGoing && !choosing && usesWorker(agents.data, agent),
+      // `run.wait-changed` says when to read it again, and the feed's resync what was missed.
+      // poll-reason: fallback
+      refetchInterval: bureauLive() ? false : WORKER_WAIT_READ_MILLISECONDS,
       retry: false,
     }),
     undefined,

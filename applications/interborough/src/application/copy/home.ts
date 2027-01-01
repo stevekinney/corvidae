@@ -140,6 +140,7 @@ export const HOME_COPY = {
       'memory.governance': 'Memories updated',
       'run.registered': 'Run started',
       'run.settled': 'Run ended',
+      'run.wait-changed': 'Run’s wait for its Worker changed',
       'run.abort-settled': 'Run stopped',
       'run.tripwire': 'Run stopped by a guardrail',
       'run.guardrail': 'Guardrail acted on a run',

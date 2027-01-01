@@ -29,6 +29,7 @@ import { createLiveFeeds, type LiveFeeds } from '~/src/lib/live-source/live-feed
 import { landAt } from '~/src/lib/route-component.test-support.ts';
 import { router } from '~/src/lib/router.svelte.ts';
 import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
+import { WORKER_WAIT_READ_MILLISECONDS } from '~/src/lib/worker-wait.ts';
 import { REVIEW_POLL_MILLISECONDS } from '~/src/routes/reviews/reviews-data.ts';
 
 let stub: BureauWorldStub | undefined;
@@ -238,6 +239,91 @@ describe('/runs/:run, reading the cleanup of a cancelled run', () => {
     await until(() => expect(gets()).toBe(before + 1));
     await feeds?.passPolls(3, TASK_COPY.cleanupPollMilliseconds);
     expect(gets()).toBe(before + 1);
+  });
+});
+
+describe('/runs/:run, reading what a run waits for its paired Worker for (COR-3671)', () => {
+  const WAITING = 'Waiting for its Worker to start. Nothing has been sent.';
+  const waits = (message = WAITING) =>
+    taskFixture({
+      id: 'run-1',
+      agentName: 'hers',
+      status: 'working',
+      waiting: { reason: 'worker-offline', message },
+    });
+  const goesOn = () => taskFixture({ id: 'run-1', agentName: 'hers', status: 'working' });
+  const gets = () => reads('bureau.tasks.get');
+  const said = () => document.querySelector('[data-run-waiting]')?.textContent ?? '';
+
+  /** Opens the run of an agent that is on a Worker, or not. */
+  async function openRun(task: TaskView, worker: boolean): Promise<void> {
+    open('/runs/run-1', [task]);
+    stub?.on('bureau.agents.list', () => ({
+      agents: [
+        {
+          name: 'hers',
+          displayName: 'Hers',
+          description: '',
+          definitionRevision: 1,
+          kind: 'file',
+          a2a: false,
+          media: null,
+          ...(worker ? { worker: true } : {}),
+        },
+      ],
+    }));
+    await until(() => expect(gets()).toBeGreaterThanOrEqual(1));
+    await feeds?.passPolls(1, 0);
+  }
+
+  test('asks on no timer while the Bureau’s feed is live, and once for each change it reports', async () => {
+    await openRun(goesOn(), true);
+    await feeds?.bureauGoesLive();
+    const before = gets();
+    await feeds?.passPolls(6, WORKER_WAIT_READ_MILLISECONDS);
+    expect(gets()).toBe(before);
+    expect(said()).toBe('');
+
+    const changes = [waits(), waits('Waiting for its Worker to finish other work.'), goesOn()];
+    for (const [index, task] of changes.entries()) {
+      stub?.on('bureau.tasks.get', () => task);
+      await feeds?.bureauEvent('run.wait-changed', { runId: 'run-1' });
+      await until(() => expect(said()).toBe(task.waiting?.message ?? ''));
+      await feeds?.passPolls(3, WORKER_WAIT_READ_MILLISECONDS);
+      expect(gets()).toBe(before + index + 1);
+    }
+  });
+
+  test('a page opened during the wait says it from its first read, and goes back to the timer when the feed is lost', async () => {
+    await openRun(waits(), true);
+    await until(() => expect(said()).toBe(WAITING));
+    await feeds?.bureauGoesLive();
+    const live = gets();
+    await feeds?.passPolls(3, WORKER_WAIT_READ_MILLISECONDS);
+    expect(gets()).toBe(live);
+
+    feeds?.hub.end('bureau');
+    await until(() => expect(feeds?.bureauEvents.status).toBe('reconnecting'));
+    stub?.on('bureau.tasks.get', goesOn);
+    await feeds?.passPolls(1, WORKER_WAIT_READ_MILLISECONDS);
+    await until(() => expect(said()).toBe(''));
+    const lost = gets();
+    await feeds?.passPolls(3, WORKER_WAIT_READ_MILLISECONDS);
+    expect(gets()).toBe(lost + 3);
+  });
+
+  test('a run that began no wait yet is asked on the timer too, without the feed, if its agent is on a Worker', async () => {
+    await openRun(goesOn(), true);
+    const before = gets();
+    await feeds?.passPolls(3, WORKER_WAIT_READ_MILLISECONDS);
+    expect(gets()).toBe(before + 3);
+  });
+
+  test('a run of any other agent is asked on no timer, without the feed either', async () => {
+    await openRun(goesOn(), false);
+    const before = gets();
+    await feeds?.passPolls(6, WORKER_WAIT_READ_MILLISECONDS);
+    expect(gets()).toBe(before);
   });
 });
 

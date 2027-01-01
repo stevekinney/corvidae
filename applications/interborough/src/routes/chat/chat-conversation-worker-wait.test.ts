@@ -9,6 +9,7 @@ import { replaceTextIn } from '@lostgradient/testing/content-editable';
 import { taskFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
 import type { TaskView } from '~/src/lib/bureau-tasks.ts';
 import { settle, until } from '~/src/lib/fake-timers.test-support.ts';
+import { createLiveFeeds, type LiveFeeds } from '~/src/lib/live-source/live-feeds.test-support.ts';
 import QueryPage from '~/src/lib/query-page.test-harness.svelte';
 import {
   AGENT,
@@ -22,8 +23,11 @@ import { WORKER_WAIT_READ_MILLISECONDS } from '~/src/lib/worker-wait.ts';
 import ChatConversation from './chat-conversation.svelte';
 
 let restore: (() => void) | undefined;
+let feeds: LiveFeeds | undefined;
 afterEach(() => {
   cleanup();
+  feeds?.close();
+  feeds = undefined;
   jest.useRealTimers();
   restore?.();
   restore = undefined;
@@ -45,13 +49,14 @@ type Served = {
 };
 
 /** Sends a message to an agent whose run starts and says nothing more until `finish`. */
-async function send(agent: Record<string, unknown>, task: TaskView) {
+async function send(agent: Record<string, unknown>, task: TaskView, followed = false) {
   const served: Served = { task, calls: [], finish: () => {} };
   const line = (event: Record<string, unknown>) =>
     new TextEncoder().encode(`data: ${JSON.stringify(event)}\n\n`);
   const stub = bureau(
     {
       'bureau.contexts.get': () => CONTEXT,
+      'bureau.deployment.get': () => ({ id: 'bureau-1' }),
       'bureau.reviews.list': () => ({ reviews: [] }),
       'bureau.agents.list': () => ({ agents: [{ ...AGENT, media: null, ...agent }] }),
       'bureau.tasks.list': () => {
@@ -92,8 +97,11 @@ async function send(agent: Record<string, unknown>, task: TaskView) {
   served.calls = stub.calls;
   landAt('/chats/session-1');
   jest.useFakeTimers();
+  // Without one, the page has no feed to hear, as while the feed is lost.
+  feeds = followed ? createLiveFeeds() : undefined;
   const { container } = render(QueryPage, {
     props: {
+      ...(feeds === undefined ? {} : { bureauEvents: feeds.bureauEvents }),
       page: ChatConversation,
       pageProps: { sessionId: 'session-1', title: 'Plan the week', agentName: 'assistant' },
     },
@@ -111,9 +119,10 @@ async function nextRead(): Promise<void> {
   await settle();
 }
 
-/** How often the chat's runs were asked for. */
+/** How often the run the chat is on was asked for. Each other read of its runs has its own limit. */
 const reads = (served: Served) =>
-  served.calls.filter((call) => call.method === 'bureau.tasks.list').length;
+  served.calls.filter((call) => call.method === 'bureau.tasks.list' && call.params['limit'] === 25)
+    .length;
 
 /** The line under the message, in place of the dots that say an answer is being written. */
 const wait = (container: HTMLElement) => container.querySelector('.chat-typing-status');
@@ -147,6 +156,35 @@ describe('a chat whose run waits for its Worker', () => {
     await until(() => expect(wait(container)).toBeNull());
     expect(dots(container)).not.toBeNull();
     expect(container.textContent).not.toContain('Nothing has been sent');
+  });
+
+  test('is read on no timer while the Bureau’s feed is live, once for each change it reports, and on the timer once the feed is lost', async () => {
+    const { container, served } = await send({ worker: true }, run({}), true);
+    await feeds?.bureauGoesLive();
+    const before = reads(served);
+    await feeds?.passPolls(6, WORKER_WAIT_READ_MILLISECONDS);
+    expect(reads(served)).toBe(before);
+
+    const changes = [
+      run({ waiting: { reason: 'worker-offline', message: OFFLINE } }),
+      run({ waiting: { reason: 'worker-busy', message: BUSY } }),
+      run({}),
+    ];
+    for (const [index, task] of changes.entries()) {
+      served.task = task;
+      await feeds?.bureauEvent('run.wait-changed', { runId: 'run-1' });
+      await until(() => expect(wait(container)?.textContent).toBe(task.waiting?.message));
+      await feeds?.passPolls(3, WORKER_WAIT_READ_MILLISECONDS);
+      expect(reads(served)).toBe(before + index + 1);
+    }
+
+    feeds?.hub.end('bureau');
+    await until(() => expect(feeds?.bureauEvents.status).toBe('reconnecting'));
+    const lost = reads(served);
+    served.task = run({ waiting: { reason: 'worker-offline', message: OFFLINE } });
+    await feeds?.passPolls(3, WORKER_WAIT_READ_MILLISECONDS);
+    expect(reads(served)).toBe(lost + 3);
+    await until(() => expect(wait(container)?.textContent).toBe(OFFLINE));
   });
 
   test('a wait that can’t be read again is no longer said', async () => {

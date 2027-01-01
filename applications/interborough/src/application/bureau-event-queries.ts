@@ -12,6 +12,8 @@
  *   (`bureau.run()`) is announced by `run.settled` alone: its registration, actions and release are
  *   not published (`packages/bureau/src/create-bureau.ts`, COR-1302), so a view of runs reads such a
  *   run when it settles, and polls only while this feed is not live (COR-1730, COR-1725).
+ * - `run.wait-changed`: the Bureau's tasks too. What a run waits for its paired Worker for began,
+ *   changed or ended (COR-3671), which the run's own page and its chat say.
  * - `notification.created`: the caller's notifications (`['bureau-notifications']`). The Bureau writes
  *   a built-in notification after the event that caused it is published, so this one is what tells
  *   the bell it exists; a host's own notification has no other event.
@@ -49,6 +51,7 @@ const RUN_EVENT_KINDS: ReadonlySet<string> = new Set([
   'run.removed',
   'action',
   'task.cleanup-acknowledged',
+  'run.wait-changed',
 ]);
 
 /** The kinds that can put the first item in a view that has nothing to list. */

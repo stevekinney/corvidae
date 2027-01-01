@@ -85,7 +85,7 @@ describe('invalidateForBureauEvent', () => {
     expect(invalidated(queryClient)).toEqual(['digestPage', 'otherPage']);
   });
 
-  test.each(['run.removed', 'action', 'task.cleanup-acknowledged'])(
+  test.each(['run.removed', 'action', 'task.cleanup-acknowledged', 'run.wait-changed'])(
     '%s asks for the tasks, and nothing else',
     (kind) => {
       const queryClient = seeded();
