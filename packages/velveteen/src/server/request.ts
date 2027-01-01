@@ -14,7 +14,12 @@ export function createEvent(
   request: Request,
   url: URL,
   signal: AbortSignal,
-  dispatch: Fetch,
+  /** Answers a request for an own address. `crossSite` says that a foreign address led there. */
+  dispatch: (
+    input: RequestInfo | URL,
+    init?: RequestInit,
+    crossSite?: boolean,
+  ) => Promise<Response>,
   options: ApplicationOptions,
   delivery: {
     /** The request as the host delivered it, which is what `getClientAddress` knows. */
@@ -37,6 +42,8 @@ export function createEvent(
   const cookieScopes = new Map<string, CookieScope>();
   /** What the browser receives as `Set-Cookie`, in order. */
   let setCookies: { key: string; header: string; nested: boolean }[] = [];
+  /** The headers behind the nested ones, as sent. A response the application returns holds them. */
+  const received = new Set<string>();
   const headers = new Headers();
   const domainMatches = (domain: string | undefined, hostname: string) => {
     if (!domain) return true;
@@ -49,7 +56,7 @@ export function createEvent(
     pathname.startsWith(path.endsWith("/") ? path : `${path}/`);
   const scopeKey = (name: string, path: string, domain?: string) =>
     JSON.stringify([name, domain?.toLowerCase().replace(/^\./, ""), path]);
-  /** `Max-Age` outranks `Expires`, as in a browser. */
+  /** `Max-Age` outranks `Expires`, as in RFC 6265. */
   const isExpired = ({ expires, expiresAt }: CookieScope) => {
     const end = expiresAt ?? expires?.getTime();
     return end !== undefined && end <= Date.now();
@@ -236,11 +243,12 @@ export function createEvent(
               nested: true,
             },
           );
-          if (stored)
-            jar.set(
-              cookie.name,
-              isExpired(stored) ? undefined : decodeCookieValue(cookie.value),
-            );
+          if (!stored) continue;
+          received.add(header);
+          jar.set(
+            cookie.name,
+            isExpired(stored) ? undefined : decodeCookieValue(cookie.value),
+          );
         }
       };
       const network: Fetch = async (networkInput, networkOptions) => {
@@ -251,20 +259,29 @@ export function createEvent(
           signal,
         );
         // A request built from another loses this field, so the call's own choice decides.
-        const credentials =
+        let credentials: RequestCredentials =
           initial.credentials === "omit" ? "omit" : loaded.credentials;
+        // After a hop to a foreign address, what follows by redirect counts as sent from there.
+        let crossSite = false;
         const ambient = new Set<string>();
         let target = withPerson(loaded, credentials, ambient);
         for (let redirects = 0; ; redirects++) {
           target.signal.throwIfAborted();
           const hasBody = target.method !== "GET" && target.method !== "HEAD";
           const preservedBody = hasBody ? target.clone() : undefined;
-          const dispatchRequest = target;
-          const response =
-            new URL(target.url).origin === url.origin
-              ? await dispatch(dispatchRequest)
-              : await globalThis.fetch(dispatchRequest, { redirect: "manual" });
+          const isOwn = new URL(target.url).origin === url.origin;
+          if (isOwn && crossSite) {
+            target.headers.set("origin", "null");
+            target.headers.set("sec-fetch-site", "cross-site");
+          }
+          const response = isOwn
+            ? await dispatch(target, undefined, crossSite)
+            : await globalThis.fetch(target, { redirect: "manual" });
           acceptCookies(response, target.url, credentials);
+          if (!isOwn) {
+            crossSite = true;
+            credentials = "omit";
+          }
           if (![301, 302, 303, 307, 308].includes(response.status)) {
             void preservedBody?.body?.cancel().catch(() => {});
             return response;
@@ -357,9 +374,19 @@ export function createEvent(
       // A WebSocket upgrade cannot be rebuilt: workerd accepts no other 101 response.
       if (response.status === 101) return response;
       const combined = new Headers(response.headers);
-      for (const [name, value] of headers) combined.set(name, value);
-      for (const { header } of setCookies)
+      // A nested response that the application returns, or a copy of it, holds cookies that are
+      // stored here too: the stored ones take their place, between what surrounds them.
+      const held = combined.getSetCookie();
+      const last = held.findLastIndex((header) => received.has(header));
+      const end = last < 0 ? held.length : last;
+      combined.delete("set-cookie");
+      for (const header of [
+        ...held.slice(0, end).filter((other) => !received.has(other)),
+        ...setCookies.map((stored) => stored.header),
+        ...held.slice(end + 1),
+      ])
         combined.append("set-cookie", header);
+      for (const [name, value] of headers) combined.set(name, value);
       return new Response(response.body, {
         status: response.status,
         statusText: response.statusText,

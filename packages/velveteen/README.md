@@ -32,7 +32,7 @@ Every request whose method is not GET, HEAD or OPTIONS, and every WebSocket upgr
 - Without one but with an `Origin` header, it must equal the public origin.
 - With neither, the request passes only when it carries no `Cookie` header.
 
-A header that is present counts, whatever it holds. A refused request is answered 403. An API client with a bearer token and no cookie passes; a client that keeps cookies must send `Origin`. A page on another site cannot write, even with a bearer token, so a mounted service's `cors` or `allowedOrigins` setting does not permit cross-site writes through this application. The application's own `event.fetch` calls are not checked again.
+A header that is present counts, whatever it holds. A refused request is answered 403. An API client with a bearer token and no cookie passes; a client that keeps cookies must send `Origin`. A page on another site cannot write, even with a bearer token, so a mounted service's `cors` or `allowedOrigins` setting does not permit cross-site writes through this application. The application's own `event.fetch` calls are not checked again, except a request to which a [redirect over a foreign address](#cookies) leads.
 
 The rule runs in `application.fetch`. A Worker or server that upgrades a WebSocket before calling it is not checked, and must compare `Origin` with its public origin itself.
 
@@ -42,7 +42,9 @@ The rule runs in `application.fetch`. A Worker or server that upgrades a WebSock
 
 `event.fetch` carries the same cookies to the application's own addresses, each exactly as the request holds it and in the same order. What `cookies.set`, `cookies.delete` or an earlier nested response changed takes the place of every cookie the request holds under that name. It comes first, only where its path, domain and `secure` allow it: a value from `cookies.set` is percent-encoded as in `Set-Cookie`, and one from a nested response is as that response sent it. A call that sends its own `Cookie` header, or `credentials: "omit"`, carries none of these.
 
-Velveteen decides this when a request is sent, after `handleFetch`, by the address it is sent to then. The `fetch` that `handleFetch` receives adds the person's `Cookie` and `Authorization` headers to a request for one of the application's own addresses, and to no other, however the hook built that request. The same holds for each redirect. Another port, a subdomain or another scheme is not the application's own address.
+Velveteen decides this when a request is sent, after `handleFetch`, by the address it is sent to then. The `fetch` that `handleFetch` receives adds the person's `Cookie` and `Authorization` headers to a request for one of the application's own addresses, and to no other, however the hook built that request. Another port, a subdomain or another scheme is not the application's own address.
+
+A redirect from an own address to an own address carries both headers too, but once a redirect goes over a foreign address, each own address it leads to is asked as if from another site: the request carries neither header, [a write](#writes) is refused, and a `Set-Cookie` in the answer is dropped. A hook that wants it otherwise calls its `fetch` with `redirect: "manual"`, reads `Location` and sends a new request.
 
 The `request` that `handleFetch` receives holds neither header unless the `event.fetch` call set it. A hook that needs the person's cookies reads `event.cookies`, or `event.request.headers` for either header as the browser sent it. A `Cookie` or `Authorization` header that the call or the hook sets is sent as it is, to any address, until a redirect leads to another origin. `credentials: "omit"` on the call holds for everything its hook sends. It counts only in the options, as in `event.fetch(url, { credentials: "omit" })`: neither Bun nor workerd shows it on a `Request` object.
 
@@ -70,7 +72,9 @@ handleFetch({ event, request, fetch }) {
 
 A `Set-Cookie` header of a nested response from one of the application's own addresses reaches the browser with the value and the attributes that response sent: no default is added for `SameSite`, `Secure` or `HttpOnly`, unlike with `cookies.set`. Only one without a `Path` gains an attribute, the folder of the nested address, up to a semicolon.
 
-Every such header is sent on, in order, also when several name the same cookie. `event.cookies` and later nested requests use the last one: `event.cookies.get` returns its value percent-decoded, or `undefined` when it deletes the cookie. `cookies.set` replaces only what `cookies.set` gave before. A header without a cookie name, one whose `Domain` doesn't cover the application, one from a foreign address and one that answers a call with `credentials: "omit"` are dropped, unless the application returns that response itself.
+Every such header is sent on, in order, also when several name the same cookie. `event.cookies` and later nested requests use the last one: `event.cookies.get` returns its value percent-decoded, or `undefined` when it deletes the cookie. `cookies.set` replaces only what `cookies.set` gave before. A `Max-Age` that isn't a whole number counts as absent, so `Expires` decides. When the application returns the nested response itself, or a copy of it, each of its cookies still reaches the browser once.
+
+A header without a cookie name, one whose `Domain` doesn't cover the application, one from a foreign address or after a redirect over one, and one that answers a call with `credentials: "omit"` are dropped. The exception is a response that the application returns itself: it carries them as the application returned it.
 
 Name `SameSite` on every cookie. One without it reaches the browser without it, and some browsers then send the cookie with a form post from another site, for a short time or for as long as it lasts.
 
@@ -114,6 +118,7 @@ An application now answers at one public origin, checks every write, renders unm
 - **Public origin**: `createApplication` requires `publicOrigin`, exactly an HTTPS origin or an HTTP loopback origin. Use one application for each address.
 - **Other hosts**: a request for another host, or with no `Host`, is redirected (a page `GET`) or answered 421. A proxy must forward the `Host` the browser sent, and health checks must use the public host name.
 - **Writes**: [the write rule](#writes) replaces the form and remote function rules and covers WebSocket upgrades. Two requests are newly refused: one from a client that sends a cookie but no `Origin`, such as a command-line client that keeps cookies, and one with `Sec-Fetch-Site: none`, which a browser sends for a request no page made, such as some from extensions. Send a matching `Origin` from the first; drop the cookie or make the request from a page for the second. Writes from another site are refused even with a bearer token.
+- **Redirects over a foreign address**: an `event.fetch` call that [such a redirect](#cookies) leads back to the application carries neither `Cookie` nor `Authorization`, its writes are refused, and its `Set-Cookie` is dropped. Code that relies on one calls `fetch` with `redirect: "manual"`, reads `Location` and sends a new request.
 - **A shared cache's own header**: [an answer `protect` keeps private](#private-routes) carries none, such as `Netlify-CDN-Cache-Control` or `X-Accel-Expires`, except `X-Accel-Expires: 0`, which stays. Public answers keep theirs.
 - **`platform`**: `event.platform` is the global `VelveteenPlatform`, which was `unknown`. Declare the members you read, as [the private routes example](#private-routes) does.
 - **`machineFormPaths`**: removed from `FetchServiceGroup`. Delete it; a client with no cookie and no `Origin` passes.
