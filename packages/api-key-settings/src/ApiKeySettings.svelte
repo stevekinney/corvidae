@@ -506,6 +506,7 @@
                         <Button
                           size="sm"
                           variant="ghost-danger"
+                          flush={!canRotate(key)}
                           aria-label={`Revoke ${key.label}`}
                           loading={revoking === key.id}
                           loadingStatus="Revoking the key"
@@ -798,8 +799,14 @@
     font-weight: var(--cinder-font-semibold);
   }
 
+  /* As many columns in every row, so a row with one fact fewer still lines up with the others. */
   .key-row :global(.key-facts) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     padding-block: 0;
+  }
+
+  .key-issued > :global(.cinder-alert) {
+    margin-block-end: var(--cinder-space-4);
   }
 
   /* The key's own label is the one strong thing in its row. */
@@ -863,6 +870,15 @@
     .key-row > .key-actions {
       grid-column: 2;
       grid-row: 1;
+    }
+
+    /* Here the buttons end a line, and a lone Revoke lines up with the ones in other rows. */
+    .key-actions > :global(button) {
+      margin-inline-start: 0;
+    }
+
+    .key-row :global(.key-facts) {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
     }
   }
 
