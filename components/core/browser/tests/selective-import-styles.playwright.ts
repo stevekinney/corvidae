@@ -12,6 +12,7 @@ import { FIXTURE_ORIGIN } from '@lostgradient/testing/browser/fixture-port';
 import { expect, test } from '@playwright/test';
 
 const ENTRY = new URL('./selective-import/combobox-picker.ts', import.meta.url).pathname;
+const BASE_STYLES = new URL('../../src/styles/index.css', import.meta.url).pathname;
 const PAGE = new URL('/selective-import/', FIXTURE_ORIGIN).href;
 
 let outputs: { name: string; type: string; body: Buffer }[] = [];
@@ -20,7 +21,7 @@ test.beforeAll(async () => {
   const directory = await mkdtemp(join(tmpdir(), 'cinder-selective-import-'));
   try {
     const built = await buildBrowser({
-      entrypoints: [ENTRY],
+      entrypoints: [BASE_STYLES, ENTRY],
       outdir: directory,
       development: false,
     });
@@ -45,9 +46,9 @@ test('the picker of a Combobox imported alone has one clear button, Cinder’s @
       route.fulfill({ contentType: type, body }),
     );
   }
-  const links = outputs
-    .filter(({ name }) => name.endsWith('.css'))
-    .map(({ name }) => `<link rel="stylesheet" href="/${name}">`)
+  // The base stylesheet goes first: it sets the order of the layers the components' styles are in.
+  const links = [basename(BASE_STYLES), 'combobox-picker.css']
+    .map((name) => `<link rel="stylesheet" href="/${name}">`)
     .join('');
   await page.route(PAGE, (route) =>
     route.fulfill({
