@@ -1,0 +1,54 @@
+{
+  "issue": "COR-3739",
+  "branch": "steve/cor-3739-key-page",
+  "checkedAt": "6ae66979b5e624bb91fce4138e2286bbf454aaa8",
+  "briefVersion": "c040079604dd",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "status": "met-on-branch",
+      "evidence": "packages/api-key-settings/src/ApiKeySettings.integration.test.ts, exit 0: \"says in words whether each key works\"; key-presentation.test.ts, exit 0"
+    },
+    {
+      "id": "AC-2",
+      "status": "met-on-branch",
+      "evidence": "packages/api-key-settings/src/ApiKeySettings.integration.test.ts, exit 0: \"offers targets by label\"; packages/api-key-settings/src/refusals.test.ts, exit 0, failing on the old source: \"lists the label a host gives a target\""
+    },
+    {
+      "id": "AC-3",
+      "status": "met-on-branch",
+      "evidence": "packages/api-key-settings/src/ApiKeySettings.integration.test.ts, exit 0: \"refuses a key with no permission with a reason\"; packages/api-key-settings/src/refusals.test.ts, exit 0, failing on the old source: \"refuses a key without a scope and stores nothing\""
+    },
+    {
+      "id": "AC-4",
+      "status": "met-on-branch",
+      "evidence": "packages/api-key-settings/src/refusals.test.ts, exit 0, failing on the old source: 19 refused calls answer Forbidden and store nothing"
+    },
+    {
+      "id": "AC-5",
+      "status": "met-on-branch",
+      "evidence": "packages/api-key-settings/src/ApiKeySettings.integration.test.ts, exit 0: \"leads with the label, names each fact and keeps the full ID out of the row\"; packages/api-key-settings/tests/installed-page.integration.test.ts, exit 0 on a Sprite at 6ae66979b5e624bb91fce4138e2286bbf454aaa8"
+    },
+    {
+      "id": "AC-6",
+      "status": "met-on-branch",
+      "evidence": "packages/api-key-settings/src/ApiKeySettings.integration.test.ts, exit 0: \"shows the secret in a panel that names the key, until it is closed\"; packages/api-key-settings/tests/installed-page.integration.test.ts, exit 0 on a Sprite at 6ae66979b5e624bb91fce4138e2286bbf454aaa8"
+    },
+    {
+      "id": "AC-7",
+      "status": "met-on-branch",
+      "evidence": "packages/api-key-settings/src/ApiKeySettings.integration.test.ts, exit 0: the same test reads the reason of Issue and of Rotate through aria-describedby"
+    },
+    {
+      "id": "AC-8",
+      "status": "not-met",
+      "evidence": "The independent design review is still to come. 88 pictures of the branch at 320, 390, 768 and 1440, light and dark, none wider than its window; packages/api-key-settings/tests/installed-page.integration.test.ts, exit 0 on a Sprite at 6ae66979b5e624bb91fce4138e2286bbf454aaa8"
+    },
+    {
+      "id": "AC-9",
+      "status": "met-on-branch",
+      "evidence": "packages/api-key-settings/README.md and the 0.4.0 section of packages/api-key-settings/MIGRATION.md"
+    }
+  ]
+}
