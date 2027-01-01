@@ -3,6 +3,7 @@ import { loadRequest } from "../data/fetch.ts";
 import type { ApplicationOptions, RequestEvent } from "./types.ts";
 import {
   createCookie,
+  decodeCookieValue,
   parseRequestCookies,
   parseSetCookie,
   serializeCookie,
@@ -24,8 +25,10 @@ export function createEvent(
   const jar = parseRequestCookies(request.headers.get("cookie") ?? "");
   type CookieScope = {
     cookie: ServerCookie;
-    /** The value as a nested response sent it. Without one, `cookies.set` gave the value. */
-    sent: string | undefined;
+    /** What a nested request's `Cookie` header holds for it. */
+    pair: string;
+    /** What the browser receives as `Set-Cookie`. */
+    setCookie: string;
     path: string;
     secure: boolean;
     domain?: string | undefined;
@@ -45,18 +48,22 @@ export function createEvent(
     pathname.startsWith(path.endsWith("/") ? path : `${path}/`);
   const scopeKey = (name: string, path: string, domain?: string) =>
     JSON.stringify([name, domain?.toLowerCase().replace(/^\./, ""), path]);
+  const isExpired = ({ cookie, expires, expiresAt }: CookieScope) =>
+    (expiresAt !== undefined && expiresAt <= Date.now()) ||
+    (expires !== undefined && expires.getTime() <= Date.now()) ||
+    (cookie.maxAge !== undefined && cookie.maxAge <= 0);
+  /** Keeps a cookie for the requests that follow, and for the browser. */
   const storeCookie = (
     cookie: ServerCookie,
     source: URL,
-    defaultPath: string,
-    sent?: string,
+    path: string,
+    { pair, setCookie }: Pick<CookieScope, "pair" | "setCookie">,
   ) => {
-    if (!domainMatches(cookie.domain, source.hostname)) return;
-    const path = cookie.path ?? defaultPath;
-    const key = scopeKey(cookie.name, path, cookie.domain);
-    cookieScopes.set(key, {
+    if (!domainMatches(cookie.domain, source.hostname)) return undefined;
+    const scope: CookieScope = {
       cookie,
-      sent,
+      pair,
+      setCookie,
       path,
       secure: cookie.secure ?? false,
       domain: cookie.domain,
@@ -65,8 +72,16 @@ export function createEvent(
         cookie.maxAge === undefined
           ? undefined
           : Date.now() + cookie.maxAge * 1000,
+    };
+    cookieScopes.set(scopeKey(cookie.name, path, cookie.domain), scope);
+    return scope;
+  };
+  const changeCookie = (cookie: ServerCookie, path: string) => {
+    const stored = storeCookie(cookie, url, path, {
+      pair: `${cookie.name}=${encodeURIComponent(cookie.value)}`,
+      setCookie: serializeCookie(cookie),
     });
-    jar.set(cookie.name, cookie.value);
+    if (stored) jar.set(cookie.name, cookie.value || undefined);
   };
   const event: RequestEvent = {
     request,
@@ -87,7 +102,7 @@ export function createEvent(
           attributes,
           url.protocol === "https:",
         );
-        storeCookie(cookie, url, attributes.path);
+        changeCookie(cookie, attributes.path);
       },
       delete: (name, attributes) => {
         const cookie = createCookie(
@@ -96,13 +111,29 @@ export function createEvent(
           { ...attributes, maxAge: 0 },
           url.protocol === "https:",
         );
-        storeCookie(cookie, url, attributes.path);
+        changeCookie(cookie, attributes.path);
       },
     },
     fetch: async (input, init) => {
       const initial = loadRequest(input, init, url.href, signal);
-      const ambient = new Set<string>();
-      const makeRequest = (candidate: Request, previous?: Request) => {
+      const withOrigin = (candidate: Request) => {
+        if (
+          new URL(candidate.url).origin === url.origin &&
+          !candidate.headers.has("origin")
+        )
+          candidate.headers.set("origin", url.origin);
+        return candidate;
+      };
+      /**
+       * Adds the person's headers to a request about to be sent, by the address it is sent to.
+       * `ambient` names the headers added here, so that a redirect replaces only those.
+       */
+      const withPerson = (
+        candidate: Request,
+        credentials: RequestCredentials,
+        ambient: Set<string>,
+        previous?: Request,
+      ) => {
         const target = new URL(candidate.url);
         if (previous) {
           for (const name of ambient) candidate.headers.delete(name);
@@ -114,9 +145,8 @@ export function createEvent(
             ])
               candidate.headers.delete(name);
         }
-        if (target.origin === url.origin && !candidate.headers.has("origin"))
-          candidate.headers.set("origin", url.origin);
-        if (target.origin === url.origin && candidate.credentials !== "omit") {
+        withOrigin(candidate);
+        if (target.origin === url.origin && credentials !== "omit") {
           if (!candidate.headers.has("cookie")) {
             const scopedNames = new Set(
               [...cookieScopes.values()].map(({ cookie }) => cookie.name),
@@ -126,26 +156,13 @@ export function createEvent(
               .map(({ pair }) => pair);
             const scoped = [...cookieScopes.values()]
               .filter((scope) => {
-                const { cookie } = scope;
                 if (!pathMatches(scope.path, target.pathname)) return false;
                 if (scope.secure && target.protocol !== "https:") return false;
                 if (!domainMatches(scope.domain, target.hostname)) return false;
-                if (
-                  scope.expiresAt !== undefined &&
-                  scope.expiresAt <= Date.now()
-                )
-                  return false;
-                if (scope.expires && scope.expires.getTime() <= Date.now())
-                  return false;
-                if (cookie.maxAge !== undefined && cookie.maxAge <= 0)
-                  return false;
-                return true;
+                return !isExpired(scope);
               })
               .toSorted((left, right) => right.path.length - left.path.length)
-              .map(
-                ({ cookie, sent }) =>
-                  `${cookie.name}=${sent ?? encodeURIComponent(cookie.value)}`,
-              );
+              .map(({ pair }) => pair);
             const value = [...scoped, ...ambientCookies].join("; ");
             if (value) {
               candidate.headers.set("cookie", value);
@@ -183,14 +200,38 @@ export function createEvent(
           const defaultPath = responsePath.includes("/")
             ? responsePath.slice(0, responsePath.lastIndexOf("/")) || "/"
             : "/";
-          if (!/(?:^|;)\s*path\s*=/i.test(header)) cookie.path = defaultPath;
-          storeCookie(cookie, responseURLObject, defaultPath, cookie.value);
+          const stored = storeCookie(
+            cookie,
+            responseURLObject,
+            cookie.path ?? defaultPath,
+            {
+              pair: `${cookie.name}=${cookie.value}`,
+              // The browser would read an absent path against the page's address instead.
+              setCookie:
+                cookie.path === undefined
+                  ? `${header}; Path=${defaultPath}`
+                  : header,
+            },
+          );
+          if (stored)
+            jar.set(
+              cookie.name,
+              isExpired(stored) ? undefined : decodeCookieValue(cookie.value),
+            );
         }
       };
       const network: Fetch = async (networkInput, networkOptions) => {
-        let target = makeRequest(
-          loadRequest(networkInput, networkOptions, url.href, signal),
+        const loaded = loadRequest(
+          networkInput,
+          networkOptions,
+          url.href,
+          signal,
         );
+        // A request built from another loses this field, so the call's own choice decides.
+        const credentials =
+          initial.credentials === "omit" ? "omit" : loaded.credentials;
+        const ambient = new Set<string>();
+        let target = withPerson(loaded, credentials, ambient);
         for (let redirects = 0; ; redirects++) {
           target.signal.throwIfAborted();
           const hasBody = target.method !== "GET" && target.method !== "HEAD";
@@ -200,7 +241,7 @@ export function createEvent(
             new URL(target.url).origin === url.origin
               ? await dispatch(dispatchRequest)
               : await globalThis.fetch(dispatchRequest, { redirect: "manual" });
-          acceptCookies(response, target.url, target.credentials);
+          acceptCookies(response, target.url, credentials);
           if (![301, 302, 303, 307, 308].includes(response.status)) {
             void preservedBody?.body?.cancel().catch(() => {});
             return response;
@@ -245,29 +286,31 @@ export function createEvent(
               redirectedHeaders.delete(name);
           if (!["http:", "https:"].includes(nextUrl.protocol))
             throw new TypeError("Invalid fetch redirect protocol");
-          target = makeRequest(
+          target = withPerson(
             loadRequest(
               nextUrl,
               {
                 method,
                 headers: redirectedHeaders,
                 ...(body === undefined ? {} : { body }),
-                credentials: target.credentials,
+                credentials,
                 redirect: target.redirect,
                 signal: target.signal,
               },
               url.href,
               signal,
             ),
+            credentials,
+            ambient,
             target,
           );
         }
       };
       const response = await (options.hooks?.handleFetch?.({
         event,
-        request: makeRequest(initial),
+        request: withOrigin(initial),
         fetch: network,
-      }) ?? network(makeRequest(initial)));
+      }) ?? network(initial));
       return response;
     },
     setHeaders(values) {
@@ -292,8 +335,8 @@ export function createEvent(
       if (response.status === 101) return response;
       const combined = new Headers(response.headers);
       for (const [name, value] of headers) combined.set(name, value);
-      for (const { cookie } of cookieScopes.values())
-        combined.append("set-cookie", serializeCookie(cookie));
+      for (const { setCookie } of cookieScopes.values())
+        combined.append("set-cookie", setCookie);
       return new Response(response.body, {
         status: response.status,
         statusText: response.statusText,

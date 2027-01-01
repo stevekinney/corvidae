@@ -42,6 +42,24 @@ The rule runs in `application.fetch`. A Worker or server that upgrades a WebSock
 
 `event.fetch` carries the same cookies to the application's own addresses, each exactly as the request holds it and in the same order. What `cookies.set`, `cookies.delete` or an earlier nested response changed takes the place of every cookie the request holds under that name. It comes first, only where its path, domain and `secure` allow it: a value from `cookies.set` is percent-encoded as in `Set-Cookie`, and one from a nested response is as that response sent it. A call that sends its own `Cookie` header, or `credentials: "omit"`, carries none of these.
 
+Velveteen decides this when a request is sent, after `handleFetch`, by the address it is sent to then. The `fetch` that `handleFetch` receives adds the person's `Cookie` and `Authorization` headers to a request for one of the application's own addresses, and to no other, however the hook built that request. The same holds for each redirect. Another port, a subdomain or another scheme is not the application's own address.
+
+The `request` that `handleFetch` receives holds neither header unless the `event.fetch` call set it. A hook that needs them reads `event.cookies`, or the headers of `event.request`. A `Cookie` or `Authorization` header that the call or the hook sets is sent as it is, to any address, until a redirect leads to another origin. The global `fetch` adds nothing:
+
+```ts
+handleFetch({ event, request, fetch }) {
+  const { pathname } = new URL(request.url);
+  if (!pathname.startsWith("/api/")) return fetch(request);
+  // Another origin gets the person's session only because this hook sends it.
+  const upstream = new Request(`https://api.example.com${pathname}`, request);
+  const session = event.cookies.get("session");
+  if (session) upstream.headers.set("authorization", `Bearer ${session}`);
+  return fetch(upstream);
+},
+```
+
+A `Set-Cookie` header of a nested response from one of the application's own addresses reaches the browser as that response sent it, and `event.cookies.get` returns its value percent-decoded. One without a `Path` gets the path that the nested address implies. One whose `Domain` doesn't cover the application is dropped.
+
 ### Mounts
 
 A mount's `start`, or the function form of a mount, receives the public origin and the path the mount answers under, including the base path:
