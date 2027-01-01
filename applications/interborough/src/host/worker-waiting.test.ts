@@ -612,6 +612,12 @@ describe('a step that may have been sent never says that nothing was', () => {
     await turns.pass(TURNS);
     expect(await world.ending(run)).toEqual({ status: 'completed', error: LOST });
     expect(calls).toHaveLength(1);
+    expect(await ask(world, 'bureau.tasks.explain', { runId: run })).toMatchObject({
+      summary: 'The run failed because the answer to its request was lost.',
+      cause: { code: 'ambiguous' },
+      remediation:
+        'The request may have been billed. Check the provider’s usage before running it again.',
+    });
   });
 
   test('when somebody cancels a task its Worker holds, in the words of the limit', async () => {

@@ -54,6 +54,23 @@ async function told(world: ModelWorld, run: string): Promise<unknown[]> {
   return found;
 }
 
+/** The first of them for `run`, over the stream that the pages of a one-person host hear. */
+async function heard(world: ModelWorld, run: string): Promise<unknown> {
+  const { bureau, url } = world.host();
+  const path = `/bureau/v1/subscriptions/bureau.events?bureauId=${bureau.id}&kinds=run.wait-changed`;
+  const response = await fetch(new URL(path, url), { headers: { accept: 'text/event-stream' } });
+  const decoder = new TextDecoder();
+  let text = '';
+  // The stream goes on for as long as the host does, so it is left once it told of the run.
+  for await (const chunk of response.body!) {
+    text += decoder.decode(chunk, { stream: true });
+    const whole = text.split('\n').slice(0, -1);
+    const line = whole.find((each) => each.startsWith('data:') && each.includes(run));
+    if (line !== undefined) return JSON.parse(line.slice('data:'.length));
+  }
+  throw new Error(`The stream ended: ${response.status} ${text}`);
+}
+
 /** Waits until there are `count` of them, and proves that the next look adds none. */
 async function toldTimes(world: Awaited<ReturnType<typeof opened>>, run: string, count: number) {
   await waitUntil(
@@ -92,6 +109,10 @@ test('each change is told once: other work, a drain, its leaving, and that it to
   const { worker, answer, run } = await busy(world, own);
   await waitingFor(world, run, 'worker-busy');
   await toldTimes(world, run, 1);
+  expect(await heard(world, run)).toMatchObject({
+    kind: 'run.wait-changed',
+    payload: { runId: run },
+  });
 
   await ask(world, 'weft.workers.drain', { workerId: own.installationId });
   world.tick(RENEWAL);
