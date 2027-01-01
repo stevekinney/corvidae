@@ -66,7 +66,9 @@
       </div>
     </Popover>
   {:else if kind === 'color-field'}
-    <ColorField id="accent" label="Accent color" value="#22c55e" />
+    <FormField id="accent" label="Accent color">
+      <ColorField id="accent" value="#22c55e" />
+    </FormField>
   {:else if kind === 'select' || kind === 'select-served'}
     <Select
       id="pick"
@@ -101,7 +103,7 @@
   {:else if kind === 'date-range'}
     <DateRangeField id="stay" label="Stay" />
   {:else if kind === 'dropdown'}
-    <Dropdown>
+    <Dropdown id="actions">
       <Dropdown.Trigger variant="secondary">Actions</Dropdown.Trigger>
       <Dropdown.Menu>
         {#each rows as row (row)}<Dropdown.Item>{row}</Dropdown.Item>{/each}
