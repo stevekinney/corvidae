@@ -5,6 +5,7 @@ import {
   DRAG_FRICTION,
   damp,
   dragSnap,
+  landingPlace,
   project,
   shouldSnap,
   snapSelect,
@@ -137,6 +138,63 @@ describe('snapSelect', () => {
 
   test('returns the exact match when the query point is already a snap position', () => {
     expect(snapSelect(200, [0, 100, 200, 300])).toBe(200);
+  });
+});
+
+// Seven slides in a row 300 wide, dragged by 70% of it and by 20 pixels from the first, the fourth
+// and the last. What a real row does with the answer is in `carousel-drag.playwright.ts`.
+describe('landingPlace', () => {
+  const one = [0, 300, 600, 900, 1200, 1500, 1800];
+  const two = [0, 150, 300, 450, 600, 750, 750];
+  const three = [0, 100, 200, 300, 400, 400, 400];
+  const twoCentered = [0, 75, 225, 375, 525, 675, 750];
+  const threeCentered = [0, 0, 100, 200, 300, 400, 400];
+
+  test.each([
+    // name, places, from, then where +210, -210, +20 and -20 end
+    ['one in view, the first', one, 0, [300, 0, 300, 0]],
+    ['one in view, the middle', one, 900, [1200, 600, 1200, 600]],
+    ['one in view, the last', one, 1800, [1800, 1500, 1800, 1500]],
+    ['two in view, the first', two, 0, [150, 0, 150, 0]],
+    ['two in view, the middle', two, 450, [600, 300, 600, 300]],
+    ['two in view, the last', two, 750, [750, 600, 750, 600]],
+    ['three in view, the first', three, 0, [200, 0, 100, 0]],
+    ['three in view, the middle', three, 300, [400, 100, 400, 200]],
+    ['three in view, the last', three, 400, [400, 200, 400, 300]],
+    ['two centered, the first', twoCentered, 0, [225, 0, 75, 0]],
+    ['two centered, the middle', twoCentered, 375, [525, 225, 525, 225]],
+    ['two centered, the last', twoCentered, 750, [750, 525, 750, 675]],
+    ['three centered, the first', threeCentered, 0, [200, 0, 100, 0]],
+    ['three centered, the middle', threeCentered, 200, [400, 0, 300, 100]],
+    ['three centered, the last', threeCentered, 400, [400, 200, 400, 300]],
+  ] as const)('%s', (_name, places, from, landings) => {
+    const by = [210, -210, 20, -20];
+    expect(by.map((distance) => landingPlace(from, from + distance, places))).toEqual([
+      ...landings,
+    ]);
+    // Right to left the positions are negative.
+    const mirrored = places.map((place) => 0 - place);
+    expect(by.map((distance) => landingPlace(0 - from, 0 - from - distance, mirrored))).toEqual(
+      landings.map((landing) => 0 - landing),
+    );
+  });
+
+  // The row had come to 150 on its way to 300, or back from there to 0, when a drag took it.
+  test.each([
+    ['on in the same direction', 150, 250, 300, 600],
+    ['far on in the same direction', 150, 1000, 300, 900],
+    ['against it', 150, 50, 300, 0],
+    ['on, back to the start', 150, 50, 0, 0],
+    ['against it, forward', 150, 250, 0, 300],
+    ['on, toward the last', 1700, 1750, 1800, 1800],
+  ])('a drag that takes a moving row %s', (_name, from, to, heading, landing) => {
+    expect(landingPlace(from, to, one, heading)).toBe(landing);
+    const mirrored = one.map((place) => 0 - place);
+    expect(landingPlace(0 - from, 0 - to, mirrored, 0 - heading)).toBe(0 - landing);
+  });
+
+  test('without places there is nowhere to land', () => {
+    expect(landingPlace(0, 100, [])).toBeNull();
   });
 });
 

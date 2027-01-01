@@ -410,6 +410,7 @@ describe('Carousel', () => {
     await Promise.all(Array.from({ length: 5 }, () => fireEvent.scroll(viewport)));
     expect(readCount).not.toHaveBeenCalled();
     await flushAnimationFrame();
-    expect(readCount).toHaveBeenCalledTimes(6);
+    // Once for each of the three slides.
+    expect(readCount).toHaveBeenCalledTimes(3);
   });
 });
