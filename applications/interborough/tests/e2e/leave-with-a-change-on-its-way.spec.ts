@@ -132,8 +132,9 @@ test.describe('a tool turned off on the Access tab', () => {
       );
       expect(hashes).toHaveLength(2);
       expect(new Set(hashes).size).toBe(2);
-      // Nothing waits any longer, so nothing is asked.
-      await leaveBy(page, 'a reload');
+      // Nothing waits any longer, so nothing is asked. By a link, because Firefox ignores a page's
+      // own reload after one was declined.
+      await leaveBy(page, 'a link');
       await held.close();
     });
   }
@@ -199,7 +200,7 @@ test.describe('a tool turned off on the Access tab', () => {
     await held.release();
     await expect(page.locator(`[data-tool="${TOOL}"]`)).not.toHaveAttribute('data-saving');
     expect(await toolsOf(request, id)).toEqual([]);
-    await leaveBy(page, 'a reload');
+    await leaveBy(page, 'a link');
     await held.close();
   });
 });
