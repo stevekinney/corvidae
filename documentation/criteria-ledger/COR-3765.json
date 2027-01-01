@@ -1,0 +1,29 @@
+{
+  "issue": "COR-3765",
+  "branch": "steve/cor-3765-tab-panel-scroll",
+  "checkedAt": "63fbc627ccf9f4bd8ce53902184c96ef9b153418",
+  "briefVersion": "685211fe6165",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "On unchanged main (838cea3860) on a Sprite the unmodified case failed 3 of 200 rounds. A recording probe failed 3 of 300: Tab's focus started a smooth page scroll (foundation.css, html:focus-within), Enter came while it ran, the address and :target became the panel and its hidden attribute went, focus left the tab, and the page came to rest where the focus scroll ended (134 of 221), never at the panel. No failure in 300 rounds that let the page come to rest first, nor in 300 with instant scrolling."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "A person can meet it: with the panel a screen below the tabs, Enter 50 or 100 ms after focus missed it in 60 of 60 rounds, 200 ms in 14 of 30, 400 ms in 3 of 30, 600 ms in none. foundation.css no longer scrolls the page smoothly. New cases in unhydrated-carousel-and-segments.playwright.ts, 'a tab followed by pointer/keyboard right after focus moved lands on a distant panel', with JavaScript on and off: 200 of 200 passed; all 4 fail on the old stylesheet."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "3 failures in 200 rounds is one in 67, times five is 335: the case passed 400 of 400 in Chromium after the repair, and 1191 of 1191 cases passed beside its neighbors' files. Firefox, WebKit and Chromium at 320, 768 and 1280 with the width asserted: 72 of 72, exit 0."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "The diff changes no timeout, adds no retry and no fixed wait, and leaves the existing case as it was."
+    }
+  ]
+}

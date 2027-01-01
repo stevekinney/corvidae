@@ -4,6 +4,7 @@ export { default as ArrowDown } from '@lucide/svelte/icons/arrow-down';
 export { default as ArrowDownWideNarrow } from '@lucide/svelte/icons/arrow-down-wide-narrow';
 export { default as ArrowUp } from '@lucide/svelte/icons/arrow-up';
 export { default as ArrowUpDown } from '@lucide/svelte/icons/arrow-up-down';
+export { default as ArrowUpRight } from '@lucide/svelte/icons/arrow-up-right';
 export { default as Ban } from '@lucide/svelte/icons/ban';
 export { default as Bold } from '@lucide/svelte/icons/bold';
 export { default as Bookmark } from '@lucide/svelte/icons/bookmark';
@@ -17,6 +18,7 @@ export { default as ChevronDown } from '@lucide/svelte/icons/chevron-down';
 export { default as ChevronLeft } from '@lucide/svelte/icons/chevron-left';
 export { default as ChevronRight } from '@lucide/svelte/icons/chevron-right';
 export { default as ChevronUp } from '@lucide/svelte/icons/chevron-up';
+export { default as Circle } from '@lucide/svelte/icons/circle';
 export { default as CircleAlert } from '@lucide/svelte/icons/circle-alert';
 export { default as CircleDot } from '@lucide/svelte/icons/circle-dot';
 export { default as ClipboardCheck } from '@lucide/svelte/icons/clipboard-check';
@@ -24,6 +26,7 @@ export { default as Clock } from '@lucide/svelte/icons/clock';
 export { default as Code } from '@lucide/svelte/icons/code';
 export { default as Copy } from '@lucide/svelte/icons/copy';
 export { default as MoreHorizontal } from '@lucide/svelte/icons/ellipsis';
+export { default as Eye } from '@lucide/svelte/icons/eye';
 export { default as FileIcon } from '@lucide/svelte/icons/file';
 export { default as FileArchive } from '@lucide/svelte/icons/file-archive';
 export { default as FileCode } from '@lucide/svelte/icons/file-code';
@@ -48,14 +51,17 @@ export { default as Info } from '@lucide/svelte/icons/info';
 export { default as Italic } from '@lucide/svelte/icons/italic';
 export { default as Layers } from '@lucide/svelte/icons/layers';
 export { default as Library } from '@lucide/svelte/icons/library';
+export { default as LineSquiggle } from '@lucide/svelte/icons/line-squiggle';
 export { default as LinkIcon } from '@lucide/svelte/icons/link';
 export { default as List } from '@lucide/svelte/icons/list';
 export { default as ListChecks } from '@lucide/svelte/icons/list-checks';
 export { default as ListOrdered } from '@lucide/svelte/icons/list-ordered';
 export { default as LocateFixed } from '@lucide/svelte/icons/locate-fixed';
+export { default as Lock } from '@lucide/svelte/icons/lock';
 export { default as MapIcon } from '@lucide/svelte/icons/map';
 export { default as MapPin } from '@lucide/svelte/icons/map-pin';
 export { default as Maximize2 } from '@lucide/svelte/icons/maximize-2';
+export { default as Menu } from '@lucide/svelte/icons/menu';
 export { default as MessageCircle } from '@lucide/svelte/icons/message-circle';
 export { default as MessageSquare } from '@lucide/svelte/icons/message-square';
 export { default as Navigation } from '@lucide/svelte/icons/navigation';
@@ -79,6 +85,7 @@ export { default as Sun } from '@lucide/svelte/icons/sun';
 export { default as Terminal } from '@lucide/svelte/icons/terminal';
 export { default as Trash2 } from '@lucide/svelte/icons/trash';
 export { default as TriangleAlert } from '@lucide/svelte/icons/triangle-alert';
+export { default as Type } from '@lucide/svelte/icons/type';
 export { default as Undo2 } from '@lucide/svelte/icons/undo-2';
 export { default as Unlink } from '@lucide/svelte/icons/unlink';
 export { default as User } from '@lucide/svelte/icons/user';
@@ -104,6 +111,10 @@ export { default as X } from '@lucide/svelte/icons/x';
  *   (`WifiOff`)
  * - actions: `share` (`Share`), `directions` (`Navigation`), `more` (`MoreHorizontal`), `add`
  *   (`Plus`), `filter` (`Funnel`)
+ *
+ * From this entry alone, as `Navigation` is: `Menu` opens a collapsed navigation, `Lock` marks what
+ * is locked, `Eye` shows or hides, and `Circle`, `ArrowUpRight`, `LineSquiggle` and `Type` are the
+ * ellipse, arrow, freehand and text tools of a drawing toolbar, beside `Square` and `MapPin`.
  */
 
 /**

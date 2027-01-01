@@ -15,7 +15,11 @@ afterAll(async () => {
 
 it('installs the public entries and exercises the page against durable credentials', async () => {
   using storage = new MemoryStorage();
-  let clock = 10;
+  // The first key is used a month ago, so its row shows a full date, and the rotated key retires
+  // tomorrow by the browser's clock.
+  const day = 86_400_000;
+  let clock = Date.now() - 30 * day;
+  let cutoff = Date.now() + day;
   let writes = 0;
   let reads = 0;
   const diagnostics: string[] = [];
@@ -67,7 +71,8 @@ it('installs the public entries and exercises the page against durable credentia
     outdir: join(fixture.consumer, 'dist'),
     target: 'browser',
     metafile: true,
-    plugins: [sveltePlugin({ generate: 'client' })],
+    // With the page's own styles, as a host builds it, so its widths can be measured.
+    plugins: [sveltePlugin({ generate: 'client', injectCss: true })],
   });
   expect(build.success).toBe(true);
   expect(
@@ -128,14 +133,16 @@ it('installs the public entries and exercises the page against durable credentia
       host: {
         keys,
         currentManager: async () => true,
-        targets: async () => [{ subject: 'service', scopes: ['equipment:read'] }],
+        targets: async () => [
+          { subject: 'service', label: 'Repair shop', scopes: ['equipment:read'] },
+        ],
         allowedActions: async (_actor, key) =>
           key.revokedAt !== undefined
             ? []
             : key.retiresAt !== undefined
               ? ['revoke']
               : ['rotate', 'revoke'],
-        overlapCutoff: () => 20,
+        overlapCutoff: () => cutoff,
       },
       authenticateSession: async (request) => ({
         method: 'jwt',
@@ -152,8 +159,21 @@ it('installs the public entries and exercises the page against durable credentia
     });
     page.on('pageerror', (error) => diagnostics.push(error.message));
     await page.goto(server.url.href);
-    // A store with no keys draws the shared empty state, not a bare line, in a region named for
-    // assistive technology alone: no visible heading or rule parts it from the form.
+    /** Nothing on the page is wider than the window, from a small phone to a desktop. */
+    const expectNoSidewaysScroll = async () => {
+      const size = page.viewportSize()!;
+      for (const width of [320, 390, 768, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        );
+        expect({ width, overflow }).toEqual({ width, overflow: 0 });
+      }
+      await page.setViewportSize(size);
+    };
+    const row = (state: string) => page.locator('.key-list > li').filter({ hasText: state });
+    // A store with no keys draws the shared empty state alone: a heading above it would only
+    // repeat it.
     const issued = page.getByRole('region', { name: 'Issued keys' });
     await issued
       .getByRole('heading', { level: 2, name: 'No keys yet' })
@@ -163,13 +183,15 @@ it('installs the public entries and exercises the page against durable credentia
     expect(await issued.evaluate((section) => getComputedStyle(section).borderTopStyle)).toBe(
       'none',
     );
+    await expectNoSidewaysScroll();
     const issue = async () => {
       await page.getByLabel('Label').fill('sync');
       await page.getByLabel('Target').selectOption('service');
       await page.getByLabel('equipment:read').check();
       await page.getByRole('button', { name: 'Issue key' }).click();
     };
-    const secretText = () => page.locator('section[aria-label="New API key"] code').textContent();
+    const newSecret = page.getByRole('region', { name: 'New API key: sync' }).locator('code');
+    const secretText = () => newSecret.textContent();
     const inspect = async (secret: string) => {
       const state = await page.evaluate(() =>
         (window as typeof window & { inspectSettings: () => string }).inspectSettings(),
@@ -198,7 +220,8 @@ it('installs the public entries and exercises the page against durable credentia
       return response;
     };
     await issue();
-    await page.locator('section[aria-label="New API key"] code').waitFor();
+    await newSecret.waitFor();
+    await expectNoSidewaysScroll();
     const first = await secretText();
     if (!first) throw new Error('Missing issued secret');
     expect(await read(first)).toBe(200);
@@ -206,19 +229,33 @@ it('installs the public entries and exercises the page against durable credentia
     const listText = await listResponse.text();
     expect(listText).not.toContain(first);
     const list = JSON.parse(listText) as { result: { keys: { id: string }[] } };
-    const id = list.result.keys[0]!.id;
-    await page.getByRole('button', { name: 'Dismiss' }).click();
+    const id = list.result.keys[0].id;
+    await page.getByRole('button', { name: 'Close and discard the secret' }).click();
     await inspect(first);
     await page.reload();
     await page.getByRole('button', { name: 'Rotate' }).waitFor();
     // The read above used the key, so the reloaded row shows a time.
-    await page
-      .getByRole('listitem')
-      .getByText(/^Last used: \d/)
-      .waitFor();
+    const lastUse = (state: string) =>
+      row(state).locator('.key-facts > div').filter({ hasText: 'Last used' });
+    await lastUse('Active').filter({ hasNotText: 'Never' }).waitFor();
+    // The full ID is one press away, and wraps in a narrow window.
+    expect(await row('Active').innerText()).not.toContain(id);
+    await page.getByLabel('Key ID of sync').click();
+    await row('Active').getByText(id).waitFor();
+    await expectNoSidewaysScroll();
     await inspect(first);
     await page.getByRole('button', { name: 'Rotate' }).click();
-    await page.locator('section[aria-label="New API key"] code').waitFor();
+    const beforeRotate = writes;
+    const rotateDialog = page.getByRole('dialog', { name: 'Rotate sync' });
+    await rotateDialog.getByRole('button', { name: 'Cancel' }).click();
+    await page.locator('dialog[open]').waitFor({ state: 'detached' });
+    expect(writes).toBe(beforeRotate);
+    await page.getByRole('button', { name: 'Rotate' }).click();
+    await rotateDialog.getByRole('button', { name: 'Rotate key' }).click();
+    await newSecret.waitFor();
+    await page.locator('dialog[open]').waitFor({ state: 'detached' });
+    await page.waitForFunction(() => document.activeElement?.matches('.key-secret'));
+    expect(writes).toBe(beforeRotate + 1);
     const second = await secretText();
     if (!second) throw new Error('Missing replacement secret');
     const afterRotate = await call('api.keys.list', {});
@@ -228,17 +265,13 @@ it('installs the public entries and exercises the page against durable credentia
     const afterRotateBody = JSON.parse(afterRotateText) as {
       result: { keys: { id: string; retiresAt?: number }[] };
     };
-    expect(afterRotateBody.result.keys.find((key) => key.id === id)?.retiresAt).toBe(20);
-    const replacementId = afterRotateBody.result.keys.find((key) => key.id !== id)?.id;
-    if (!replacementId) throw new Error('Missing replacement metadata');
-    await page
-      .getByRole('listitem')
-      .filter({ hasText: replacementId })
-      .getByText('Last used: Never used')
-      .waitFor();
+    expect(afterRotateBody.result.keys.find((key) => key.id === id)?.retiresAt).toBe(cutoff);
+    expect(afterRotateBody.result.keys).toHaveLength(2);
+    await row('Retiring until').waitFor();
+    await lastUse('Active').filter({ hasText: 'Never' }).waitFor();
     expect(await read(first)).toBe(200);
     expect(await read(second)).toBe(200);
-    clock = 20;
+    clock = cutoff;
     expect(await read(first)).toBe(401);
     expect(await read(second)).toBe(200);
     const otherList = await call('api.keys.list', {}, 'workspace=B');
@@ -248,14 +281,14 @@ it('installs the public entries and exercises the page against durable credentia
     expect(JSON.parse(otherText).result.keys).toEqual([]);
     for (const method of ['api.keys.rotate', 'api.keys.revoke']) {
       const denied = await call(method, { id }, 'workspace=B');
-      expect(((await denied.json()) as { error?: unknown }).error).toBeDefined();
+      expect(await denied.json()).toMatchObject({ error: { data: { weftCode: 'Forbidden' } } });
     }
     const deniedIssue = await call('api.keys.issue', {
       label: 'bad',
       subject: 'service',
       scopes: ['equipment:write'],
     });
-    expect(((await deniedIssue.json()) as { error?: unknown }).error).toBeDefined();
+    expect(await deniedIssue.json()).toMatchObject({ error: { data: { weftCode: 'Forbidden' } } });
     for (const method of ['api.keys.issue', 'api.keys.rotate', 'api.keys.revoke']) {
       const denied = await call(method, {}, 'workspace=A', 'bad');
       expect(denied.status).toBe(403);
@@ -264,10 +297,7 @@ it('installs the public entries and exercises the page against durable credentia
     await inspect(first);
     await inspect(second);
     await page.getByRole('button', { name: 'Change authority' }).click();
-    const revokeButton = page
-      .getByRole('listitem')
-      .filter({ hasText: replacementId })
-      .getByRole('button', { name: 'Revoke' });
+    const revokeButton = row('Active').getByRole('button', { name: 'Revoke' });
     await revokeButton.click();
     await page
       .getByRole('dialog', { name: 'Revoke sync' })
@@ -289,7 +319,8 @@ it('installs the public entries and exercises the page against durable credentia
     expect(finalList).not.toContain(second);
     const beforeWrites = writes;
     const beforeReads = reads;
-    const beforeRows = await page.getByRole('listitem').count();
+    await row('Revoked').waitFor();
+    const beforeRows = await page.locator('.key-list > li').count();
     await page.evaluate(() =>
       (
         window as typeof window & { loseNextSettingsResponse: () => void }
@@ -297,13 +328,39 @@ it('installs the public entries and exercises the page against durable credentia
     );
     await issue();
     await page
-      .getByText('The outcome is uncertain. Check the refreshed list before trying again.')
+      .getByText('“sync” may or may not have been issued. Check the list before you try again.')
       .waitFor();
-    await page.getByRole('listitem').nth(beforeRows).waitFor();
+    await page.locator('.key-list > li').nth(beforeRows).waitFor();
     expect(writes).toBe(beforeWrites + 1);
     expect(reads).toBe(beforeReads + 1);
     await inspect(first);
     await inspect(second);
+
+    // Beside a name that wraps, on an active and a retiring key, the row's buttons keep the height
+    // they have beside a short one.
+    cutoff = clock + day;
+    const long = 'Weekly inventory report for the accounts team at north depot';
+    const added = await call('api.keys.issue', {
+      label: long,
+      subject: 'service',
+      scopes: ['equipment:read'],
+    });
+    const { result } = (await added.json()) as { result: { id: string } };
+    await call('api.keys.rotate', { id: result.id });
+    await page.reload();
+    await page
+      .getByRole('button', { name: `Revoke ${long}` })
+      .nth(1)
+      .waitFor();
+    for (const width of [320, 390, 640, 768, 1024, 1100, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const heights = await page
+        .locator('.key-actions button')
+        .evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().height));
+      expect(heights.length).toBeGreaterThan(3);
+      expect({ width, heights: [...new Set(heights)] }).toEqual({ width, heights: [heights[0]!] });
+      expect(heights[0]).toBeLessThan(40);
+    }
   } finally {
     await browser?.close();
     await server.stop(true);
