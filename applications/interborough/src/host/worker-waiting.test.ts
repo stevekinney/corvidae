@@ -5,7 +5,7 @@
  */
 import { ANONYMOUS_LOCAL_OWNER, modelWorkflowId } from '@lostgradient/bureau';
 import { waitUntil } from '@lostgradient/testing/wait-until';
-import { taskLedgerKey } from '@lostgradient/weft';
+import { decode, taskLedgerKey } from '@lostgradient/weft';
 import { afterAll, afterEach, beforeAll, describe, expect, spyOn, test } from 'bun:test';
 
 import { barrier, type Peer } from './worker-enrollment.test-support.ts';
@@ -20,7 +20,15 @@ import {
   type ModelWorld,
 } from './worker-model-step.test-support.ts';
 import { pairedPeer } from './worker-presence.test-support.ts';
-import { ask, createTurns, MOST, shown, TURNS, waitingFor } from './worker-waiting.test-support.ts';
+import {
+  ask,
+  createTurns,
+  MOST,
+  RENEWAL,
+  shown,
+  TURNS,
+  waitingFor,
+} from './worker-waiting.test-support.ts';
 import { failureText, type WorkerFailureCode } from './worker-words.ts';
 
 const LABEL = 'Studio desktop';
@@ -69,13 +77,14 @@ async function connected(own: Peer, answer?: (call: Call) => Promise<unknown>) {
   return held;
 }
 
-/** Drains a connected Worker, or takes it back, as an operator does. */
-function drain(own: Peer, method: 'drain' | 'resume' = 'drain'): void {
-  const { registry } = world.host().server;
-  if (method === 'drain')
-    registry.markWorkerDraining(own.installationId, { updatedAt: world.clock.now() });
-  else registry.clearWorkerDrain(own.installationId);
-  world.steps().changed();
+/** Drains a connected Worker, or takes it back, as an operator does. Nobody is told. */
+const operate = (own: Peer, method: 'drain' | 'resume') =>
+  ask(world, `weft.workers.${method}`, { workerId: own.installationId });
+
+/** The same, and the host then looks, as it does each time it renews its lease. */
+async function drain(own: Peer, method: 'drain' | 'resume' = 'drain'): Promise<void> {
+  await operate(own, method);
+  world.tick(RENEWAL);
 }
 
 /** The Worker holds one run's task, and a second run's is queued behind it, never taken. */
@@ -190,11 +199,11 @@ describe('what a run says while it waits', () => {
   test('for a Worker that is draining, before there is a task', async () => {
     const own = await paired();
     const { calls } = await connected(own);
-    drain(own);
+    await drain(own);
     const run = await asked();
     expect(await waitingFor(world, run, 'worker-offline')).toBe(OFFLINE);
     expect(await outcomeOf(run)).toBeNull();
-    drain(own, 'resume');
+    await drain(own, 'resume');
     expect(await world.ending(run)).toMatchObject({ content: 'Four.' });
     expect(calls).toHaveLength(1);
   });
@@ -205,7 +214,7 @@ describe('what a run says while it waits', () => {
     expect(await shown(world, first)).not.toHaveProperty('waiting');
     // Nobody counts the time of a Worker that is there.
     expect(turns.counting()).toBe(0);
-    drain(own);
+    await drain(own);
     expect(await waitingFor(world, run, 'worker-offline')).toBe(OFFLINE);
     worker[Symbol.dispose]();
     expect(await waitingFor(world, run, 'worker-offline')).toBe(OFFLINE);
@@ -222,7 +231,7 @@ describe('what a run says while it waits', () => {
     const back = await connected(own);
     await claim.entered;
     expect(await waitingFor(world, run, 'worker-busy')).toBe(DISCONNECTED);
-    drain(own);
+    await drain(own);
     expect(await waitingFor(world, run, 'worker-offline')).toBe(DISCONNECTED);
 
     await turns.pass(TURNS);
@@ -231,7 +240,7 @@ describe('what a run says while it waits', () => {
     expect(await recorded(run)).toMatchObject({ reason: 'ambiguous' });
     // The Worker takes work again, and the step is none of it.
     claim.release();
-    drain(own, 'resume');
+    await drain(own, 'resume');
     expect(await world.ending(await asked('A later one?'))).toMatchObject({ content: 'Four.' });
     expect(await ledgerOf(run)).toEqual(['terminal']);
     expect([calls.length, back.calls.length]).toEqual([1, 1]);
@@ -259,7 +268,7 @@ describe('ten minutes without the Worker', () => {
     'end a queued step that no Worker took, with the Worker %s, and not the one it holds',
     async (how) => {
       const { own, worker, calls, answer, first, run } = await busy();
-      if (how === 'draining') drain(own);
+      if (how === 'draining') await drain(own);
       else worker[Symbol.dispose]();
       await turns.pass(TURNS);
       expect(await world.ending(run)).toEqual({ status: 'completed', error: EXPIRED });
@@ -294,6 +303,74 @@ describe('ten minutes without the Worker', () => {
     expect(await ledgerOf(run)).not.toEqual(['terminal']);
     expect(calls).toHaveLength(1);
     answer.release();
+  });
+
+  test('begin again when the Worker came and left between two looks', async () => {
+    const own = await paired();
+    const run = await asked();
+    await turns.pass(MOST);
+    // Everybody who looks reads the rows now, and answers once the Worker was there and left.
+    const reads = Array.from({ length: 3 }, () => world.seams.hold('read', 'presence:'));
+    cleanups.push(...reads.map(({ release }) => release));
+    const changes = spyOn(world.steps(), 'changed');
+    cleanups.push(() => changes.mockRestore());
+    world.tick(RENEWAL);
+    await Promise.all(reads.map(({ entered }) => entered));
+    changes.mockClear();
+    const { worker, calls } = await connected(own);
+    worker[Symbol.dispose]();
+    await waitUntil(() => changes.mock.calls.length > 1, { message: 'the Worker to leave' });
+    await turns.anew(() => reads.forEach(({ release }) => release()));
+
+    await turns.pass(TURNS - 1);
+    expect(await shown(world, run)).toMatchObject({ waiting: { message: OFFLINE } });
+    await turns.pass(1);
+    expect(await world.ending(run)).toEqual({ status: 'completed', error: EXPIRED });
+    expect(calls).toEqual([]);
+  });
+
+  test('begin again when a drain was taken back and made again between two looks', async () => {
+    const { own, calls, run } = await busy();
+    await drain(own);
+    await turns.pass(MOST);
+    await operate(own, 'resume');
+    await operate(own, 'drain');
+    await turns.anew(() => world.tick(RENEWAL));
+
+    await turns.pass(TURNS - 1);
+    expect(await shown(world, run)).toMatchObject({ waiting: { message: OFFLINE } });
+    await turns.pass(1);
+    expect(await world.ending(run)).toEqual({ status: 'completed', error: EXPIRED });
+    expect(calls).toHaveLength(1);
+  });
+
+  test.each([
+    ['go on when it leaves while it drains', false, TURNS - MOST],
+    ['begin again when it leaves after its drain was taken back', true, TURNS],
+  ])('%s', async (_name, takenBack, left) => {
+    const { own, worker, calls, run } = await busy();
+    await drain(own);
+    await turns.pass(MOST);
+    const leave = async () => {
+      worker[Symbol.dispose]();
+      await waitUntil(async () => {
+        const workers = await world.list('local');
+        const { presence } = workers.find((each) => each.installationId === own.installationId)!;
+        return presence?.state === 'offline';
+      });
+    };
+    if (takenBack) {
+      await operate(own, 'resume');
+      await turns.anew(leave);
+    } else {
+      await leave();
+    }
+
+    await turns.pass(left - 1);
+    expect(await shown(world, run)).toMatchObject({ waiting: { message: OFFLINE } });
+    await turns.pass(1);
+    expect(await world.ending(run)).toEqual({ status: 'completed', error: EXPIRED });
+    expect(calls).toHaveLength(1);
   });
 
   test('are each step’s own', async () => {
@@ -500,6 +577,43 @@ describe('a step that may have been sent never says that nothing was', () => {
     expect(calls.length).toBeGreaterThan(0);
   });
 
+  test('when the store refuses its answer, and an operator has the task tried again', async () => {
+    const own = await paired();
+    const answer = barrier();
+    cleanups.push(answer.release);
+    const { worker, calls } = await connected(own, async () => {
+      await answer.pause();
+      return completed('The paid answer.');
+    });
+    const run = await asked();
+    await answer.entered;
+    // The write that would keep the answer, and nothing else, is refused until Weft gives up.
+    const storage = world.storage();
+    const commit = storage.conditionalBatch!.bind(storage);
+    const refusing = spyOn(storage, 'conditionalBatch').mockImplementation(
+      async (conditions, operations) => {
+        const ends = operations.some(
+          (operation) =>
+            operation.type === 'put' &&
+            operation.key.startsWith('task-ledger:') &&
+            (decode(operation.value) as { state?: string }).state === 'terminal',
+        );
+        return ends ? false : commit(conditions, operations);
+      },
+    );
+    cleanups.push(() => refusing.mockRestore());
+    answer.release();
+    const dead = await taskIn(world, run, 'deadLettered');
+    refusing.mockRestore();
+    worker[Symbol.dispose]();
+    await ask(world, 'weft.tasks.deadletters.retry', { operationId: dead.operationId });
+
+    expect(await waitingFor(world, run, 'worker-offline')).toBe(DISCONNECTED_OFFLINE);
+    await turns.pass(TURNS);
+    expect(await world.ending(run)).toEqual({ status: 'completed', error: LOST });
+    expect(calls).toHaveLength(1);
+  });
+
   test('when somebody cancels a task its Worker holds, in the words of the limit', async () => {
     const { run, first } = await busy();
     const [held] = await tasksOf(world, first);
@@ -684,10 +798,10 @@ describe('Retry (COR-3702)', () => {
     const { tasks } = await ask(world, 'bureau.tasks.list', { parentRunId: runId });
     const [child] = tasks as { id: string }[];
     await taskIn(world, child!.id, 'queued');
-    drain(own);
+    await drain(own);
     await turns.pass(TURNS);
     await stands('failed');
-    drain(own, 'resume');
+    await drain(own, 'resume');
 
     await ask(world, 'bureau.workflows.runs.retry', { runId });
     answer.release();
@@ -769,6 +883,75 @@ test('a restart of the host begins the ten minutes again', async () => {
   await own.pass(TURNS - MOST);
   expect(await other.ending(run)).toEqual({ status: 'completed', error: EXPIRED });
   expect(await tasksOf(other, run)).toEqual([]);
+});
+
+describe('a restart after which the agent has another Worker', () => {
+  /** A step queued for A, whose Worker left, at a host that starts again with the agent on B. */
+  async function rebound() {
+    const own = createTurns();
+    const other = await modelWorld({ timers: own.timers });
+    cleanups.push(other.close);
+    const a = await pairedPeer(other, 'local', 'Worker A');
+    const b = await pairedPeer(other, 'local', 'Worker B');
+    other.choose(a);
+    const answer = barrier();
+    cleanups.push(answer.release);
+    const held = await modelWorker(other, a, answer.pause, { concurrency: 1 });
+    cleanups.push(() => held.worker[Symbol.dispose]());
+    const first = await other.ask();
+    await answer.entered;
+    const run = await other.ask('And this?');
+    await taskIn(other, run, 'queued');
+    held.worker[Symbol.dispose]();
+    await other.host().bureau.tasks.cancel(first);
+    await other.restart(undefined, async () => other.choose(b));
+    const { installationId, connection, billing } = WORKER(a);
+    return {
+      own,
+      other,
+      a,
+      b,
+      run,
+      named: { installationId, connection, billing },
+      recorded: () => other.host().bureau.internals.taskRegistry.workerOf(run),
+    };
+  }
+  const WAITS_FOR_A =
+    "Waiting for Worker A. Start the Worker on Interborough's computer. Nothing has been sent.";
+
+  test('a step sent to one that is away ends at its limit, though the other is there', async () => {
+    const { own, other, b, run, named, recorded } = await rebound();
+    const { worker, calls } = await modelWorker(other, b);
+    cleanups.push(() => worker[Symbol.dispose]());
+    expect(await waitingFor(other, run, 'worker-offline')).toBe(WAITS_FOR_A);
+    expect(await recorded()).toEqual(named);
+    await own.pass(TURNS);
+    expect(await other.ending(run)).toEqual({ status: 'completed', error: EXPIRED });
+    expect(JSON.stringify(await shown(other, run))).toContain("Worker A didn't connect");
+    expect(await recorded()).toEqual({ ...named, reason: 'worker-wait-expired' });
+    expect(calls).toEqual([]);
+  });
+
+  test('a step sent to one that comes back in time is sent once, though the other is away', async () => {
+    const { own, other, a, run, named, recorded } = await rebound();
+    expect(await waitingFor(other, run, 'worker-offline')).toBe(WAITS_FOR_A);
+    await own.pass(MOST);
+    const answer = barrier();
+    cleanups.push(answer.release);
+    const { worker, calls } = await modelWorker(other, a, async () => {
+      await answer.pause();
+      return completed('From A.');
+    });
+    cleanups.push(() => worker[Symbol.dispose]());
+    await answer.entered;
+    // Nobody counts the absence of the other one.
+    await waitUntil(() => own.counting() === 0, { message: 'the count to end' });
+    expect(await recorded()).toEqual(named);
+    answer.release();
+    expect(await other.ending(run)).toEqual({ status: 'completed', content: 'From A.' });
+    expect(calls).toHaveLength(1);
+    expect(await recorded()).toEqual(named);
+  });
 });
 
 test('no row of the ledger is left that a Worker could take', async () => {

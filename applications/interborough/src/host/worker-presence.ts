@@ -78,8 +78,11 @@ export type WorkerPresenceView = z.infer<typeof workerPresenceSchema>;
 export type WorkerStandingNow = {
   /** `connected` also while it is at another host, whose row can't say that it is draining. */
   readonly state: WorkerPresenceView['state'];
-  /** Another value once another session began. It says nothing else. */
-  readonly session: string;
+  /**
+   * Another value once the Worker was there in between: another session began, or a drain was taken
+   * back. It says nothing else.
+   */
+  readonly absence: string;
 };
 
 /** One socket a Worker asked for: made before its key is checked, so a withdrawal ends it too. */
@@ -138,6 +141,8 @@ export function createWorkerPresence(options: WorkerPresenceOptions) {
   const lastSeen = new Map<string, Seen>();
   /** How many sessions of each installation began here. */
   const begun = new Map<string, number>();
+  /** When the drain began under which the last session of each installation ended here, if any. */
+  const endedUnder = new Map<string, number | undefined>();
   /** The last write of each installation's row, which the next one follows. */
   const writes = new Map<string, Promise<void>>();
   let closed = false;
@@ -233,6 +238,7 @@ export function createWorkerPresence(options: WorkerPresenceOptions) {
     if (open?.size === 0) sessions.delete(installationId);
     // A reconnect can register before the socket it replaces closes, and is what counts then.
     if (!session.registered || sessionsOf(installationId).some(isRegistered)) return;
+    endedUnder.set(installationId, options.registry()?.workerDrainStartedAt(installationId));
     recordEnd(installationId, {
       lastSeenAt: now(),
       connections: lastSeen.get(installationId)?.connections ?? [],
@@ -430,15 +436,21 @@ export function createWorkerPresence(options: WorkerPresenceOptions) {
   }
 
   /**
-   * Whether the Worker is there, and which of its sessions was the latest (COR-3671). Somebody who
-   * counts how long it has been away sees by the second that it came back, however briefly.
+   * Whether the Worker is there, and which absence this is if it isn't (COR-3671). Somebody who
+   * counts how long it has been away sees by the second that it came back, however briefly: a
+   * session that began, or a drain that began later than the one it was away under.
    */
   async function standingOf(installationId: string): Promise<WorkerStandingNow> {
     const seenOf = await readSeen({ report: false });
     const { state, seen } = seenOf(installationId);
     // One seen later than this host saw any was at another host.
     const elsewhere = seen === lastSeen.get(installationId) ? '' : (seen?.lastSeenAt ?? '');
-    return { state, session: `${begun.get(installationId) ?? 0}/${elsewhere}` };
+    // A Worker that leaves during a drain is still away for the same reason, and since then.
+    const drained =
+      state === 'draining'
+        ? options.registry()?.workerDrainStartedAt(installationId)
+        : endedUnder.get(installationId);
+    return { state, absence: [begun.get(installationId) ?? 0, elsewhere, drained ?? ''].join('/') };
   }
 
   return {

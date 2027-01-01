@@ -11,16 +11,20 @@ const TURN = 10_000;
 export const TURNS = 60;
 /** Nine of the ten minutes. */
 export const MOST = 54;
+/** How often a host renews the lease of its process, and then looks at its Workers again. */
+export const RENEWAL = 10_000;
 
 /** The timers of a host, of which those that count a wait go off when a test says so. */
 export function createTurns() {
   const real = createDefaultRuntimeServices().timers;
   const counted = new Set<object>();
+  let begun = 0;
   const timers: typeof real = {
     ...real,
     setTimeout: (run, milliseconds) => {
       if (milliseconds !== TURN) return real.setTimeout(run, milliseconds);
       const handle = { run };
+      begun += 1;
       counted.add(handle);
       return handle;
     },
@@ -32,6 +36,12 @@ export function createTurns() {
     timers,
     /** How many waits are counted now. */
     counting: () => counted.size,
+    /** Does `change`, and waits until a wait is counted anew for it, in place of the turn before. */
+    async anew(change: () => unknown): Promise<void> {
+      const before = begun;
+      await change();
+      await waitUntil(() => begun > before, { message: 'the wait to be counted anew' });
+    },
     /** Lets `turns` turns pass, each once the one before it was looked at. */
     async pass(turns: number): Promise<void> {
       for (let turn = 0; turn < turns; turn += 1) {

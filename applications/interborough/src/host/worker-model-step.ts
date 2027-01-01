@@ -235,10 +235,12 @@ export type WorkerModelStepHost = {
   readonly cancelQueuedTask: WeftServer['cancelQueuedTask'];
   /** Counts how long a Worker has been away. */
   readonly timers: Pick<RuntimeServices['timers'], 'setTimeout' | 'clearTimeout'>;
-  /** Whether the Worker is there now, and which of its sessions was the latest. */
+  /** Whether the Worker is there now, and which absence this is if it isn't. */
   readonly standingOf: (installationId: string) => Promise<WorkerStandingNow>;
   /** Whether an API key set the run off, whoever the key belongs to. */
   readonly startedByKey: (runId: string) => Promise<boolean>;
+  /** Tells whoever shows a run that what it waits for its Worker for changed, and nothing else. */
+  readonly waitChanged: (runId: string) => void;
   /** Writes which Worker a run uses with the run, and why it failed there, if it did. */
   readonly recordWorker: (runId: string, worker: RunWorker) => Promise<void>;
   /** The `active` pairing, or `undefined` for none. Rejects when the row can't be read. */
@@ -468,8 +470,9 @@ async function currentTask(
     if (row.workflowId !== workflowId) continue;
     const attempt = Number(row.operationId.slice(row.operationId.lastIndexOf(':') + 1));
     if (latest !== undefined && latest.attempt > attempt) continue;
-    // Weft keeps `startedAt` when it queues a task again. A retry's task starts without one.
-    const taken = attempt !== 1 || row.startedAt !== undefined;
+    // Weft keeps `startedAt` when it queues a task again. A retry's task starts without one, and so
+    // does a dead letter that an operator queues again, whose attempts go on from the last one.
+    const taken = attempt !== 1 || row.startedAt !== undefined || Number(row.attempt) > 1;
     // Weft names no attempt in the record of a task that it canceled in the queue.
     const canceledUntaken =
       attempt === 1 &&
@@ -504,7 +507,8 @@ async function storedWorkflow(storage: Pick<Storage, 'get'>, workflowId: string)
 /** A step that an agent asks for here, from its first look until it is answered or has failed. */
 type AskedStep = {
   readonly workflowId: string;
-  readonly installationId: string;
+  /** The Worker it is for: the one its request names, once there is a request. */
+  installationId: string;
   /** Whether its workflow was asked for. Before, nothing of it exists and nothing was sent. */
   started: boolean;
   /** Whether it waited too long before that, so that its workflow is never asked for. */
@@ -597,7 +601,7 @@ export function createWorkerModelSteps() {
   ): Promise<void> {
     const ended = Promise.withResolvers<void>();
     over.addEventListener('abort', () => ended.resolve(), { once: true });
-    /** The absence that is counted, by the session before it. */
+    /** The absence that is counted. */
     let counted: string | undefined;
     let left: number = LIMIT.turns;
     let timer: { readonly done: Promise<'turn'>; readonly stop: () => void } | undefined;
@@ -619,8 +623,8 @@ export function createWorkerModelSteps() {
       if (now?.state === 'connected') {
         counted = undefined;
         stopTurn();
-      } else if (now !== undefined && now.session !== counted) {
-        counted = now.session;
+      } else if (now !== undefined && now.absence !== counted) {
+        counted = now.absence;
         left = LIMIT.turns;
         stopTurn();
       } else if (now !== undefined && left === 0) {
@@ -779,6 +783,18 @@ export function createWorkerModelSteps() {
     return proven.input;
   }
 
+  /** The Worker that a stored step was sent to, by its signed input, or `undefined` without proof. */
+  function workerOf(host: WorkerModelStepHost, state: WorkflowState | null): RunWorker | undefined {
+    const claim = state === null ? undefined : provenStep(host.signingKey, state)?.input.claim;
+    return (
+      claim && {
+        installationId: claim.installationId,
+        connection: claim.connection.reference.id,
+        billing: claim.billingIntent,
+      }
+    );
+  }
+
   /**
    * Ends the workflow of a step that fails, before its run hears of it. Nothing stored says that a
    * step has failed, so this can't wait for the rule. When it can't be ended now, the rule ends it
@@ -878,10 +894,8 @@ export function createWorkerModelSteps() {
     if (runId === undefined) throw new WorkerModelStepError('worker-not-only-yours');
     const canceled = cancellation(signal);
     const host = await Promise.race([ready.promise, canceled]);
-    const { installationId } = choice;
     const workflowId = modelWorkflowId(runId, index);
     const task = taskOf(context, choice.model);
-    const worker = { installationId, connection: choice.connection, billing: choice.billing };
     // A run says which Worker it uses all the same when that can't be written now.
     const record = (written: RunWorker) => host.recordWorker(runId, written).catch(() => {});
 
@@ -907,32 +921,40 @@ export function createWorkerModelSteps() {
     // whether the Worker is there, was removed or never was.
     if (before === null && (await known(() => host.startedByKey(runId))))
       throw new WorkerModelStepError('worker-key-run');
+    // A step that was sent stays with the Worker it was sent to, whichever its agent has by now.
+    let worker = workerOf(host, before) ?? {
+      installationId: choice.installationId,
+      connection: choice.connection,
+      billing: choice.billing,
+    };
     await Promise.race([record(worker), canceled]);
 
     const step: AskedStep = {
       workflowId,
-      installationId,
+      installationId: worker.installationId,
       started: before !== null,
       expired: gaveUp.get(runId) === workflowId,
     };
     askedSteps.set(runId, step);
     const answered = new AbortController();
+    void announceWait(host, runId, answered.signal);
     const expiry = Promise.withResolvers<never>();
     // Raced, and left behind by whoever won.
     expiry.promise.catch(() => {});
-    let counting: Promise<void> | undefined;
+    let counting: { readonly of: string; readonly stop: AbortController } | undefined;
     /** Counts from the step's first wait on, for its Worker or for its answer. */
     const startCounting = () => {
-      counting ??= countAbsence(
-        host,
-        installationId,
-        AbortSignal.any([answered.signal, halted.signal]),
-        async () => {
-          if (step.started) return giveUpOn(host, workflowId);
-          step.expired = true;
-          expiry.reject(new WorkerModelStepError(EXPIRED));
-        },
-      );
+      const of = step.installationId;
+      if (counting?.of === of) return;
+      counting?.stop.abort();
+      const stop = new AbortController();
+      counting = { of, stop };
+      const over = AbortSignal.any([stop.signal, answered.signal, halted.signal]);
+      void countAbsence(host, of, over, async () => {
+        if (step.started) return giveUpOn(host, workflowId);
+        step.expired = true;
+        expiry.reject(new WorkerModelStepError(EXPIRED));
+      });
     };
     try {
       return await answeredStep(before ?? (await begin()));
@@ -948,6 +970,13 @@ export function createWorkerModelSteps() {
     async function answeredStep(sent: WorkflowState): Promise<GenerateResponse> {
       try {
         const input = same(host, sent, choice, task);
+        const asked = workerOf(host, sent);
+        // Somebody else sent it meanwhile, to another Worker than this agent has here.
+        if (asked !== undefined && !Bun.deepEquals(asked, worker)) {
+          worker = asked;
+          step.installationId = asked.installationId;
+          await Promise.race([record(worker), canceled]);
+        }
         startCounting();
         const ended = await outcomeOf(host, input, canceled);
         const response = await responseTo(host, workflowId, ended, input.claim.billingIntent);
@@ -1049,6 +1078,33 @@ export function createWorkerModelSteps() {
     return { reason, code: away ? 'waiting-offline' : 'waiting-busy', startable };
   }
 
+  /**
+   * Says that a run's wait began, changed or ended, once for each, while its step is asked for. It
+   * is said after {@link waitOf} answers it, so whoever reads the run then finds it.
+   */
+  async function announceWait(
+    host: WorkerModelStepHost,
+    runId: string,
+    answered: AbortSignal,
+  ): Promise<void> {
+    const over = AbortSignal.any([answered, halted.signal]);
+    const ended = Promise.withResolvers<void>();
+    over.addEventListener('abort', () => ended.resolve(), { once: true });
+    let said: WorkerWait | undefined;
+    while (!over.aborted) {
+      const change = turn.promise;
+      // What can't be read now is looked at again.
+      const now = await waitOf(runId).catch(() => said);
+      if (over.aborted) break;
+      if (!Bun.deepEquals(now, said)) {
+        said = now;
+        host.waitChanged(runId);
+      }
+      await Promise.race([change, ended.promise]);
+    }
+    if (said !== undefined && !halted.signal.aborted) host.waitChanged(runId);
+  }
+
   function changed(): void {
     const { resolve } = turn;
     turn = Promise.withResolvers();
@@ -1065,9 +1121,12 @@ export function createWorkerModelSteps() {
         generate(choice, context),
     /** The host has started. Until then every step waits. */
     attach(host: WorkerModelStepHost): void {
-      host.engine.addEventListener('activity:remote-queued', ({ workflowId }) => {
-        if (workflowId.startsWith(`${MODEL_WORKFLOW_TYPE}:`)) changed();
-      });
+      const moved = ({ workflowId }: { readonly workflowId: string | undefined }) => {
+        if (workflowId?.startsWith(`${MODEL_WORKFLOW_TYPE}:`) === true) changed();
+      };
+      host.engine.addEventListener('activity:remote-queued', moved);
+      // A Worker took a step's task, so nothing waits for it any more.
+      host.engine.addEventListener('task:attempt-transition', moved);
       // A run that was canceled here, so that its step needn't wait for the next look.
       host.engine.addEventListener('workflow:cancelled', changed);
       const over = ({ workflowId }: { readonly workflowId: string }) => gaveUp.delete(workflowId);

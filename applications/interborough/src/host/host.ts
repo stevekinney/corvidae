@@ -2816,6 +2816,7 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       offersOf: workers.presence.offersOf,
       standingOf: workers.presence.standingOf,
       peopleOf: connectionGate.peopleOf,
+      waitChanged: (runId) => hostEvents.publish('run.wait-changed', { runId }),
     });
     engineUpstream?.({ url: server.url, key });
     // Both catalogs are known here. A name they both define stops the host from starting.
