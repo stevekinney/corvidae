@@ -1,0 +1,44 @@
+{
+  "issue": "COR-3748",
+  "branch": "steve/cor-3748-writes-outlive-page",
+  "checkedAt": "e3ccef96c3e55b2e987c6b8fe5cc932bc88e47d1",
+  "briefVersion": "853aaaf3aaee",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "leave-with-a-change-on-its-way.spec.ts: 'is off when the page is left by a link, a reload, a closed tab before the answer' for an agent file and for a code agent. 6 of 6 dropped on ebe7b52802 and pass on the branch, in Chromium, Firefox and WebKit."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "Same spec: 'asks before the page is left by ... while it waits behind the change that allowed the tool' (3), '... while a save too large to outlive it is unanswered', 'the Access tab says what leaving does while a change waits'; agent-access.test.ts 'leaving the tab while a change is on its way'."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "Same spec: the Undo of a hook's switch, of a revert in Settings, of a skipped run of an agent's schedule and of a code schedule, three ways each. 12 of 12 dropped on ebe7b52802 and pass on the branch, in the three engines."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "Same spec: one body per held change, and two different version hashes for the two saves of the waiting case; agent-access.test.ts."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "The refusal tests in agent-access.test.ts, settings-revert.test.ts, hooks-page.test.ts and schedule-writes.test.ts pass unchanged."
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "The two tables in the pull request."
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "Comments in lib/write-guard.ts and write-guard.test.ts; listener order measured in the three engines."
+    }
+  ]
+}
