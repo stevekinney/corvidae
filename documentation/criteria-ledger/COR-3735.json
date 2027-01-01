@@ -1,7 +1,7 @@
 {
   "issue": "COR-3735",
   "branch": "steve/cor-3735-launch-write",
-  "checkedAt": "fbab00c75878c93651b15f86990f02fda582f9b4",
+  "checkedAt": "7cec79ee7091a8c9c4d9014a89f4c6615f02e2f8",
   "briefVersion": "5a3838735e6f",
   "status": "READY",
   "criteria": [
@@ -23,12 +23,12 @@
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "lost-launch.test-support.ts on both stores: a next host after a stop, another host that starts, and one that is open. Already held on main: a continuation that goes on in the next host, refused or landed, one that another host has after a refused write, and a first message that the next host takes up after it landed. The other two-host and restart cases fail over main's product code. 'is left to a host that takes it up between the look at its claim and the cancel' covers the cancel of a lost launch against a host that takes the run up, for a continuation and a first message."
+      "evidence": "lost-launch.test-support.ts on both stores: a next host after a stop, another host that starts, and one that is open. Already held on main: a continuation that goes on in the next host, refused or landed, one that another host has after a refused write, and a first message that the next host takes up after it landed. The other two-host and restart cases fail over main's product code. 'is left to a host that takes it up between the look at its claim and the cancel' covers the cancel of a lost launch against a host that takes the run up, for a continuation and a first message. 'is answered by its first host when the one that took it up is killed / shut down in the middle of it', for a continuation and a first message: the first host takes the run back, reads COMPLETED, and an open stream hears it; without the repair it stays WORKING. 'fails the task in the next host when its host stops right after it canceled the run' and 'ends as canceled when a host that stops says so while the launch is undecided' each fail without their rule. prepared-run-recovery.test.ts, 'opens, reports the run and leaves it as it was when who holds it cannot be read'."
     },
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "lost-launch.test-support.ts on both stores: 'is found gone by a host that stalled, while the next one takes the run off' reads WORKING where main's product code reads CANCELED; 'is found gone by a host that stalled, once a host that was open has gone on', under automatic and manual maintenance, and 'fails the task once when a host that stalled finds its run canceled' for a first message fail over main's product code, which stores the engine's text. 'is left to the host that stalled when that launches it before the cancel of one that was open' and '... before the cancel of one that starts', for a continuation and a first message, end COMPLETED; with a cancel without a condition they end CANCELED or FAILED. conditional-cancel.test-support.ts in Weft holds the condition itself on both stores."
+      "evidence": "lost-launch.test-support.ts on both stores: 'is found gone by a host that stalled, while the next one takes the run off' reads WORKING where main's product code reads CANCELED; 'is found gone by a host that stalled, once a host that was open has gone on', under automatic and manual maintenance, and 'fails the task once when a host that stalled finds its run canceled' for a first message fail over main's product code, which stores the engine's text. 'is left to the host that stalled when that launches it before the cancel of one that was open' and '... before the cancel of one that starts', for a continuation and a first message, end COMPLETED; with a cancel without a condition they end CANCELED or FAILED. conditional-cancel.test-support.ts in Weft holds the condition itself on both stores. conditional-cancel.test-support.ts also holds, for the ownership modes none, lease and workflow-lease, that a sleeping run and a run in a step go on to their normal end after 'changed'; without the repair both hang under none."
     },
     {
       "id": "AC6",
