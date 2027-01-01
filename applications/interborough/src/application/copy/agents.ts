@@ -54,6 +54,12 @@ export const AGENT_SETUP_COPY = {
   },
 } as const;
 
+/** How a save went wrong at the server: the status it answered with, or that it did not answer. */
+const serverFailure = (status: number | undefined): string =>
+  status === undefined
+    ? 'Interborough didn’t answer.'
+    : `The server answered with an error (${String(status)}).`;
+
 /** The words the agent editor uses outside its view states (`/agents/new`, `/agents/:agent/edit`). */
 export const AGENT_EDITOR_COPY = {
   createHeading: 'New agent',
@@ -122,9 +128,7 @@ export const AGENT_EDITOR_COPY = {
     saving: 'Saving…',
     /** The banner's text when the server failed a save (row 42w), or did not answer at all. */
     serverError: (status: number | undefined): string =>
-      status === undefined
-        ? 'Interborough didn’t answer. Nothing was changed. What you typed is still here.'
-        : `The server answered with an error (${String(status)}). Nothing was changed. What you typed is still here.`,
+      `${serverFailure(status)} Nothing was changed. What you typed is still here.`,
     /** What the form says when a save has had no answer for 15 seconds (row 14x). */
     timedOut: 'Couldn’t confirm the save. Your changes are still here.',
     tryAgain: 'Try again',
@@ -173,6 +177,16 @@ export const AGENT_EDITOR_COPY = {
     },
     /** The sticky bar's status for the version the agent is at (row 41y). */
     saved: (revision: number): string => `Saved, Version ${String(revision)}`,
+    /** The sticky bar after a save that was not made: that nothing was saved, and why (COR-3748). */
+    notSaved: {
+      because: (reason: string): string => `Not saved. ${reason}`,
+      /** The reason when the server failed the save, or did not answer at all. */
+      serverFailure,
+      changedElsewhere: 'Not saved. This agent changed outside Interborough.',
+      document: (name: string): string => `Not saved, because ${name} couldn’t be added.`,
+      /** Leads from the bar to what happened to the document. */
+      showDocument: 'Go to reference documents',
+    },
     /** The sticky bar says that the staged identifier still needs the ordinary Save. */
     pendingSave: (identifier: string, revision: number | undefined): string =>
       revision === undefined
@@ -233,6 +247,8 @@ export const AGENT_EDITOR_COPY = {
       /** The arriving row of a document on its way in (row 43b). */
       uploading: (name: string): string => `Adding ${name}`,
       cancelUpload: 'Cancel upload',
+      /** Where the document would stand, over why it could not be added (COR-3748). */
+      addFailed: (name: string): string => `Couldn’t add ${name}`,
       /** The sticky bar's status after Save while a document is on its way in (COR-3748). */
       saveWaits: 'Saves once the document is added',
       removeLabel: (path: string): string => `Remove ${path}`,

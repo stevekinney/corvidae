@@ -270,6 +270,15 @@
   let stale = $state(false);
   /** A write failed for a reason the person can act on, in the Bureau's words. */
   let failure = $state<{ readonly title: string; readonly message: string } | null>(null);
+  /** Why the last document could not be added, and whether a save waited for it (COR-3748). */
+  let documentFailure = $state<{
+    readonly title: string;
+    readonly message: string;
+    readonly name: string;
+    readonly heldSave: boolean;
+  } | null>(null);
+  /** The last save was not made; why, in the words of the bar, or `null` when a notice or field says it. */
+  let refusedSave = $state<{ readonly reason: string | null } | null>(null);
   /** A save had no answer within {@link SAVE_TIMEOUT_MS}, so the page stopped waiting (row 14x). */
   let timedOut = $state(false);
   let confirmingDelete = $state(false);
@@ -537,6 +546,25 @@
     return error instanceof HttpClientError ? error.status : undefined;
   }
 
+  /** Why a save was not made, as the bar says it; `null` for a fault a notice or a field explains. */
+  function reasonOf(fault: AgentFault, status: number | undefined): string | null {
+    if (fault.kind === 'forbidden') return copy.forbidden;
+    if (fault.kind === 'rejected') return fault.message;
+    return fault.kind === 'other' ? copy.edit.notSaved.serverFailure(status) : null;
+  }
+
+  /** What the bar says of a save that was not made, until one is or the reason is dismissed. */
+  const notSaved = $derived.by(() => {
+    if (timedOut) return copy.newAgent.timedOut;
+    if (stale) return copy.edit.notSaved.changedElsewhere;
+    if (documentFailure?.heldSave === true) {
+      return copy.edit.notSaved.document(documentFailure.name);
+    }
+    if (refusedSave === null) return undefined;
+    const { reason } = refusedSave;
+    return reason === null ? copy.try.notSavedYet : copy.edit.notSaved.because(reason);
+  });
+
   // The save in flight: its request, so a save that times out can be stopped, and its clock.
   let saveRequest: AbortController | undefined;
   let saveClock: ReturnType<typeof setTimeout> | undefined;
@@ -592,6 +620,8 @@
     },
     onMutate: () => {
       failure = null;
+      documentFailure = null;
+      refusedSave = null;
       timedOut = false;
       savedStillWaits = false;
       stopSaveClock();
@@ -614,6 +644,7 @@
       // A save the page stopped waiting for already says so; the abort is not a second failure.
       if (timedOut) return;
       const fault = agentFaultOf(error);
+      refusedSave = { reason: reasonOf(fault, statusOf(error)) };
       if (
         editor?.codex &&
         fault.kind === 'rejected' &&
@@ -697,6 +728,7 @@
     uploadAbort?.abort();
     uploadAbort = new AbortController();
     arrivingReference = file;
+    documentFailure = null;
     arrival = upload(file, uploadAbort.signal);
   }
 
@@ -765,9 +797,12 @@
     onError: (error, variables) => {
       // A cancel is the person's own choice, not a failure.
       if (variables.signal.aborted) return;
-      failure = {
-        title: copy.saveFailed,
+      const { name } = variables.file;
+      documentFailure = {
+        title: waitsForDocument ? copy.saveFailed : copy.edit.references.addFailed(name),
         message: error instanceof Error ? error.message : String(error),
+        name,
+        heldSave: waitsForDocument,
       };
     },
   }));
@@ -842,6 +877,7 @@
    */
   async function saveAfter(document: Promise<boolean>, form: AgentEditorState): Promise<void> {
     failure = null;
+    refusedSave = null;
     waitsForDocument = true;
     const follows = await document;
     waitsForDocument = false;
@@ -888,6 +924,8 @@
     }
     stale = false;
     failure = null;
+    documentFailure = null;
+    refusedSave = null;
     savedStillWaits = false;
     const catalogData = catalogResult.data;
     const detailData = detailResult.data;
@@ -1099,7 +1137,14 @@
 
   <!-- Above the form, so above the Name field: what typed is still in the form below (row 42w). -->
   {#if failure !== null}
-    <Alert variant="danger" dismissible onDismiss={() => (failure = null)}>
+    <Alert
+      variant="danger"
+      dismissible
+      onDismiss={() => {
+        failure = null;
+        refusedSave = null;
+      }}
+    >
       <p class="weft-agent-editor__alert-title">{failure.title}</p>
       <p class="weft-agent-editor__alert-body">{failure.message}</p>
     </Alert>
@@ -1282,6 +1327,9 @@
             {arrivingReference}
             onCancelReferenceUpload={cancelReferenceUpload}
             onAddReference={addReference}
+            {documentFailure}
+            onDismissDocumentFailure={() => (documentFailure = null)}
+            {notSaved}
           />
         {/key}
       </div>

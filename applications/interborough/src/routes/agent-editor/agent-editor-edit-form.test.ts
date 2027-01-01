@@ -20,6 +20,7 @@ import {
   installBureauStub,
   readyAgent,
   STUB_AGENT_DIRECTORY,
+  StubFault,
   type BureauStub,
 } from '~/src/lib/bureau-stub.test-support.ts';
 import { router } from '~/src/lib/router.svelte.ts';
@@ -532,7 +533,7 @@ describe('the reference documents (row 41t)', () => {
     readonly seen: Set<string>;
   }> {
     const agent = agentWith({ references: ['references/draft.md'] });
-    const calls = bureau({ agent });
+    const calls = bureau({ agent, versions: [versionFixture(4)] });
     const answerUpload = Promise.withResolvers<unknown>();
     const answerRead = Promise.withResolvers<void>();
     const view = mountEditor();
@@ -637,6 +638,33 @@ describe('the reference documents (row 41t)', () => {
     await waitFor(() => expect(updates()).toHaveLength(1));
   });
 
+  test('the bar says that nothing was saved and why when the document could not be added, and leads to it', async () => {
+    const { answerUpload, view } = await saveDuringUpload();
+    answerUpload.reject(new Error('The upload failed.'));
+
+    const status = view.getByTestId('agent-save-status');
+    await waitFor(() =>
+      expect(status.textContent?.trim()).toBe(editCopy.notSaved.document('draft.md')),
+    );
+    // The reason stands where the document would, once.
+    const reason = view.getByText('The upload failed.', { exact: false });
+    const documents = view.container.querySelector('#agent-reference-documents');
+    expect(documents?.contains(reason)).toBe(true);
+
+    await fireEvent.click(view.getByRole('button', { name: editCopy.notSaved.showDocument }));
+    expect(document.activeElement?.contains(reason)).toBe(true);
+    expect(documents?.contains(document.activeElement)).toBe(true);
+  });
+
+  test('a document that could not be added is named where it would stand, and the bar keeps to the changes', async () => {
+    const { answerUpload, view } = await uploadSecondDraft();
+    answerUpload.reject(new Error('The upload failed.'));
+
+    await view.findByText(editCopy.references.addFailed('draft.md'));
+    // Save was not pressed, and nothing else differs from what is saved.
+    expect(view.getByTestId('agent-save-status').textContent?.trim()).toBe(editCopy.saved(4));
+  });
+
   test('Save goes on without a document that is canceled', async () => {
     const { answerUpload, updates, view } = await saveDuringUpload();
     await fireEvent.click(view.getByRole('button', { name: editCopy.references.cancelUpload }));
@@ -715,6 +743,77 @@ describe('the sticky bar (row 41y)', () => {
       .getAllByRole('button')
       .map((button) => button.textContent?.trim());
     expect(labels).toEqual([copy.cancelAction, copy.saveAction]);
+  });
+
+  /** The editor of an agent at version 4 whose saves end as `answer` says. */
+  async function withSaves(answer: () => unknown) {
+    const calls = bureau({ versions: [versionFixture(4)] });
+    calls.on('bureau.agents.definitions.update', answer);
+    const view = mountEditor();
+    const description = await view.findByRole('textbox', { name: /^Description/ });
+    const status = () => view.getByTestId('agent-save-status');
+    const says = (words: string) => waitFor(() => expect(status().textContent?.trim()).toBe(words));
+    await says(editCopy.saved(4));
+    const save = () => fireEvent.click(view.getByRole('button', { name: copy.saveAction }));
+    return { calls, view, description, status, says, save };
+  }
+
+  test('says "Saved" only while the page holds what the agent is saved with', async () => {
+    const { description, says } = await withSaves(() => ({ id: 'researcher', hash: 'hash-2' }));
+    const before = (description as HTMLInputElement).value;
+    await type(description, 'Something else.');
+    await says(copy.try.notSavedYet);
+    await type(description, before);
+    await says(editCopy.saved(4));
+  });
+
+  for (const [failure, error, words] of [
+    [
+      'the server fails',
+      () => new StubFault('Internal', 500, 'The disk is full.'),
+      editCopy.notSaved.because(editCopy.notSaved.serverFailure(500)),
+    ],
+    [
+      'the server does not answer',
+      () => new TypeError('Failed to fetch'),
+      editCopy.notSaved.because(editCopy.notSaved.serverFailure(undefined)),
+    ],
+    [
+      'the host refuses',
+      () => faults.unprocessable('No such model.'),
+      editCopy.notSaved.because('No such model.'),
+    ],
+    [
+      'the agent was saved somewhere else',
+      () => faults.stale('hash-9'),
+      editCopy.notSaved.changedElsewhere,
+    ],
+  ] as const) {
+    for (const changed of [true, false]) {
+      test(`says that nothing was saved and why after a save that ${failure}, over ${changed ? 'a changed' : 'an unchanged'} form`, async () => {
+        const { description, says, save, status } = await withSaves(() => {
+          throw error();
+        });
+        if (changed) await type(description, 'Something else.');
+        await save();
+        await says(words);
+        expect(status().textContent).not.toContain(editCopy.saved(4));
+      });
+    }
+  }
+
+  test('keeps to the changes once the reason was dismissed', async () => {
+    const { view, description, says, save } = await withSaves(() => {
+      throw faults.unprocessable('No such model.');
+    });
+    const before = (description as HTMLInputElement).value;
+    await type(description, 'Something else.');
+    await save();
+    await says(editCopy.notSaved.because('No such model.'));
+    await fireEvent.click(view.getByRole('button', { name: /^Dismiss/ }));
+    await says(copy.try.notSavedYet);
+    await type(description, before);
+    await says(editCopy.saved(4));
   });
 });
 
