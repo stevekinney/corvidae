@@ -6,6 +6,7 @@
  */
 import type { Storage } from '@lostgradient/storage';
 import { waitForCondition } from '@lostgradient/testing/fake-timers';
+import { throwingRejectionOf } from '@lostgradient/testing/promise-outcome';
 import { afterEach, describe, expect, it } from 'bun:test';
 
 import { Engine } from '../core/engine/index.ts';
@@ -327,7 +328,8 @@ export function describeConditionalCancel(
       const store = await opened();
       const { engine } = await store.engine(START);
       const expected = { status: 'running', claimEpoch: null } as const;
-      await expect(engine.cancel(ID, { expected })).rejects.toThrow('was not found');
+      const thrown = await throwingRejectionOf(engine.cancel(ID, { expected }));
+      expect(thrown).toThrow('was not found');
     });
 
     it('says how the run ended when it has ended', async () => {

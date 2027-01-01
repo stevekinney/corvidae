@@ -103,7 +103,9 @@ describe('a stored timer that cannot be decoded', () => {
       await scheduler.schedule({ id: 'due', workflowId: 'one', fireAt, kind: 'sleep' });
       // A host that asks when to come back is not told to come at once for a timer never delivered.
       expect(await scheduler.nextDueAt()).toBe(fireAt);
-      for (let poll = 0; poll < 3; poll += 1) await scheduler.tick();
+      await scheduler.tick();
+      // A second poll reads the entry again, and says nothing new of it.
+      await scheduler.tick();
       expect(fired).toEqual(['due']);
       expect(warnings.map(({ message }) => message)).toEqual([
         `The timer entry at "${key}" cannot be decoded, and is skipped.`,
