@@ -8,6 +8,7 @@ import { createApplication } from "../../src/server/index.ts";
 import { createEvent } from "../../src/server/request.ts";
 import type {
   ApplicationOptions,
+  RequestEvent,
   ServerHooks,
 } from "../../src/server/types.ts";
 
@@ -223,6 +224,17 @@ describe("the person's cookie and authorization headers", () => {
         ]);
       });
 
+  test('credentials: "omit" counts in the options of the call or of the hook\'s fetch', async () => {
+    const init = { credentials: "omit" } as const;
+    const nested = "https://app.test/nested";
+    expect(await sentBy(undefined, init)).toEqual([{ url: nested, ...none }]);
+    expect(await sentBy(({ request, fetch }) => fetch(request, init))).toEqual([
+      { url: nested, ...none },
+    ]);
+    // The README names only the options, because no runtime here shows the field on a Request.
+    expect(new Request(nested, init).credentials).not.toBe("omit");
+  });
+
   for (const [name, rewrite] of rewrites.slice(0, 2))
     test(`${name} keeps the method, the body and the other headers`, async () => {
       let received: unknown;
@@ -368,37 +380,62 @@ describe("a cookie or authorization header the application sets", () => {
 
 describe("Set-Cookie of a nested response", () => {
   /** What the browser, `event.cookies` and the next nested request get from these headers. */
-  const receive = async (...setCookies: string[]) => {
+  const receiveFrom = async (
+    {
+      address = "/account/nested",
+      init,
+      next = "/account/next",
+      before,
+    }: {
+      address?: string;
+      init?: RequestInit;
+      next?: string;
+      before?: (cookies: RequestEvent["cookies"]) => void;
+    },
+    ...setCookies: string[]
+  ) => {
     const request = new Request("https://app.test/start", {
       headers: { cookie: "old=1" },
     });
     // As the runtime gives them back, which is how the nested response holds them.
     let held: string[] = [];
     const carried: (string | null)[] = [];
+    const respond = (async (
+      input: RequestInfo | URL,
+      options?: RequestInit,
+    ) => {
+      carried.push(new Request(input, options).headers.get("cookie"));
+      const headers = new Headers();
+      if (carried.length === 1)
+        for (const header of setCookies) headers.append("set-cookie", header);
+      held = carried.length === 1 ? headers.getSetCookie() : held;
+      return new Response("ok", { headers });
+    }) as typeof fetch;
     const context = createEvent(
       request,
       new URL(request.url),
       new AbortController().signal,
-      async (input, init) => {
-        carried.push(new Request(input, init).headers.get("cookie"));
-        const headers = new Headers();
-        if (carried.length === 1)
-          for (const header of setCookies) headers.append("set-cookie", header);
-        held = carried.length === 1 ? headers.getSetCookie() : held;
-        return new Response("ok", { headers });
-      },
+      respond,
       options,
       { original: request, waitUntil() {} },
     );
-    await context.event.fetch("/account/nested");
-    await context.event.fetch("/account/next");
+    before?.(context.event.cookies);
+    const network = spyOn(globalThis, "fetch").mockImplementation(respond);
+    try {
+      await context.event.fetch(address, init);
+      await context.event.fetch(next);
+    } finally {
+      network.mockRestore();
+    }
     return {
+      context,
       held,
       browser: context.apply(new Response("ok")).headers.getSetCookie(),
       cookies: context.event.cookies,
       next: carried[1],
     };
   };
+  const receive = (...setCookies: string[]) => receiveFrom({}, ...setCookies);
 
   const bytes = (text: string) =>
     String.fromCharCode(...new TextEncoder().encode(text));
@@ -431,6 +468,8 @@ describe("Set-Cookie of a nested response", () => {
     "theme=dark; Domain=.app.test; Path=/; Expires=Wed, 02 Jan 2099 03:04:05 GMT; Max-Age=60; Secure; HttpOnly; Partitioned; SameSite=None",
     "theme=dark; SameSite=Strict; Max-Age=060; Priority=High; Path=/",
     "theme=dark;Path=/;Expires=Wed, 02-Jan-2099 03:04:05 GMT",
+    "theme=dark; Path=/; Max-Age=60; Expires=Thu, 01 Jan 1970 00:00:00 GMT",
+    "theme=dark; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Max-Age=60",
   ])
     test(`keeps every attribute of ${header}`, async () => {
       const { browser, cookies, next } = await receive(header);
@@ -443,6 +482,107 @@ describe("Set-Cookie of a nested response", () => {
     const { browser } = await receive("theme=a%20b; HttpOnly");
     expect(browser).toEqual(["theme=a%20b; HttpOnly; Path=/account"]);
   });
+
+  for (const [address, folder] of [
+    ["/account/nested;b", "/account"],
+    ["/account/nested%3Bb", "/account"],
+    ["/account/a;b/nested", "/account"],
+    ["/account/a%3Bb/nested", "/account/a%3Bb"],
+    ["/a;b=c;d/nested", "/"],
+  ] as const) {
+    test(`a cookie without a path gets the folder of its address, up to a semicolon: ${address}`, async () => {
+      const header = "theme=dark; SameSite=Strict; Max-Age=60";
+      const { browser, cookies, next } = await receiveFrom(
+        { address, next: address },
+        header,
+      );
+      expect(browser).toEqual([`${header}; Path=${folder}`]);
+      expect(cookies.get("theme")).toBe("dark");
+      expect(next).toBe("theme=dark; old=1");
+    });
+
+    test(`a cookie with a path keeps it, whatever its address: ${address}`, async () => {
+      const header = "theme=dark; Path=/other; SameSite=Strict";
+      const { browser } = await receiveFrom({ address }, header);
+      expect(browser).toEqual([header]);
+    });
+  }
+
+  for (const [name, headers, read, carried] of [
+    [
+      "a deletion followed by a value",
+      ["old=; Path=/; Max-Age=0", "old=2; Path=/"],
+      ["old", "2"],
+      "old=2",
+    ],
+    [
+      "a value followed by one that a browser refuses",
+      ["__Host-id=1; Path=/; Secure", "__Host-id=2; Path=/"],
+      ["__Host-id", "2"],
+      "__Host-id=2; old=1",
+    ],
+    [
+      "one name in two scopes, one of them twice",
+      ["theme=a; Path=/", "theme=b; Path=/account", "theme=c; Path=/"],
+      ["theme", "c"],
+      "theme=b; theme=c; old=1",
+    ],
+  ] as const)
+    test(`sends every one on in order, and uses the last state: ${name}`, async () => {
+      const { browser, cookies, next } = await receive(...headers);
+      expect(browser).toEqual([...headers]);
+      expect(cookies.get(read[0])).toBe(read[1]);
+      expect(next).toBe(carried);
+    });
+
+  test("cookies.set replaces only what cookies.set gave, and comes after a nested cookie it follows", async () => {
+    const attributes = { path: "/" };
+    const nested = ["theme=nested; Path=/", "other=1; Path=/"];
+    const { context, cookies } = await receiveFrom(
+      { before: (jar) => jar.set("theme", "first", attributes) },
+      ...nested,
+    );
+    cookies.set("theme", "second", attributes);
+    cookies.set("theme", "third", attributes);
+    expect(context.apply(new Response("ok")).headers.getSetCookie()).toEqual([
+      ...nested,
+      "theme=third; Path=/; Secure; HttpOnly; SameSite=Lax",
+    ]);
+    expect(cookies.get("theme")).toBe("third");
+  });
+
+  for (const [name, source, header] of [
+    [
+      "from a foreign address",
+      { address: "https://other.test/account/nested" },
+      "theme=dark; Path=/",
+    ],
+    [
+      'for credentials: "omit"',
+      { init: { credentials: "omit" } },
+      "theme=dark; Path=/",
+    ],
+    [
+      "for a domain that doesn't cover the application",
+      {},
+      "theme=dark; Domain=other.test; Path=/",
+    ],
+    [
+      "for a subdomain of the application",
+      {},
+      "theme=dark; Domain=api.app.test; Path=/",
+    ],
+  ] as const)
+    test(`drops a cookie ${name}`, async () => {
+      const { held, browser, cookies, next } = await receiveFrom(
+        source,
+        header,
+      );
+      expect(held).toEqual([header]);
+      expect(browser).toEqual([]);
+      expect(cookies.get("theme")).toBeUndefined();
+      expect(next).toBe("old=1");
+    });
 
   test("keeps several cookies in one response", async () => {
     const headers = ["b=b%20b; Path=/", "c=c+c; Path=/account; Secure"];
@@ -457,6 +597,7 @@ describe("Set-Cookie of a nested response", () => {
     "old=; Path=/; Max-Age=0",
     "old=deleted; Path=/; Max-Age=0",
     "old=deleted; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT",
+    "old=deleted; Path=/; Max-Age=0; Expires=Wed, 02 Jan 2099 03:04:05 GMT",
   ])
     test(`keeps the deletion ${header}`, async () => {
       const { browser, cookies, next } = await receive(header);

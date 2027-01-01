@@ -27,15 +27,16 @@ export function createEvent(
     cookie: ServerCookie;
     /** What a nested request's `Cookie` header holds for it. */
     pair: string;
-    /** What the browser receives as `Set-Cookie`. */
-    setCookie: string;
     path: string;
     secure: boolean;
     domain?: string | undefined;
     expires?: Date | undefined;
     expiresAt?: number | undefined;
   };
+  /** The last state of each cookie, for the requests that follow. */
   const cookieScopes = new Map<string, CookieScope>();
+  /** What the browser receives as `Set-Cookie`, in order. */
+  let setCookies: { key: string; header: string; nested: boolean }[] = [];
   const headers = new Headers();
   const domainMatches = (domain: string | undefined, hostname: string) => {
     if (!domain) return true;
@@ -48,22 +49,39 @@ export function createEvent(
     pathname.startsWith(path.endsWith("/") ? path : `${path}/`);
   const scopeKey = (name: string, path: string, domain?: string) =>
     JSON.stringify([name, domain?.toLowerCase().replace(/^\./, ""), path]);
-  const isExpired = ({ cookie, expires, expiresAt }: CookieScope) =>
-    (expiresAt !== undefined && expiresAt <= Date.now()) ||
-    (expires !== undefined && expires.getTime() <= Date.now()) ||
-    (cookie.maxAge !== undefined && cookie.maxAge <= 0);
+  /** `Max-Age` outranks `Expires`, as in a browser. */
+  const isExpired = ({ expires, expiresAt }: CookieScope) => {
+    const end = expiresAt ?? expires?.getTime();
+    return end !== undefined && end <= Date.now();
+  };
+  /**
+   * Every header of a nested response goes to the browser, which may refuse one and keep another.
+   * One that the application gives takes the place of its own earlier one, unless a nested one for
+   * the same cookie came between: it then goes last, so that it wins.
+   */
+  const addSetCookie = (key: string, header: string, nested: boolean) => {
+    const last = setCookies.findLast((other) => other.key === key);
+    if (!nested && last && !last.nested) {
+      last.header = header;
+      return;
+    }
+    if (!nested)
+      setCookies = setCookies.filter(
+        (other) => other.nested || other.key !== key,
+      );
+    setCookies.push({ key, header, nested });
+  };
   /** Keeps a cookie for the requests that follow, and for the browser. */
   const storeCookie = (
     cookie: ServerCookie,
     source: URL,
     path: string,
-    { pair, setCookie }: Pick<CookieScope, "pair" | "setCookie">,
+    sent: { pair: string; header: string; nested: boolean },
   ) => {
     if (!domainMatches(cookie.domain, source.hostname)) return undefined;
     const scope: CookieScope = {
       cookie,
-      pair,
-      setCookie,
+      pair: sent.pair,
       path,
       secure: cookie.secure ?? false,
       domain: cookie.domain,
@@ -73,13 +91,16 @@ export function createEvent(
           ? undefined
           : Date.now() + cookie.maxAge * 1000,
     };
-    cookieScopes.set(scopeKey(cookie.name, path, cookie.domain), scope);
+    const key = scopeKey(cookie.name, path, cookie.domain);
+    cookieScopes.set(key, scope);
+    addSetCookie(key, sent.header, sent.nested);
     return scope;
   };
   const changeCookie = (cookie: ServerCookie, path: string) => {
     const stored = storeCookie(cookie, url, path, {
       pair: `${cookie.name}=${encodeURIComponent(cookie.value)}`,
-      setCookie: serializeCookie(cookie),
+      header: serializeCookie(cookie),
+      nested: false,
     });
     if (stored) jar.set(cookie.name, cookie.value || undefined);
   };
@@ -196,10 +217,10 @@ export function createEvent(
           const cookie = parseSetCookie(header);
           if (!cookie) continue;
           const responseURLObject = new URL(responseURL);
-          const responsePath = responseURLObject.pathname;
-          const defaultPath = responsePath.includes("/")
-            ? responsePath.slice(0, responsePath.lastIndexOf("/")) || "/"
-            : "/";
+          // A `Path` attribute ends at a semicolon, so the folder is taken from what precedes one.
+          const [responsePath = ""] = responseURLObject.pathname.split(";");
+          const defaultPath =
+            responsePath.slice(0, responsePath.lastIndexOf("/")) || "/";
           const stored = storeCookie(
             cookie,
             responseURLObject,
@@ -207,10 +228,11 @@ export function createEvent(
             {
               pair: `${cookie.name}=${cookie.value}`,
               // The browser would read an absent path against the page's address instead.
-              setCookie:
+              header:
                 cookie.path === undefined
                   ? `${header}; Path=${defaultPath}`
                   : header,
+              nested: true,
             },
           );
           if (stored)
@@ -335,8 +357,8 @@ export function createEvent(
       if (response.status === 101) return response;
       const combined = new Headers(response.headers);
       for (const [name, value] of headers) combined.set(name, value);
-      for (const { setCookie } of cookieScopes.values())
-        combined.append("set-cookie", setCookie);
+      for (const { header } of setCookies)
+        combined.append("set-cookie", header);
       return new Response(response.body, {
         status: response.status,
         statusText: response.statusText,

@@ -44,23 +44,35 @@ The rule runs in `application.fetch`. A Worker or server that upgrades a WebSock
 
 Velveteen decides this when a request is sent, after `handleFetch`, by the address it is sent to then. The `fetch` that `handleFetch` receives adds the person's `Cookie` and `Authorization` headers to a request for one of the application's own addresses, and to no other, however the hook built that request. The same holds for each redirect. Another port, a subdomain or another scheme is not the application's own address.
 
-The `request` that `handleFetch` receives holds neither header unless the `event.fetch` call set it. A hook that needs the person's cookies reads `event.cookies`, or `event.request.headers` for either header as the browser sent it. A `Cookie` or `Authorization` header that the call or the hook sets is sent as it is, to any address, until a redirect leads to another origin. `credentials: "omit"` on the call holds for everything its hook sends.
+The `request` that `handleFetch` receives holds neither header unless the `event.fetch` call set it. A hook that needs the person's cookies reads `event.cookies`, or `event.request.headers` for either header as the browser sent it. A `Cookie` or `Authorization` header that the call or the hook sets is sent as it is, to any address, until a redirect leads to another origin. `credentials: "omit"` on the call holds for everything its hook sends. It counts only in the options, as in `event.fetch(url, { credentials: "omit" })`: neither Bun nor workerd shows it on a `Request` object.
+
+> [!WARNING] Build from `request`, not from `event.request`
+>
+> `event.request` holds the person's headers, so `new Request(url, event.request)` copies both to any address. A hook that builds from it decides itself what that address receives, and deletes what it must not.
 
 The global `fetch` adds nothing, for any address, the application's own included. A hook that forwards with it sets the headers it needs itself. This hook sends a session to another origin:
 
 ```ts
 handleFetch({ event, request, fetch }) {
-  const { pathname } = new URL(request.url);
-  if (!pathname.startsWith("/api/")) return fetch(request);
+  const { origin, pathname, search } = new URL(request.url);
+  if (origin !== event.url.origin || !pathname.startsWith("/api/"))
+    return fetch(request);
   // Another origin gets the person's session only because this hook sends it.
-  const upstream = new Request(`https://api.example.com${pathname}`, request);
+  const upstream = new Request(
+    `https://api.example.com${pathname}${search}`,
+    request,
+  );
   const session = event.cookies.get("session");
   if (session) upstream.headers.set("authorization", `Bearer ${session}`);
   return fetch(upstream);
 },
 ```
 
-A `Set-Cookie` header of a nested response from one of the application's own addresses reaches the browser with the value and the attributes that response sent: no default is added for `SameSite`, `Secure` or `HttpOnly`, unlike with `cookies.set`. Only one without a `Path` gains an attribute, the path that the nested address implies. `event.cookies.get` returns the value percent-decoded, and `undefined` once a nested response deletes the cookie. One whose `Domain` doesn't cover the application is dropped.
+A `Set-Cookie` header of a nested response from one of the application's own addresses reaches the browser with the value and the attributes that response sent: no default is added for `SameSite`, `Secure` or `HttpOnly`, unlike with `cookies.set`. Only one without a `Path` gains an attribute, the folder of the nested address, up to a semicolon.
+
+Every such header is sent on, in order, also when several name the same cookie. `event.cookies` and later nested requests use the last one: `event.cookies.get` returns its value percent-decoded, or `undefined` when it deletes the cookie. `cookies.set` replaces only what `cookies.set` gave before. A header without a cookie name, one whose `Domain` doesn't cover the application, one from a foreign address and one that answers a call with `credentials: "omit"` are dropped.
+
+Name `SameSite` on every cookie. One without it reaches the browser without it, and some browsers then send the cookie with a form post from another site for a short time after it is set.
 
 ### Mounts
 
