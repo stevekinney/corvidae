@@ -1,14 +1,30 @@
 /** The time after the page took a question away, in which a press hits nothing (COR-3748). */
-import { afterEach, beforeEach, expect, jest, test } from 'bun:test';
+import { afterEach, beforeEach, expect, jest, spyOn, test } from 'bun:test';
 
 import { shieldPresses } from './press-shield.ts';
 
+let frames: FrameRequestCallback[] = [];
+let asked: ReturnType<typeof spyOn> | undefined;
+
+/** Runs what waits for the next frame, as a browser does when it draws one. */
+function drawFrame(): void {
+  for (const callback of frames.splice(0)) callback(performance.now());
+}
+
 beforeEach(() => {
   jest.useFakeTimers();
+  frames = [];
+  asked = spyOn(globalThis, 'requestAnimationFrame').mockImplementation((callback) =>
+    frames.push(callback),
+  );
 });
 
 afterEach(() => {
-  jest.runAllTimers();
+  // The shield listens until the first press after its end.
+  drawFrame();
+  jest.advanceTimersByTime(1000);
+  document.body.dispatchEvent(pointer('click'));
+  asked?.mockRestore();
   jest.useRealTimers();
   document.body.replaceChildren();
 });
@@ -43,6 +59,7 @@ test('swallows a click, Enter and Space until a moment after the thing is gone, 
   press(key(' ', 'keyup'));
 
   gone();
+  drawFrame();
   jest.advanceTimersByTime(299);
   expect(press(pointer('click'))).toBe(false);
   jest.advanceTimersByTime(1);
@@ -55,6 +72,7 @@ test('swallows a press that began before the end to its own end, and lets the ne
   const { press, heard } = button();
   const gone = shieldPresses();
   gone();
+  drawFrame();
   press(pointer('pointerdown'));
   jest.advanceTimersByTime(1000);
   press(pointer('pointerup'));
@@ -71,6 +89,7 @@ test('swallows a key held from before the end until it is let go', () => {
   const gone = shieldPresses();
   press(key('Enter'));
   gone();
+  drawFrame();
   jest.advanceTimersByTime(300);
   press(key('Enter', 'keydown', true));
   press(key('Enter', 'keyup'));
@@ -79,10 +98,25 @@ test('swallows a key held from before the end until it is let go', () => {
   expect(heard).toEqual(['keydown']);
 });
 
+test('counts from the first frame drawn without the thing, and a press from when it was made', () => {
+  const { press, heard } = button();
+  const gone = shieldPresses();
+  gone();
+  jest.advanceTimersByTime(2000);
+  expect(press(pointer('click'))).toBe(false);
+  drawFrame();
+  const made = pointer('click');
+  jest.advanceTimersByTime(2000);
+  expect(press(made)).toBe(false);
+  expect(press(pointer('click'))).toBe(true);
+  expect(heard).toEqual(['click']);
+});
+
 test('counts from the first time it is told that the thing is gone', () => {
   const { press, heard } = button();
   const gone = shieldPresses();
   gone();
+  drawFrame();
   jest.advanceTimersByTime(200);
   gone();
   jest.advanceTimersByTime(100);

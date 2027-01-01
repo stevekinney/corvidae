@@ -34,17 +34,21 @@ function begins(event: Event): boolean {
 
 /**
  * Swallows clicks, taps, Enter and Space from now until a moment after the returned function is
- * called, which the caller does when the thing is gone from the screen. A press that began before
- * that is swallowed to its end.
+ * called, which the caller does when the thing is gone from the page. The moment counts from the
+ * first frame drawn without it, and a press counts from when it was made: a page that is busy
+ * drawing what comes next takes nothing from it. A press that began before the end is swallowed to
+ * its own end.
  */
 export function shieldPresses(): () => void {
-  let over = false;
+  /** When the moment is over, once the thing is gone from the screen. */
+  let end = Number.POSITIVE_INFINITY;
+  let told = false;
   let pressing = false;
-  let clock: ReturnType<typeof setTimeout> | undefined;
   const listening = new AbortController();
 
   const swallow = (event: Event): void => {
     if (event instanceof KeyboardEvent && event.key !== 'Enter' && event.key !== ' ') return;
+    const over = event.timeStamp >= end;
     if (over && (!pressing || begins(event))) {
       listening.abort();
       return;
@@ -61,10 +65,10 @@ export function shieldPresses(): () => void {
   }
 
   return () => {
-    // poll-reason: timer
-    clock ??= setTimeout(() => {
-      over = true;
-      if (!pressing) listening.abort();
-    }, AFTER_IT_IS_GONE_MILLISECONDS);
+    if (told) return;
+    told = true;
+    requestAnimationFrame(() => {
+      end = performance.now() + AFTER_IT_IS_GONE_MILLISECONDS;
+    });
   };
 }

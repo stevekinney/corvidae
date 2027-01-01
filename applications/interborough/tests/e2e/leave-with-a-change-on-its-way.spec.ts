@@ -504,7 +504,7 @@ test.describe('the question of the Access tab ends once every change is answered
 
   /**
    * Presses what lies at the button's place in every frame from now until 200 milliseconds after
-   * the question is gone from the page, as a person does who was about to press it. Answers how
+   * the first frame without the question, as a person does who was about to press it. Answers how
    * often, before and after it was gone.
    */
   async function pressWhileItGoes(
@@ -519,13 +519,10 @@ test.describe('the question of the Access tab ends once every change is answered
       ({ x, y }) => {
         const pressed = { before: 0, after: 0 };
         let goneAt: number | undefined;
-        const isGone = () => document.querySelector('dialog[open]') === null;
-        new MutationObserver(() => {
-          if (isGone()) goneAt ??= performance.now();
-        }).observe(document, { attributes: true, childList: true, subtree: true });
         const asked = document.querySelector('dialog[open]');
         const done = new Promise<typeof pressed>((resolve) => {
           const press = () => {
+            if (document.querySelector('dialog[open]') === null) goneAt ??= performance.now();
             if (goneAt !== undefined && performance.now() - goneAt > 200) {
               resolve(pressed);
               return;
@@ -668,6 +665,8 @@ test('Save in the agent editor waits for a reference document on its way in', as
 }) => {
   const words = AGENT_EDITOR_COPY;
   const id = 'e2e-leave-upload';
+  // A document stays when its agent is removed, so each run on a host adds one of its own.
+  const document = `zones-${crypto.randomUUID()}.txt`;
   await createAgentFile(request, id, {});
   try {
     const held = await holdCallsTo(context, 'bureau.agents.definitions.addreference');
@@ -680,7 +679,7 @@ test('Save in the agent editor waits for a reference document on its way in', as
       .locator('#agent-reference-documents')
       .getByLabel('Add a document')
       .setInputFiles({
-        name: 'zones.txt',
+        name: document,
         mimeType: 'text/plain',
         buffer: Buffer.from('Shipping zones.\n'),
       });
@@ -694,7 +693,7 @@ test('Save in the agent editor waits for a reference document on its way in', as
     await expect(page).toHaveURL(new RegExp(`/agents/${id}$`));
     const { definition } = await readAgent(request, id);
     expect(definition?.description).toBe('Changed meanwhile.');
-    expect(definition?.references).toEqual([`references/${id}/zones.txt`]);
+    expect(definition?.references).toEqual([`references/${id}/${document}`]);
     await held.close();
   } finally {
     await removeAgent(request, id);
