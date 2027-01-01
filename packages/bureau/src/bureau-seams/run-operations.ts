@@ -33,8 +33,11 @@ import { detachBestEffortPromise } from '../bureau-construction-support';
 import { isPlainAuthorityRecord } from '../session-authority';
 import { isTerminalApprovalBindingError } from '../recovered-run-classification';
 import { ownEntry } from '../own-entry';
-import { APPROVAL_CANCELED_OUTCOME, type ClosedApprovals } from '../canceled-approvals';
-import type { CancelScope } from './approval-persistence';
+import {
+  APPROVAL_CANCELED_OUTCOME,
+  type CancelScope,
+  type ClosedApprovals,
+} from '../canceled-approvals';
 import type { ParkedApprovalCancel, TaskRecord } from '../task-registry';
 import { purgeModelWorkflows } from '../model-workflow';
 import { resolveCancelDurableRun, resolveWaitForDurableRun } from '../durable-run-waits';

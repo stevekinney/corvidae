@@ -4,6 +4,7 @@
  * processes of a deployment do.
  */
 import { principalFromUnauthenticatedLocal } from '@lostgradient/backchannel';
+import { definePlugin } from '@lostgradient/interborough-plugin';
 import { createDefaultRuntimeServices } from '@lostgradient/lifecycle';
 import { createAgent, stopWhen, type Toolbox } from '@lostgradient/operative';
 import type { Storage } from '@lostgradient/storage';
@@ -15,6 +16,7 @@ import { z } from 'zod';
 
 import type { AgentDefinitions } from '../agent-catalog';
 import { createMemoryAssetStorage } from '../assets/storage';
+import type { BureauOptions } from '../bureau-types/options';
 import { createBureau } from '../create-bureau';
 import { createBureauHandler } from '../http/create-bureau-handler';
 import type { EndedRunStore } from './ended-run-host';
@@ -67,6 +69,13 @@ export interface CanceledApprovalHostOptions {
   readonly beforeAsk?: () => Promise<void>;
   /** Awaited by the policy that gates a charge of {@link CHANGED_CENTS} again. */
   readonly beforeGate?: () => Promise<void>;
+  /**
+   * The runs whose charge gave back what it had reserved. With it the agent is one of a plugin's,
+   * and the plugin says how a charge that never ran is released.
+   */
+  readonly released?: string[];
+  /** Says who may read and answer the approvals. */
+  readonly reviewPolicy?: BureauOptions['reviewPolicy'];
   /** Whole milliseconds this host's clock runs ahead, past the claims a killed host still holds. */
   readonly ahead?: number;
 }
@@ -98,41 +107,65 @@ export async function openCanceledApprovalHost(
     ...defaults,
     clock: { now, nowISO: () => new Date(now()).toISOString() },
   };
-  const toolbox = createToolbox(
-    [
-      createTool({
-        name: 'charge-card',
-        version: '1.0.0',
-        description: 'Charge a payment card',
-        input: z.object({ cents: z.number() }),
-        execute: async ({ cents }, context) => {
-          await options.beforeCharge?.(context.signal);
-          charges.push(cents);
-          return { charged: cents };
-        },
-      }),
-    ],
-    {
-      approvalSecret: 'canceled-approval-secret',
-      runtime,
-      policy: {
-        beforeExecute: async ({ params }) => {
-          if ((params as { cents?: number }).cents === CHANGED_CENTS) await options.beforeGate?.();
-          return {
-            allow: false,
-            status: 'needs_approval',
-            reason: 'Operator approval required',
-            action: { message: 'Approve charge' },
-          };
-        },
+  const chargeCard = createTool({
+    name: 'charge-card',
+    version: '1.0.0',
+    description: 'Charge a payment card',
+    input: z.object({ cents: z.number() }),
+    execute: async ({ cents }, context) => {
+      await options.beforeCharge?.(context.signal);
+      charges.push(cents);
+      return { charged: cents };
+    },
+  });
+  const toolbox = createToolbox([chargeCard], {
+    approvalSecret: 'canceled-approval-secret',
+    runtime,
+    policy: {
+      beforeExecute: async ({ params }) => {
+        if ((params as { cents?: number }).cents === CHANGED_CENTS) await options.beforeGate?.();
+        return {
+          allow: false,
+          status: 'needs_approval',
+          reason: 'Operator approval required',
+          action: { message: 'Approve charge' },
+        };
       },
     },
-  ) as unknown as Toolbox;
+  }) as unknown as Toolbox;
+  const { released } = options;
+  const agentName = released === undefined ? AGENT : `till:${AGENT}`;
+  const till = definePlugin({
+    name: 'till',
+    version: '1.0.0',
+    description: 'Releases what a charge reserved.',
+    setup: () => ({
+      releases: [
+        {
+          name: 'charge',
+          agent: AGENT,
+          tool: 'charge-card',
+          toolRevision: chargeCard.id,
+          identifier: (charge) => JSON.stringify(charge),
+          release: async ({ runId }) => {
+            released?.push(runId);
+          },
+        },
+      ],
+    }),
+  });
   const bureau = await createBureau<AgentDefinitions>({
     id: 'canceled-approval',
+    ...(released === undefined
+      ? {}
+      : {
+          plugins: [{ descriptor: till, source: 'package', location: 'till' }],
+          pluginConfiguration: { till: { enabled: true } },
+        }),
+    ...(options.reviewPolicy === undefined ? {} : { reviewPolicy: options.reviewPolicy }),
     agents: {
-      [AGENT]: createAgent({
-        name: AGENT,
+      [agentName]: createAgent({
+        name: agentName,
         generate: async ({ conversation, signal }) => {
           const last = conversation.getMessages().at(-1);
           requests.push(last?.content);
@@ -170,7 +203,7 @@ export async function openCanceledApprovalHost(
     unauthenticatedAccess: 'allow',
     agUi: {},
     publicUrl: 'http://localhost',
-    a2aAgents: [AGENT],
+    a2aAgents: released === undefined ? [AGENT] : [],
   });
   const post = (path: string, body?: unknown, headers: Record<string, string> = {}) =>
     handler(
@@ -230,7 +263,7 @@ export async function openCanceledApprovalHost(
       await waitUntil(() => bureau.reviews.list().length > 0, { message: 'the page to be asked' });
       return { runId: bureau.reviews.list()[0]!.runId, contextId };
     }
-    const task = await bureau.tasks.start(AGENT, 'Charge it.', { principal: OWNER });
+    const task = await bureau.tasks.start(agentName, 'Charge it.', { principal: OWNER });
     const { contextId } = (await bureau.tasks.get(task.id))!;
     return { runId: task.id, contextId };
   };

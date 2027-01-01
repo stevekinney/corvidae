@@ -43,6 +43,7 @@ import {
 import {
   type ApprovalToClose,
   approvalsHeldOf,
+  type CancelScope,
   type ClosedApprovals,
   hasLapsedIn,
   isSettledIn,
@@ -63,13 +64,6 @@ export interface ApprovalPersistencePeers {
 }
 
 type ToolApprovalReview = Extract<PendingReview, { kind: 'tool-approval' }>;
-
-/** What the cancel of a run closes and records besides its approvals. */
-export interface CancelScope {
-  readonly onlyWaiting?: boolean;
-  readonly endsRun?: boolean;
-  readonly a2aTask?: string | undefined;
-}
 
 /** Builds the approval persistence of one Bureau. Synchronous, and registers nothing. */
 export function createApprovalPersistence<D extends AgentDefinitions>(

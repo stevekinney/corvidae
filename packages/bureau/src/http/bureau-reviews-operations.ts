@@ -931,8 +931,12 @@ async function isOfChatRun(
   }
 }
 
-async function mayReadPolicy(
-  host: BureauReviewsOperationHost,
+/** Whether the review policy, and the provenance of a reviewed call, let `principal` read `review`. */
+export async function mayReadPolicy(
+  host: {
+    readonly reviewPolicy?: ReviewPolicy | undefined;
+    readonly reviewedProvenance?: BureauReviewsOperationHost['reviewedProvenance'] | undefined;
+  },
   principal: Principal,
   review: PendingReview,
 ): Promise<boolean> {

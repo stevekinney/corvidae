@@ -33,6 +33,16 @@ export const APPROVAL_CANCELED_OUTCOME = 'Tool approval was canceled because the
 export const canceledReason = (runId: string, reviewId: string): string =>
   `Run "${runId}" was canceled, so review "${reviewId}" is closed`;
 
+/** What the cancel of a run closes and records besides its approvals. */
+export interface CancelScope {
+  /** Whether nothing changes unless the run waits on an approval that has not run out. */
+  readonly onlyWaiting?: boolean;
+  /** Whether the end of the run is recorded too, because no host saves it. */
+  readonly endsRun?: boolean;
+  /** The A2A task of the run, which goes no further. */
+  readonly a2aTask?: string | undefined;
+}
+
 /** An approval the cancel of its run closes. */
 export interface ApprovalToClose {
   readonly id: string;

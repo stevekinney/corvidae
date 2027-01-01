@@ -93,6 +93,7 @@ import {
   TOOL_GRANT_SETTLED_EVENT_NAME,
   type ToolGrantSettledAnnouncement,
 } from './ag-ui-vocabulary.ts';
+import { mayReadPolicy } from './bureau-reviews-operations.ts';
 import type { OwnerAccessPredicate } from './owner-predicate.ts';
 import { getOwn } from 'conversationalist';
 import {
@@ -140,7 +141,7 @@ export type ResumeBureau = {
 } & {
   readonly internals: Pick<
     BureauInternals,
-    'approvals' | 'kv' | 'reviewPolicy' | 'runStarter' | 'taskRegistry'
+    'approvals' | 'kv' | 'reviewPolicy' | 'reviewedProvenance' | 'runStarter' | 'taskRegistry'
   > & {
     readonly taskContinuations?: Pick<BureauInternals['taskContinuations'], 'runAfter'> | undefined;
   };
@@ -1042,6 +1043,12 @@ export function createResume(context: ResumeContext) {
       await ledger.release(pendingEntry);
       return { code, message };
     };
+    /** Why `review` takes no answer: that a cancel closed it is told to who may read it. */
+    const goneMessage = async (review: PendingReview): Promise<string> =>
+      review.status === 'canceled' &&
+      (await mayReadPolicy(bureau.internals, request.principal, review))
+        ? `Interrupt "${review.id}" was closed when its run was canceled`
+        : `Interrupt "${review.id}" was not found`;
 
     // The reviews of the run these answers belong to that a client can be asked
     // to answer now, all of which a resume must answer.
@@ -1066,12 +1073,7 @@ export function createResume(context: ResumeContext) {
       // A cancelled answer to what is no longer pending is a no-op; a resolved one is not an answer to anything,
       // unless an earlier attempt at this very resume is what resolved it.
       if (!takeover && !pendingIds.has(entry.interruptId) && entry.status === 'resolved') {
-        return refuse(
-          'INTERRUPT_NOT_FOUND',
-          reviews.get(entry.interruptId)?.status === 'canceled'
-            ? closedByCancelMessage(entry.interruptId)
-            : `Interrupt "${entry.interruptId}" was not found`,
-        );
+        return refuse('INTERRUPT_NOT_FOUND', await goneMessage(reviews.get(entry.interruptId)!));
       }
     }
 
@@ -1105,7 +1107,7 @@ export function createResume(context: ResumeContext) {
     let notWritten: ApprovalOutcomeNotWrittenError | undefined;
     let roundChanged = false;
     /** The approval a cancel closed on another host before this one could answer it. */
-    let closed: string | undefined;
+    let closed: PendingReview | undefined;
     for (const entry of entries) {
       const review = reviews.get(entry.interruptId)!;
       if (!pendingIds.has(entry.interruptId)) {
@@ -1145,7 +1147,7 @@ export function createResume(context: ResumeContext) {
         if (error instanceof ReviewRoundChangedError) roundChanged = true;
         if (entry.status === 'resolved') {
           const now = await bureau.reviews.get(entry.interruptId);
-          if (now?.status === 'canceled') closed = entry.interruptId;
+          if (now?.status === 'canceled') closed = now;
         }
         outcomes.push({
           interruptId: entry.interruptId,
@@ -1165,7 +1167,7 @@ export function createResume(context: ResumeContext) {
     }
     const appliedAny = continued || executed || superseded;
     if (closed !== undefined && !appliedAny) {
-      return refuse('INTERRUPT_NOT_FOUND', closedByCancelMessage(closed));
+      return refuse('INTERRUPT_NOT_FOUND', await goneMessage(closed));
     }
     if (failures > 0) {
       // A review that could not be resolved is still pending: continuing, or
@@ -1226,8 +1228,6 @@ export function createResume(context: ResumeContext) {
 
 const CONTINUATION_UNAVAILABLE_MESSAGE =
   'No run can continue from this thread’s conversation as it stands (it does not end in a user or tool-result message), so this approval cannot be approved. Deny or cancel it, which frees the thread; a new message is refused while it is pending';
-const closedByCancelMessage = (interruptId: string): string =>
-  `Interrupt "${interruptId}" was closed when its run was canceled`;
 const LEASE_LOST: Refusal = {
   code: 'RUN_FAILED',
   message: RESUME_ATTEMPT_STILL_GOING_MESSAGES.leaseLost,

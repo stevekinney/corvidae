@@ -12,6 +12,7 @@ import { join } from 'node:path';
 
 import { HANG_GUARD_MILLISECONDS, spawnWithHangGuard } from '@lostgradient/testing/hang-guard';
 import { openPostgresTestDatabase } from '@lostgradient/testing/postgres-server';
+import { waitUntil } from '@lostgradient/testing/wait-until';
 import { afterAll, describe, expect, it } from 'bun:test';
 
 import { APPROVAL_INTERRUPTED_OUTCOME } from './a2a-continuation.ts';
@@ -88,7 +89,7 @@ async function hostThatDied(
   scope: ScenarioScope,
   store: EndedRunStore,
   canceler: Canceler,
-  state: 'ended' | 'going' | 'charging' | 'canceled-charging' | 'asked',
+  state: 'ended' | 'going' | 'charging' | 'canceled-charging' | 'reserved-charging' | 'asked',
 ) {
   const child = spawnWithHangGuard(['bun', CHILD, JSON.stringify(store), canceler, state], {
     stdout: 'pipe',
@@ -164,6 +165,26 @@ const killedCharging =
       expect(next.charges).toEqual([]);
     });
   };
+
+/** A call that may have run keeps what it reserved. One that never ran gives it back. */
+async function keepsReservation(scope: ScenarioScope, store: EndedRunStore): Promise<void> {
+  const died = await hostThatDied(scope, store, 'tasks.cancel', 'reserved-charging');
+  await withHosts(scope, store, async (open) => {
+    const released: string[] = [];
+    const next = await open({ released, ahead: AHEAD });
+    expect(await next.listed()).toEqual([died.review]);
+    expect(await next.cancel('tasks.cancel', died.runId)).toBe('canceled');
+    expect(await rowOf(next, died.contextId)).toBe(APPROVAL_INTERRUPTED_OUTCOME);
+
+    // The releases go out in the order they were written, so one of the first would be here by now.
+    const { runId } = await next.ask();
+    await next.bureau.internals.whenTaskRecorded(runId);
+    expect(await next.cancel('tasks.cancel', runId)).toBe('canceled');
+    await waitUntil(() => released.includes(runId), { message: 'the second release' });
+    expect(released).toEqual([runId]);
+    expect(next.charges).toEqual([]);
+  });
+}
 
 /** A host takes over a run from one that died, and closes. The next host finishes the run. */
 async function takenOverAndClosed(scope: ScenarioScope, store: EndedRunStore): Promise<void> {
@@ -294,6 +315,7 @@ const SCENARIOS: Record<string, (scope: ScenarioScope, store: EndedRunStore) => 
   'is closed in the write that ends its A2A task, by the next cancel when that write fails':
     failedWrite('an A2A caller'),
   'gives a late answer the reason, on the page and in Reviews': lateAnswers,
+  'keeps what the call reserved when its host was killed as it ran': keepsReservation,
   'still waits when the host that took the run over closes': takenOverAndClosed,
 };
 for (const canceler of CANCELERS) {

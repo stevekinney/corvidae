@@ -345,6 +345,84 @@ describe('the cancel of a run that waits for an approval', () => {
     });
   }
 
+  it('releases what such a question reserved, when another host canceled', async () => {
+    const asking = deferred();
+    const mayAsk = gate();
+    const released: string[] = [];
+    const { host, charges } = deployment({ goesOn: true, released });
+    const holder = await host({
+      beforeAsk: async () => {
+        asking.resolve();
+        await mayAsk.promise;
+      },
+    });
+    const { runId, contextId } = await holder.start();
+    await asking.promise;
+    const canceler = await host();
+
+    expect(await canceler.cancel('tasks.cancel', runId)).toBe('canceled');
+    expect(released).toEqual([]);
+    mayAsk.resolve();
+
+    await waitUntil(() => released.length > 0, { message: 'the release of the charge' });
+    expect(released).toEqual([runId]);
+    expect(await canceler.held(contextId)).toMatchObject({ approvals: [] });
+    expect(charges).toEqual([]);
+  });
+
+  for (const [run, goesOn] of [
+    ['ended on the approval', false],
+    ['is still going', true],
+  ] as const) {
+    it(`is on an A2A task in the write that closes its approval, when the run ${run}`, async () => {
+      const { host } = deployment({ goesOn });
+      const first = await host();
+      const { runId } = await first.ask('a2a');
+      await (goesOn ? first.modelWaits : first.bureau.internals.whenTaskRecorded(runId));
+      const closing = holdWrite(first, writesOf('resolvedReviewIds'));
+
+      const canceled = first.a2a('CancelTask', { id: runId });
+      const written = await closing.reached;
+
+      const session = written.find((operation) => writesOf('resolvedReviewIds')([operation]))!;
+      const { metadata } = JSON.parse(textOf(session)) as { metadata: Record<string, unknown> };
+      expect(JSON.stringify(metadata['taskContinuations'])).toContain('"state":"canceled"');
+      closing.release();
+      await canceled;
+    });
+  }
+
+  for (const reads of [true, false]) {
+    it(`gives ${reads ? 'the reason' : 'no reason'} on the page to somebody who ${reads ? 'may' : 'may not'} read the approval`, async () => {
+      let mayRead = true;
+      const { host, charges } = deployment({
+        reviewPolicy: {
+          matches: () => true,
+          mayRead: () => mayRead,
+          mayDecide: () => true,
+          effect: async () => undefined,
+        },
+      });
+      const first = await host();
+      const { runId, contextId, review } = await first.ask('page');
+      await first.bureau.internals.whenTaskRecorded(runId);
+      const second = await host();
+      expect(await second.listed()).toEqual([review]);
+      await first.stop(runId);
+      // Everyone here is the owner of the run, and only the policy can keep the approval from them.
+      mayRead = reads;
+
+      // The second host finds out as it answers, the first one before it does.
+      for (const [index, each] of [second, second, first].entries()) {
+        const answer = await each.approveInChat(contextId, `late-${index}`, review);
+        expect(answer).toContain('INTERRUPT_NOT_FOUND');
+        expect(answer).toContain(reads ? 'was closed when its run was canceled' : 'was not found');
+        if (!reads) expect(answer).not.toContain('canceled');
+      }
+      expect(charges).toEqual([]);
+    });
+  }
+
   it('closes a question its run asks elsewhere after the chat has gone on to a new message', async () => {
     const asking = deferred();
     const mayAsk = gate();

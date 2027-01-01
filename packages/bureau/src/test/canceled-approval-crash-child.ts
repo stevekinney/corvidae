@@ -7,6 +7,8 @@
  * - `going`: the same for a run that is still going, whose own end is never saved.
  * - `charging`: approves in a run that is still going, and dies while the tool runs.
  * - `canceled-charging`: approves, cancels while the tool runs, and dies there.
+ * - `reserved-charging`: approves once the run has ended, for a charge that reserved something, and
+ *   dies while the tool runs.
  * - `asked`: dies with a run that is still going and waits, on the chat `page-chat`.
  *
  * Not a test file: it is spawned by `canceled-approvals.slow.test.ts`.
@@ -21,6 +23,7 @@ const [, , store, canceler, state] = process.argv;
 const goesOn = state === 'going' || state === 'charging' || state === 'asked';
 const host = await openCanceledApprovalHost(JSON.parse(store!) as EndedRunStore, {
   goesOn,
+  ...(state === 'reserved-charging' ? { released: [] } : {}),
   beforeCharge: async () => {
     die(state === 'canceled-charging' ? await cancel() : undefined);
   },
@@ -31,7 +34,7 @@ const asked = await host.ask(
 await (goesOn ? host.modelWaits : host.bureau.internals.whenTaskRecorded(asked.runId));
 if (state === 'going') host.seam.holdWrite(savesSessionAs('aborted'));
 if (state === 'asked') die(undefined);
-if (state === 'charging' || state === 'canceled-charging') await host.decide(asked.review);
+if (state?.endsWith('charging') === true) await host.decide(asked.review);
 die(await cancel());
 
 function cancel(): Promise<string> {
