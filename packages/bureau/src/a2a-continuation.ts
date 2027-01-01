@@ -193,6 +193,19 @@ export function withContinuation(
   };
 }
 
+/** The session with the task recorded as canceled, so no run starts for it. */
+export function withCanceledTask(session: AgentSession, taskId: string): AgentSession {
+  const { runs = [], neverBegan, outcomes } = continuationsOf(session.metadata).get(taskId) ?? {};
+  return withContinuation(session, taskId, {
+    runs,
+    state: 'canceled',
+    // A record that this run still has ends as the task does.
+    ...(neverBegan === undefined ? {} : { neverBegan }),
+    // What a call came to while its run was going belongs in the chat once its row is there.
+    ...(outcomes === undefined ? {} : { outcomes }),
+  });
+}
+
 /** Puts `outcome` in the row that shows `callId` as waiting. `undefined` when there is none. */
 function placeOutcome(
   history: ConversationHistory,
@@ -281,7 +294,11 @@ export function settleCall(session: AgentSession, settled: SettledCall): AgentSe
   if (history !== undefined) {
     return oweTask({ ...session, conversationHistory: history }, taskId, runId);
   }
-  const current = openContinuationOf(session, taskId, runId);
+  const latest = continuationsOf(session.metadata).get(taskId);
+  // Nothing goes on after a cancel, but the call ran all the same, and its row can still come.
+  const canceled =
+    latest?.state === 'canceled' && lastRunOf(taskId, latest) === runId ? latest : undefined;
+  const current = canceled ?? openContinuationOf(session, taskId, runId);
   if (current === undefined) return session;
   const outcomes = { ...current.outcomes, [callId]: { ...outcome, runId } };
   return oweTask(withContinuation(session, taskId, { ...current, outcomes }), taskId, runId);

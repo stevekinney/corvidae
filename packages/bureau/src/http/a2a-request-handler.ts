@@ -2361,6 +2361,8 @@ export function createBureauA2ARequestHandler(
       const activated = activate(declared, context);
       const view = await ownTask(params.id, owner);
       if (isTerminal(view.status)) {
+        // A cancel that failed short of the task's approvals is finished by the next one.
+        if (view.status === 'canceled') await bureau.internals.taskRegistry.cancel(view.id, 0);
         throw new TaskNotCancelableError(`Task '${view.id}' is ${view.status}.`);
       }
       // The registry is not asked to wait for the cleanup: the wait below, for the task's terminal
