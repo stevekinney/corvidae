@@ -1,14 +1,14 @@
 {
   "issue": "COR-3761",
   "branch": "steve/cor-3761-redirects-back",
-  "checkedAt": "6f8414b89ad0eecc96bf3c218be571ef3b042664",
+  "checkedAt": "6c37d8a9ef25ec1b2e1f44ea8a115e3ec7bcc975",
   "briefVersion": "cc5367f86ee3",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "packages/velveteen/tests/server/nested-redirects.test.ts (Bun) and packages/velveteen/tests/workerd/nested-redirects.integration.test.ts (workerd), 77 pass each, exit 0: seven routes over own and foreign addresses, each as a GET, a form POST and a JSON PUT, for 301, 302, 303, 307 and 308, with headers set by nobody, the call or the hook."
+      "evidence": "packages/velveteen/tests/server/nested-redirects.test.ts (Bun) and packages/velveteen/tests/workerd/nested-redirects.integration.test.ts (workerd), 79 pass each, exit 0: seven routes over own and foreign addresses, each as a GET, a form POST and a JSON PUT, for 301, 302, 303, 307 and 308, with headers set by nobody, the call or the hook."
     },
     {
       "id": "AC2",
