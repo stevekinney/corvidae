@@ -409,8 +409,8 @@ for (const viewport of VIEWPORTS) {
         source: 'chat-regeneration-expiry.spec.ts',
       });
 
-      // The button the person pressed reads it again, and that read fails.
-      await regenerate.click();
+      // The sentence offers to read it again, and that read fails.
+      await conversationRegion.getByRole('button', { name: 'Load it again', exact: true }).click();
       const unread = page
         .getByRole('alert')
         .filter({ hasText: 'The new answer is saved, but it couldn’t be loaded.' });

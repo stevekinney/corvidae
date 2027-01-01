@@ -3498,17 +3498,17 @@
           <Button
             size="sm"
             variant="secondary"
-            label={status === 'unread'
-              ? CHAT_COPY.regeneration.readAgain
-              : CHAT_COPY.regeneration.action}
+            label={status === 'failed'
+              ? CHAT_COPY.regeneration.action
+              : CHAT_COPY.regeneration.readAgain}
             onclick={() => void regenerateAnswer(message.id)}
           />
         {/snippet}
         <Alert
           variant={status === 'failed' || status === 'unread' ? 'danger' : 'info'}
-          {...status === 'unread' || (status === 'failed' && mayRegenerate)
-            ? { actions: again }
-            : {}}
+          {...status === 'running' || (status === 'failed' && !mayRegenerate)
+            ? {}
+            : { actions: again }}
         >
           <p class="weft-chat-approval__title">{CHAT_COPY.regeneration[status]}</p>
           {#if status === 'failed'}

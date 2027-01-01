@@ -149,7 +149,12 @@ function open(
           served.held = false;
           served.drops = undefined;
         }
-        return Response.json({ runId: cancelled, status: 'aborting' });
+        const ended = served.runs.find(({ id }) => id === cancelled)?.status;
+        const over = { completed: 'completed', failed: 'error' }[ended ?? ''] ?? 'aborted';
+        return Response.json({
+          runId: cancelled,
+          status: run === undefined ? over : 'aborting',
+        });
       }
       // The stream of a run that goes on does not end.
       const watched = /\/runs\/([^/]+)$/u.exec(url)?.[1];
@@ -488,6 +493,34 @@ describe('Stop before the page has read the run a Retry started', () => {
       expect(served.cancelled).toEqual(['run-2', 'run-2']);
       expect(served.runs.at(-1)?.status).toBe('canceled');
       await waitFor(() => expect(alerts()).toEqual([]));
+    },
+  );
+
+  test.each(
+    (['failed', 'completed'] as const).flatMap((end) =>
+      TURNS.map(([label, rows]) => [end, label, rows] as const),
+    ),
+  )(
+    'says so when its run had %s and a newer message’s run goes on, which Reconnect joins, %s (COR-3742)',
+    async (end, _label, rows) => {
+      const { served, view } = await accepted(rows, 'fails');
+      served.runs.at(-1)!.status = end;
+      served.runs.push({ id: 'run-3', status: 'running' });
+
+      await pressStop();
+
+      await waitFor(() => expect(alerts().join('')).toContain(stopFailed));
+      expect(alerts()).toHaveLength(1);
+      expect(alerts()[0]).toContain(stopFailedTitle);
+      expect(served.cancelled).toEqual(['run-2']);
+      expect(served.runs.at(-1)?.status).toBe('running');
+
+      await fireEvent.click(
+        await view.findByRole('button', { name: CHAT_COPY.disconnected.reconnect }),
+      );
+      await waitFor(() => expect(view.queryAllByRole('button', { name: 'Retry' })).toHaveLength(0));
+      expect(alerts()).toEqual([]);
+      expect(stopButton()).toBeDefined();
     },
   );
 
