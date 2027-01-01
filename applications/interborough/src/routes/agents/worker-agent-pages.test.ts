@@ -976,7 +976,7 @@ describe('the text of a file that was changed outside Interborough', () => {
       Element.prototype,
       'scrollIntoView',
       function (this: Element) {
-        if (this.textContent?.includes(settings.stale) !== true) return;
+        if (!this.textContent.includes(settings.stale)) return;
         noticed.push(view.queryByTestId('agent-setup') !== null);
       },
     );

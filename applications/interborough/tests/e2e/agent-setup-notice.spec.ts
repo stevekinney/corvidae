@@ -158,7 +158,9 @@ test('the reason of a refused save on Settings is brought into view on a phone',
         await writeAgentFileAtomically(file, BEFORE);
         await resizeAndSettle(page, { width, height });
         await page.goto(agentTabPath(READER, 'settings'));
-        await page.getByLabel(copy.stepLimitLabel, { exact: true }).fill('20');
+        const steps = page.getByRole('spinbutton', { name: copy.stepLimitLabel });
+        await steps.fill('20');
+        await steps.blur();
         await expect(save).toBeEnabled();
         await expect(page.getByTestId('agent-setup')).toHaveCount(0);
         await writeAgentFileAtomically(file, after);
