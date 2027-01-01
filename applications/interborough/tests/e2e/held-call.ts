@@ -122,6 +122,9 @@ export async function leaveBy(page: Page, way: WayToLeave): Promise<void> {
   await gone;
 }
 
+/** How a call ends that never reached the host. */
+export type CallFailure = 'a server error' | 'a dropped connection';
+
 export type HeldCall = {
   /** Keeps the next call that reaches the server. */
   hold(): void;
@@ -129,6 +132,10 @@ export type HeldCall = {
   readonly arrived: Promise<void>;
   /** Passes the waiting call on, and says whether the browser was still there to send it. */
   release(): Promise<'passed on' | 'dropped'>;
+  /** Passes neither the waiting call on nor any after it: each ends this way instead. */
+  fail(how: CallFailure): void;
+  /** Where the calls are sent, as the browser names it when one fails. */
+  readonly url: string;
   /** The body of every call that has reached the server so far, in the order they came. */
   readonly bodies: readonly string[];
   close(): Promise<void>;
@@ -149,6 +156,7 @@ export async function holdCallsTo(
   const settled = Promise.withResolvers<'passed on' | 'dropped'>();
   const bodies: string[] = [];
   let holding = false;
+  let failing: CallFailure | undefined;
   const holder = createServer(async (request, response) => {
     if (request.method === 'OPTIONS') {
       response.writeHead(204, preflight(request.headers, 'POST')).end();
@@ -171,6 +179,16 @@ export async function holdCallsTo(
         settled.resolve('dropped');
         return;
       }
+    }
+    if (failing === 'a dropped connection') {
+      request.socket.destroy();
+      return;
+    }
+    if (failing === 'a server error') {
+      response.writeHead(500, { ...CROSS_ORIGIN, 'content-type': 'application/json' });
+      const error = { code: -32603, message: 'Failed on purpose.' };
+      response.end(JSON.stringify({ jsonrpc: '2.0', id: null, error }));
+      return;
     }
     const answer = await fetch(`${origin}${request.url ?? ''}`, {
       method: 'POST',
@@ -208,6 +226,11 @@ export async function holdCallsTo(
       released.resolve();
       return settled.promise;
     },
+    fail: (how) => {
+      failing = how;
+      released.resolve();
+    },
+    url: server.url,
     bodies,
     close: server.close,
   };

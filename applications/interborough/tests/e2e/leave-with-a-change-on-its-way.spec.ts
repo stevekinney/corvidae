@@ -656,7 +656,158 @@ test.describe('the question of the Access tab ends once every change is answered
       }
     });
   }
+
+  for (const { ending, press } of [
+    { ending: 'saved', press: access.leave.confirm },
+    { ending: 'refused', press: access.leave.stay },
+  ] as const) {
+    test(`and a finger that went down on it before they are ${ending} opens nothing when it is lifted later`, async ({
+      context,
+      page,
+      request,
+    }) => {
+      const id = `e2e-leave-touch-${ending}`;
+      await resizeAndSettle(page, { width: 390, height: 720 });
+      await createAgentFile(request, id, { tools: [] });
+      try {
+        const { held, question } = await askOverTwoChanges(context, page, id, reviewsLink(page));
+        const button = question.getByRole('button', { name: press });
+        await button.click({ trial: true });
+        const box = await button.boundingBox();
+        if (box === null) throw new Error('The button is not on the page.');
+        if (ending === 'refused') {
+          const { definition, hash } = await readAgent(request, id);
+          await bureauCall(request, UPDATE_AGENT, {
+            id,
+            expectedHash: hash,
+            definition: { ...definition, description: 'Saved somewhere else.' },
+          });
+        }
+        const touch = await context.newCDPSession(page);
+        await touch.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+        // Both see the click that the lifted finger makes: the window first, the page only if let.
+        const clicks = await page.evaluateHandle(() => {
+          const seen = { window: 0, page: 0 };
+          window.addEventListener('click', () => (seen.window += 1), { capture: true });
+          document.addEventListener('click', () => (seen.page += 1), { capture: true });
+          return seen;
+        });
+        await touch.send('Input.dispatchTouchEvent', {
+          type: 'touchStart',
+          touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }],
+        });
+        await held.release();
+        await expect(question).toHaveCount(0);
+        // Later than presses are swallowed that begin at the page as it is now.
+        await page.evaluate(async () => {
+          const gone = performance.now();
+          while (performance.now() - gone < 500) await new Promise(requestAnimationFrame);
+        });
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await expect.poll(() => clicks.evaluate((seen) => seen.window)).toBe(1);
+        expect(await clicks.evaluate((seen) => seen.page)).toBe(0);
+        await expect(page).toHaveURL(ending === 'saved' ? /\/reviews/ : /\/access$/);
+
+        // The next press is one at the page.
+        await page.getByRole('link', { name: /^Chat/ }).first().click();
+        await expect(page).toHaveURL(/\/chat/);
+        await held.close();
+      } finally {
+        await removeAgent(request, id);
+      }
+    });
+  }
+
+  for (const width of [320, 390, 1280]) {
+    for (const failure of ['a server error', 'a dropped connection'] as const) {
+      test(`and the page stays at the nearest change when both fail with ${failure}, at ${String(width)} pixels`, async ({
+        context,
+        page,
+        pageErrors,
+        request,
+      }) => {
+        const id = `e2e-leave-failed-${String(width)}-${failure === 'a server error' ? 'error' : 'dropped'}`;
+        await resizeAndSettle(page, { width, height: width > 1000 ? 800 : 720 });
+        await createAgentFile(request, id, { tools: [] });
+        try {
+          const { held, question } = await askOverTwoChanges(context, page, id, reviewsLink(page));
+          pageErrors.expectEvery({
+            pattern: new RegExp(held.url),
+            reason: 'the test fails both saves on purpose',
+          });
+          held.fail(failure);
+          await expect(question).toHaveCount(0);
+
+          // Each row says its own failure, and nothing else does.
+          const lines = page.locator('[data-failed] [role="alert"]');
+          await expect(lines).toHaveCount(2);
+          await expect(lines.getByRole('button', { name: access.retry })).toHaveCount(2);
+          await expect(page.locator('.ib-agent-access .cinder-alert')).toHaveCount(0);
+          const focused = page.locator('[data-failed] [role="alert"]:focus');
+          await expect(focused).toHaveCount(1);
+          await expect(focused.getByRole('button', { name: access.retry })).toBeInViewport({
+            ratio: 1,
+          });
+          await expect(page).toHaveURL(new RegExp(`/agents/${id}/access$`));
+          await held.close();
+        } finally {
+          await removeAgent(request, id);
+        }
+      });
+    }
+  }
 });
+
+for (const width of [320, 390, 1280]) {
+  test(`the agent editor says at Save that nothing was saved when the document could not be added, at ${String(width)} pixels`, async ({
+    context,
+    page,
+    pageErrors,
+    request,
+  }) => {
+    const words = AGENT_EDITOR_COPY.edit;
+    const id = `e2e-leave-upload-failed-${String(width)}`;
+    await resizeAndSettle(page, { width, height: 800 });
+    await createAgentFile(request, id, {});
+    try {
+      const held = await holdCallsTo(context, 'bureau.agents.definitions.addreference');
+      pageErrors.expectEvery({
+        pattern: new RegExp(held.url),
+        reason: 'the test fails the upload on purpose',
+      });
+      await page.goto(`/agents/${id}/edit`);
+      const status = page.getByTestId('agent-save-status');
+      await expect(status).toHaveText(words.saved(1));
+      await page
+        .getByRole('textbox', { name: 'Description', exact: true })
+        .fill('Changed meanwhile.');
+      await expect(status).toHaveText(AGENT_EDITOR_COPY.try.notSavedYet);
+      held.hold();
+      await page
+        .locator('#agent-reference-documents')
+        .getByLabel('Add a document')
+        .setInputFiles({
+          name: 'zones.txt',
+          mimeType: 'text/plain',
+          buffer: Buffer.from('Shipping zones.\n'),
+        });
+      await held.arrived;
+      await page.getByRole('button', { name: AGENT_EDITOR_COPY.saveAction }).click();
+      await expect(status).toHaveText(words.references.saveWaits);
+      held.fail('a server error');
+
+      await expect(status).toHaveText(words.notSaved.document('zones.txt'));
+      await expect(status).toBeInViewport({ ratio: 1 });
+      await page.getByRole('button', { name: words.notSaved.showDocument }).click();
+      const reason = page.locator('#agent-reference-documents .cinder-alert');
+      await expect(reason).toBeInViewport({ ratio: 1 });
+      expect((await readAgent(request, id)).definition?.description).not.toBe('Changed meanwhile.');
+      await held.close();
+    } finally {
+      await removeAgent(request, id);
+    }
+  });
+}
 
 test('Save in the agent editor waits for a reference document on its way in', async ({
   context,
