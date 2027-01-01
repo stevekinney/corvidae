@@ -305,7 +305,7 @@ test('opens Settings API keys from desktop and clears an issued secret after dis
   await expect(newKey).toBeVisible();
   const secret = await newKey.locator('code').innerText();
   expect(secret.startsWith('lgk_')).toBe(true);
-  await newKey.getByRole('button', { name: 'Dismiss' }).click();
+  await newKey.getByRole('button', { name: 'Close and discard the secret' }).click();
   await expect(newKey).toHaveCount(0);
   await page.reload();
   const row = page.getByRole('listitem').filter({ hasText: label });
@@ -339,6 +339,8 @@ test.describe('Settings API keys on touch', () => {
       });
       expect(visible).toBe(true);
       const calendar = page.getByRole('button', { name: 'Open Expires at calendar' });
+      // The form is below the keys, so a person scrolls to it before they tap.
+      await calendar.scrollIntoViewIfNeeded();
       const target = await calendar.evaluate((button) => {
         const bounds = button.getBoundingClientRect();
         const x = bounds.left + bounds.width / 2;
