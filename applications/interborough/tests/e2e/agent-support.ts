@@ -52,6 +52,8 @@ export type AgentDetailResult = {
   problem: { code: string; message: string } | null;
   definition: {
     name: string;
+    description?: string | null;
+    references?: string[] | null;
     model: string;
     effort: string | null;
     tools: string[];
