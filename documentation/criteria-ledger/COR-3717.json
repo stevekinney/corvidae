@@ -1,14 +1,14 @@
 {
   "issue": "COR-3717",
   "branch": "steve/cor-3717-served-select-lists",
-  "checkedAt": "f247cdd728c80ac9d47e6522cb54e8fcc34cb81a",
+  "checkedAt": "45969494138d490a9a8eb9f70c8a2e16d1e7a157",
   "briefVersion": "9d7bb7a5470d",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "components/core/browser/tests/unhydrated-lists.playwright.ts: \"opens, chooses and submits by pointer\" and \"by keyboard\" in three engines. Failed on the base."
+      "evidence": "components/core/browser/tests/unhydrated-lists.playwright.ts: \"opens, chooses and submits by pointer\" and \"by keyboard\" in three engines. Failed on the base. \"a disabled option that was chosen cannot be chosen again\"."
     },
     {
       "id": "AC2",
@@ -23,17 +23,17 @@
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "components/core/browser/tests/unhydrated-lists.playwright.ts: \"a served list looks as one drawn outside the page\" on desktop and phone, \"a reset goes back to what the server gave\"; the browser suites of both components."
+      "evidence": "components/core/browser/tests/unhydrated-lists.playwright.ts: \"a served list looks as one drawn outside the page\", \"Tab leaves an open list for the next control\", \"Tab goes through the footer of an open list, then leaves it\" and \"inside a label, presses do what they do in a list drawn outside the page\", on desktop and phone; \"its search is as tall in a Modal as one drawn outside it\"; the browser suites of both components."
     },
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "components/combobox/src/components/combobox/README.md, 'Native forms'."
+      "evidence": "components/combobox/src/components/combobox/README.md, 'Native forms', and components/select/src/components/select/README.md."
     },
     {
       "id": "AC6",
       "status": "met-on-branch",
-      "evidence": "Both field-submits exemptions are gone from select.meta.json and combobox.meta.json. The judge now accepts a loading field whose named control is disabled."
+      "evidence": "Both field-submits exemptions are gone from select.meta.json and combobox.meta.json. The judge accepts a loading field whose named control is drawn and disabled."
     },
     {
       "id": "AC7",
