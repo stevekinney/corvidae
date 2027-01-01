@@ -243,6 +243,16 @@ afterEach(async () => {
   for (const undo of cleanups.splice(0).toReversed()) await undo();
 });
 
+/**
+ * Waits until no button is busy. A busy one takes no press, and after a refused save the page may have
+ * read the agent again before its Save is done.
+ */
+const takesPresses = () =>
+  waitFor(() =>
+    expect(document.querySelector('button[aria-busy="true"]') === null, 'a button is busy').toBe(
+      true,
+    ),
+  );
 const bytes = (id: string) => readFile(join(directory, `${id}.md`), 'utf8');
 const put = async (id: string, text: string) => {
   await writeFile(join(directory, `${id}.md`), text);
@@ -543,6 +553,7 @@ describe('the documents of an agent on a Worker, on a host with several people',
     expect(view.getByTestId('agent-setup').textContent).toContain('guide.md');
     expect(await bytes('helper')).toBe(before);
     expect(await saved()).toMatchObject({ state: 'invalid', problem: { message: UNSAVED } });
+    await takesPresses();
   };
 
   test.each([
@@ -952,6 +963,7 @@ describe('the text of a file that was changed outside Interborough', () => {
     await waitFor(() => expect(view.queryByText(settings.stale) === null).toBe(true));
     expect((view.getByLabelText('Step limit') as HTMLInputElement).value).toBe('20');
     expect(shownIn(view)).toContain('Answer in a sentence.');
+    await takesPresses();
     await fireEvent.click(view.getByRole('button', { name: settings.save }));
     await waitFor(async () =>
       expect(await saved()).toMatchObject({
@@ -1010,11 +1022,9 @@ describe('the text of a file that was changed outside Interborough', () => {
       // It stays where the person leaves it.
       await fireEvent.wheel(view.getByText(settings.stale));
       expect(pageResized).toBeUndefined();
-      // Refused again with the notice there, it is brought into view from the same Save, which takes
-      // a press once its refusal is settled. The page may read the agent again before that.
-      const save = view.getByRole('button', { name: settings.save });
-      await waitFor(() => expect(save.getAttribute('aria-busy') === null).toBe(true));
-      await fireEvent.click(save);
+      // Refused again with the notice there, it is brought into view from the same Save.
+      await takesPresses();
+      await fireEvent.click(view.getByRole('button', { name: settings.save }));
       await waitFor(() => expect(noticed).toEqual([false, true, true]));
       // A focus that moves without a key or a pointer is the person's too.
       expect(pageResized).toBeDefined();
@@ -1238,6 +1248,7 @@ describe('an agent that waits', () => {
     // The form holds what was saved, so it is saved again from here.
     expect(view.getByRole('textbox', { name: /^Description/ })).toHaveProperty('value', 'Helps.');
     await type(view.getByRole('textbox', { name: /^Description/ }), 'Helps more.');
+    await takesPresses();
     await fireEvent.click(view.getByRole('button', { name: edit.saveAction }));
     await waitFor(async () => expect(await saved()).toMatchObject({ description: 'Helps more.' }));
   });
