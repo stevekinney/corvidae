@@ -1,0 +1,44 @@
+{
+  "issue": "COR-3751",
+  "branch": "steve/cor-3751-prosemirror-view",
+  "checkedAt": "dfb2a9fc55",
+  "briefVersion": "25963ffd0b63",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "On a Sprite at 70cc6d4e19, in Chromium: prosemirror-view 1.41.3, set by a root override, the whole Editor suite (396 of 396) and Chat suite (794 of 794); 1.46.0 the whole Editor suite (396 of 396). Both packages' suites passed in Chromium on 1.46.0 in full run 53064917115 at 7112e03a2d. The packed Editor, installed with the lowest versions its ranges allow, keeps and edits a stored list."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "bun.lock holds prosemirror-view 1.46.0, and one copy each of it, prosemirror-model 1.26.0 and prosemirror-transform 1.14.0. Its range stays ^1.41.3: at 82598ee74b the caret specs pass twice in three engines with 1.41.3, 1.42.3, 1.42.9, 1.43.0, 1.43.1, 1.44.0, 1.44.1, 1.44.2, 1.44.4 and 1.45.0. 1.44.3 was not run. The @milkdown ranges start at ^7.22.2, the lowest version that keeps a <br /> inside a line, as dependency and peer in the packed Editor; packed Chat and Cinder name none."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "markdown-field-caret.playwright.ts and markdown-editor-caret.playwright.ts at 9e50a15b5f, 216 of 216, and chat-composer.playwright.ts at 7eeea0f57d, 117 of 117, each three times in three engines. MarkdownField: Home, End, both arrow keys, a click and a tap, after focus('start') and focus('end'). MarkdownEditor: Home after focus('end'). Chat's composer, which is RichComposer: Home, End, Arrow Left, a click and a tap. RichComposer's own focus('start') has no browser case."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "Each part taken out alone at 9e50a15b5f, three repeats in three engines. readCaret at a key: chat-composer 'Enter right after Arrow Up into a list adds an item on a busy page, and sends nothing' fails 9 of 9. endFocusReset: chat-composer 'Home, pressed right after the page focused it, keeps the caret' fails 9 of 9, and markdown-field-caret's two Home cases and its ArrowLeft case fail 27 of 27. readCaret 20 ms after a focus: chat-composer 'a tap on a busy page keeps the caret where it lands' and markdown-field-caret 'a tap at the end of the text on a busy page' fail 3 of 3 each in Firefox, never in the other two, and CI does not run Firefox."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "editor.hidden-view-parts.test.ts: with domObserver and input both missing for our code, the editor is made, and Enter splits a paragraph. It fails against the source before."
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "The criterion reads \"without a failure that the base commit does not have too\". Chromium: as AC1. Firefox and WebKit, whole suites at 70cc6d4e19 against the commit before on the same Sprite: Editor 36 failed, 39 before, none of them new; Chat 50 failed, 52 before. Two of Chat's 50 were not among the 52. Repeated six times on both: size-containers light-mobile passes every time on both, and quoting from a selection in WebKit fails 6 of 6 here and 5 of 6 before. The Editor's field, editor and link panel specs again at 7eeea0f57d: 16 failed in Firefox and WebKit, all among the 39, and none in Chromium."
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "components/core/CHANGELOG.md, under 0.45.0: the prosemirror-view and @milkdown ranges, the untitled image, and loading a value."
+    }
+  ]
+}
