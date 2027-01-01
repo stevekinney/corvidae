@@ -1,9 +1,9 @@
 {
   "issue": "COR-3751",
   "branch": "steve/cor-3751-prosemirror-view",
-  "checkedAt": "9e50a15b5f",
+  "checkedAt": "dfb2a9fc55",
   "briefVersion": "25963ffd0b63",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
       "id": "AC1",
@@ -13,7 +13,7 @@
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "bun.lock holds prosemirror-view 1.46.0, and one copy each of it, prosemirror-model 1.26.0 and prosemirror-transform 1.14.0. Its range stays ^1.41.3: at 82598ee74b the caret specs pass twice in three engines with 1.41.3, 1.42.3, 1.42.9, 1.43.0, 1.43.1, 1.44.0, 1.44.1, 1.44.2, 1.44.4 and 1.45.0. 1.44.3 was not run. The @milkdown ranges start at ^7.22.0, as dependency and peer in the packed Editor; packed Chat and Cinder name none."
+      "evidence": "bun.lock holds prosemirror-view 1.46.0, and one copy each of it, prosemirror-model 1.26.0 and prosemirror-transform 1.14.0. Its range stays ^1.41.3: at 82598ee74b the caret specs pass twice in three engines with 1.41.3, 1.42.3, 1.42.9, 1.43.0, 1.43.1, 1.44.0, 1.44.1, 1.44.2, 1.44.4 and 1.45.0. 1.44.3 was not run. The @milkdown ranges start at ^7.22.2, the lowest version that keeps a <br /> inside a line, as dependency and peer in the packed Editor; packed Chat and Cinder name none."
     },
     {
       "id": "AC3",
@@ -32,8 +32,8 @@
     },
     {
       "id": "AC6",
-      "status": "needs-decision",
-      "evidence": "Chromium: as AC1. Firefox and WebKit, whole suites at 70cc6d4e19 against the commit before on the same Sprite: Editor 36 failed, 39 before, none of them new; Chat 50 failed, 52 before. Two of Chat's 50 were not among the 52. Repeated six times on both: size-containers light-mobile passes every time on both, and quoting from a selection in WebKit fails 6 of 6 here and 5 of 6 before. The Editor's field, editor and link panel specs again at 7eeea0f57d: 16 failed in Firefox and WebKit, all among the 39, and none in Chromium."
+      "status": "met-on-branch",
+      "evidence": "The criterion reads \"without a failure that the base commit does not have too\". Chromium: as AC1. Firefox and WebKit, whole suites at 70cc6d4e19 against the commit before on the same Sprite: Editor 36 failed, 39 before, none of them new; Chat 50 failed, 52 before. Two of Chat's 50 were not among the 52. Repeated six times on both: size-containers light-mobile passes every time on both, and quoting from a selection in WebKit fails 6 of 6 here and 5 of 6 before. The Editor's field, editor and link panel specs again at 7eeea0f57d: 16 failed in Firefox and WebKit, all among the 39, and none in Chromium."
     },
     {
       "id": "AC7",
