@@ -11,7 +11,12 @@ export const SNAPSHOT_MODE_CSS = `
   transition-delay: 0s !important;
   content-visibility: visible !important;
 }
-[data-snapshot-mode] { caret-color: transparent !important; }
+/* Cinder scrolls a page smoothly once something in it has focus. A press that lands while the page is
+   still on its way to a field just filled goes down on one element and up on another: no click. */
+[data-snapshot-mode] {
+  caret-color: transparent !important;
+  scroll-behavior: auto !important;
+}
 `.trim();
 
 export function applySnapshotMode(active: boolean): void {

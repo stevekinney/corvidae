@@ -54,9 +54,11 @@ export const SNAPSHOT_MODE_CSS = `
   }
 
   /* Hide text insertion carets globally. Prevents cursor-blink diffs between
-     screenshot captures. */
+     screenshot captures. The page also jumps where it would scroll smoothly: a
+     press during that scroll goes down on one element and up on another. */
   [data-snapshot-mode] {
     caret-color: transparent !important;
+    scroll-behavior: auto !important;
   }
 `.trim();
 
