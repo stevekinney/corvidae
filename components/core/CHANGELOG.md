@@ -6,6 +6,8 @@
 
 - A `Citation` with `inPlace` keeps its open list when the window crosses the phone width, where the list vanished.
 
+- "Add note" in a `ToolCallPanel` imported alone has its styles, where it lost the space after it and the outline it takes when only its icon fits.
+
 - An open `SpeedDial` with more actions than its side of the trigger holds keeps them on the screen and scrolls to the rest, where the far ones ran off it. A row that fits on neither side scrolls sideways. An end of the list with more past it fades. A focused action of a short served or scripted dial is shown whole.
 
 - `scrollEdgeFade` and `overflowFadeEdges` read a `column-reverse` or `row-reverse` scroller from the end it starts at, so the edge with more past it is the one marked.
