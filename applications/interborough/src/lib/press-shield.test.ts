@@ -99,6 +99,74 @@ test('swallows a key held from before the end until it is let go', () => {
   expect(heard).toEqual(['keydown']);
 });
 
+/** A shield whose moment is over, of which a press began before it was there. */
+function afterTheShield(): ReturnType<typeof button> {
+  const pressed = button();
+  const gone = shieldPresses();
+  gone();
+  drawFrame();
+  jest.advanceTimersByTime(1000);
+  return pressed;
+}
+
+test('swallows the end of a touch that began before it was there, however late, with its click', () => {
+  const { press, heard } = afterTheShield();
+  // What a browser sends once the finger is lifted.
+  for (const type of ['pointerup', 'mousedown', 'mouseup', 'click']) {
+    expect(press(pointer(type))).toBe(false);
+  }
+  expect(heard).toEqual([]);
+  expect(press(pointer('click'))).toBe(true);
+});
+
+test('swallows the click of such a touch also when the touch ends just before the moment is over', () => {
+  const { press, heard } = button();
+  const gone = shieldPresses();
+  gone();
+  drawFrame();
+  jest.advanceTimersByTime(299);
+  press(pointer('pointerup'));
+  jest.advanceTimersByTime(1);
+  for (const type of ['mousedown', 'mouseup', 'click']) press(pointer(type));
+  expect(heard).toEqual([]);
+});
+
+test('swallows the release of a key that was pressed before it was there, and nothing after it', () => {
+  const { press, heard } = afterTheShield();
+  expect(press(key(' ', 'keyup'))).toBe(false);
+  press(key(' '));
+  press(key(' ', 'keyup'));
+  expect(heard).toEqual(['keydown', 'keyup']);
+});
+
+test('lets the first press through when no click followed the end of an earlier one', () => {
+  const { press, heard } = afterTheShield();
+  press(pointer('pointerup'));
+  for (const type of ['pointerdown', 'pointerup', 'click']) press(pointer(type));
+  expect(heard).toEqual(['pointerdown', 'pointerup', 'click']);
+});
+
+test('lets the first press of a person who never pressed through, whatever makes it', () => {
+  for (const first of [() => pointer('pointerdown'), () => pointer('click'), () => key('Enter')]) {
+    const { press } = afterTheShield();
+    expect(press(first())).toBe(true);
+    press(pointer('click'));
+  }
+});
+
+test('lets the next press through when the end of one never comes', () => {
+  for (const begun of [pointer('pointerdown'), key(' ')]) {
+    const { press, heard } = button();
+    const gone = shieldPresses();
+    press(begun);
+    gone();
+    drawFrame();
+    jest.advanceTimersByTime(1000);
+    for (const type of ['pointerdown', 'pointerup', 'click']) press(pointer(type));
+    expect(heard).toEqual(['pointerdown', 'pointerup', 'click']);
+  }
+});
+
 test('counts from the first frame drawn without the thing, and a press from when it was made', () => {
   const { press, heard } = button();
   const gone = shieldPresses();
