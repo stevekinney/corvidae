@@ -22,6 +22,7 @@ import {
   expect,
   test,
   type Browser,
+  type BrowserContext,
   type BrowserContextOptions,
   type ElementHandle,
   type Locator,
@@ -89,6 +90,18 @@ function setFixtureThemeOnOrigin([key, value, origin]: [string, string, string])
 if (privateHarnessFixture === undefined || privateHistoryPrependStressFixture === undefined) {
   throw new Error('Chat private fixtures are missing from the application manifest.');
 }
+/**
+ * Closes the context a test opened, from its `finally`. Playwright closes the browser when the test
+ * runs out of time, and the call the test was waiting in then fails with its own log of what it
+ * waited for. Closing the context after that would fail too, and its error would take that one's
+ * place in the report: a click on a row that never showed read as a context that never closed
+ * (COR-3750). A close that fails in a test that had not run out of time is still reported.
+ */
+async function closeContext(context: BrowserContext): Promise<void> {
+  if (test.info().status === 'timedOut') return;
+  await context.close();
+}
+
 /** Opens /page/chat and returns a Locator scoped to the harness mount. */
 async function openHarness(
   browser: Browser,
@@ -150,12 +163,12 @@ async function openHarness(
         try {
           expect(diagnostics, 'Chat harness must not emit browser errors or warnings').toEqual([]);
         } finally {
-          await context.close();
+          await closeContext(context);
         }
       },
     };
   } catch (error) {
-    await context.close();
+    await closeContext(context);
     throw error;
   }
 }
@@ -370,12 +383,12 @@ async function openChatFixture(
         try {
           expect(diagnostics, 'Chat fixture must not emit browser errors or warnings').toEqual([]);
         } finally {
-          await context.close();
+          await closeContext(context);
         }
       },
     };
   } catch (error) {
-    await context.close();
+    await closeContext(context);
     throw error;
   }
 }
@@ -1079,7 +1092,7 @@ test.describe('chat harness — mounts cleanly', () => {
           'Chat approval fixture must not emit browser errors or warnings',
         ).toEqual([]);
       } finally {
-        await context.close();
+        await closeContext(context);
       }
     }
 
@@ -1147,7 +1160,7 @@ test.describe('chat harness — mounts cleanly', () => {
         [],
       );
     } finally {
-      await context.close();
+      await closeContext(context);
     }
   });
 });
@@ -2034,14 +2047,27 @@ test.describe('chat harness — tool calls', () => {
       .toBeLessThanOrEqual(1);
   }
 
+  /**
+   * Opens one of the chat's disclosures from the keyboard, unless it is already open.
+   *
+   * Not by a click: Playwright brings the summary into view first, which can take the transcript to
+   * its end. The notice that an approval waits and the line over unread messages then go, and the
+   * transcript moves, a frame or two later. Playwright checks where the button goes down and not
+   * where it comes up, so a transcript that moved in between took the release off the summary: the
+   * click reported success, nothing opened, and the click on the row inside waited until the test ran
+   * out of time (COR-3750). A key goes to the summary wherever it is.
+   */
+  async function openFromKeyboard(summary: Locator): Promise<void> {
+    if ((await foldOf(summary).getAttribute('open')) === null) await summary.press('Enter');
+    await expect(foldOf(summary)).toHaveAttribute('open', '');
+  }
+
   /** Opens a tool activity's summary line and the call at `index`, unless already open. */
   async function openToolCall(activity: Locator, index = -1): Promise<Locator> {
-    const toggle = activity.locator('.chat-tool-call-toggle');
-    if ((await foldOf(toggle).getAttribute('open')) === null) await toggle.click();
+    await openFromKeyboard(activity.locator('.chat-tool-call-toggle'));
     const items = activity.locator('.chat-tool-call-item');
     const item = index < 0 ? items.last() : items.nth(index);
-    const row = item.locator('.chat-tool-call-row');
-    if ((await foldOf(row).getAttribute('open')) === null) await row.click();
+    await openFromKeyboard(item.locator('.chat-tool-call-row'));
     return item;
   }
 
@@ -3550,7 +3576,7 @@ test.describe('chat harness — imperative scroll + focus controls', () => {
         'smooth virtualized scrolling must not emit page or console errors',
       ).toEqual([]);
     } finally {
-      await context.close();
+      await closeContext(context);
     }
   });
 });
@@ -4409,7 +4435,7 @@ test.describe('chat conversation list — accessibility', () => {
         expect(buckets.moderate, JSON.stringify(buckets.moderate, null, 2)).toHaveLength(0);
         expect(buckets.minor, JSON.stringify(buckets.minor, null, 2)).toHaveLength(0);
       } finally {
-        await context.close();
+        await closeContext(context);
       }
     });
   }
@@ -4458,7 +4484,7 @@ test.describe('chat harness — history prepend stress (#1237)', () => {
         const session = await context.newCDPSession(page);
         return { page, session };
       } catch (error) {
-        await context.close();
+        await closeContext(context);
         throw error;
       }
     })();
@@ -4595,8 +4621,9 @@ test.describe('chat harness — history prepend stress (#1237)', () => {
         session.off('Page.screencastFrame', handleScreencastFrame);
       }
     } finally {
-      if (screencastStarted) await session.send('Page.stopScreencast');
-      await context.close();
+      if (screencastStarted && test.info().status !== 'timedOut')
+        await session.send('Page.stopScreencast');
+      await closeContext(context);
     }
   });
 
@@ -4716,7 +4743,7 @@ test.describe('chat harness — history prepend stress (#1237)', () => {
       // anchored content stayed put through its unmount.
       await expect(timeline.getByRole('button', { name: /load earlier messages/i })).toHaveCount(0);
     } finally {
-      await context.close();
+      await closeContext(context);
     }
   });
 });
