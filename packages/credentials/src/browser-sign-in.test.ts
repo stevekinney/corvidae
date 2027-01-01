@@ -1,18 +1,15 @@
 import { MemoryStorage } from '@lostgradient/storage';
 import { BunSQLiteStorage } from '@lostgradient/storage-bun-sqlite';
 import { createApplication } from '@lostgradient/velveteen/server';
-import { expect, expectTypeOf, setSystemTime, spyOn, test } from 'bun:test';
+import { expect, expectTypeOf, setSystemTime, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as client from 'openid-client';
-import {
-  createBrowserSignIn,
-  github,
-  oidc,
-  type BrowserSignInOptions,
-  type GithubEmail,
-} from './browser-sign-in.ts';
+import { createBrowserSignIn, type BrowserSignInOptions } from './browser-sign-in.ts';
+import { githubOrigin, githubSetup, rejected } from './fixtures/github-sign-in.test-support.ts';
+import { openIdService } from './fixtures/sign-in-services.test-support.ts';
+import { oidc, type Provider } from './providers.ts';
 
 test('requires storage with atomic conditional writes', () => {
   using storage = new MemoryStorage();
@@ -29,46 +26,31 @@ test('requires storage with atomic conditional writes', () => {
       storage: unsupported,
       workspaceId: 'workspace',
       cookieName: 'session',
-      provider: {} as never,
+      provider: oidc({
+        issuer: 'https://identity.test',
+        clientId: 'application',
+        clientSecret: 'secret',
+      }),
       resolveAccount: async () => 'account',
       resolveMembership: async () => ({ workspaceId: 'workspace' }),
     }),
-  ).toThrow();
+  ).toThrow('Atomic conditional storage is required');
 });
 
-test('snapshots OIDC discovery inputs before the first request', async () => {
-  const calls: string[] = [];
-  const configuredFetch: client.CustomFetch = async (url) => {
-    calls.push(url);
-    return Response.json({
-      issuer: 'https://identity.test',
-      authorization_endpoint: 'https://identity.test/authorize',
-      token_endpoint: 'https://identity.test/token',
-      jwks_uri: 'https://identity.test/jwks',
-      response_types_supported: ['code'],
-      subject_types_supported: ['public'],
-      id_token_signing_alg_values_supported: ['RS256'],
-    });
-  };
-  const options = {
-    issuer: 'https://identity.test',
-    clientId: 'application',
-    clientSecret: 'secret',
-    fetch: configuredFetch,
-  };
-  const provider = oidc(options);
-  options.issuer = 'https://changed.test';
-  options.clientId = 'changed-client';
-  options.clientSecret = 'changed-secret';
-  options.fetch = async () => {
-    throw new Error('The provider should use the original Fetch implementation');
-  };
-
-  const configuration = await provider();
-
-  expect(calls).toEqual(['https://identity.test/.well-known/openid-configuration']);
-  expect(configuration.serverMetadata().issuer).toBe('https://identity.test');
-  expect(configuration.clientMetadata().client_id).toBe('application');
+test('accepts only a provider made by this package', () => {
+  using storage = new MemoryStorage();
+  expect(() =>
+    createBrowserSignIn({
+      publicOrigin: 'https://app.example',
+      storage,
+      workspaceId: 'workspace',
+      cookieName: 'session',
+      // @ts-expect-error A provider comes from one of the four functions.
+      provider: {} satisfies Partial<Provider>,
+      resolveAccount: async () => 'account',
+      resolveMembership: async () => ({ workspaceId: 'workspace' }),
+    }),
+  ).toThrow(TypeError);
 });
 
 const base64 = (value: Uint8Array) => Buffer.from(value).toString('base64url');
@@ -164,13 +146,6 @@ for (const mounted of [false, true]) {
     using issuerCleanup = { [Symbol.dispose]: () => server.stop(true) };
     void issuerCleanup;
     issuer = `http://127.0.0.1:${server.port}`;
-    const configuration = await client.discovery(
-      new URL(issuer),
-      'application',
-      { client_secret: 'secret', [client.clockTolerance]: 0 },
-      undefined,
-      { execute: [client.allowInsecureRequests, client.enableNonRepudiationChecks] },
-    );
     const directory = mkdtempSync(join(tmpdir(), 'credentials-'));
     using cleanup = { [Symbol.dispose]: () => rmSync(directory, { recursive: true, force: true }) };
     void cleanup;
@@ -184,7 +159,7 @@ for (const mounted of [false, true]) {
       storage,
       workspaceId: 'workspace',
       cookieName: 'session',
-      provider: Promise.resolve(configuration),
+      provider: oidc({ issuer, clientId: 'application', clientSecret: 'secret' }),
       resolveAccount: async ({ issuer, subject }: { issuer: string; subject: string }) =>
         `${issuer}:${subject}`,
       resolveMembership: async ({ workspaceId }: { workspaceId: string }) =>
@@ -395,256 +370,6 @@ for (const mounted of [false, true]) {
   });
 }
 
-const githubOrigin = 'https://app.test';
-const accessToken = 'gho_upstream_access_token';
-
-type GithubFault = {
-  tokenStatus?: number;
-  tokenBody?: unknown;
-  userStatus?: number;
-  userBody?: unknown;
-  scope?: string | null;
-  emails?: () => Response | Promise<Response>;
-};
-
-function githubSetup(
-  options: {
-    fault?: GithubFault;
-    onRefused?: (request: Request, reason: 'account' | 'membership') => Response;
-    email?: boolean;
-    resolveAccount?: BrowserSignInOptions['resolveAccount'];
-    resolveMembership?: (identity: {
-      subjectId: string;
-      workspaceId: string;
-    }) => Promise<{ workspaceId: string } | null>;
-  } = {},
-) {
-  const fault: GithubFault = options.fault ?? {};
-  const calls: { url: string; method: string; headers: Record<string, string>; body: string }[] =
-    [];
-  const codes = new Map<string, string>();
-  const githubFetch: client.CustomFetch = async (url, init) => {
-    const body =
-      typeof init.body === 'string'
-        ? init.body
-        : init.body instanceof URLSearchParams
-          ? init.body.toString()
-          : '';
-    calls.push({
-      url,
-      method: init.method,
-      headers: Object.fromEntries(new Headers(init.headers as HeadersInit).entries()),
-      body,
-    });
-    if (url === 'https://github.com/login/oauth/access_token') {
-      const form = new URLSearchParams(body);
-      const challenge = codes.get(form.get('code') ?? '');
-      const digestOfVerifier = await client.calculatePKCECodeChallenge(
-        form.get('code_verifier') ?? '',
-      );
-      if (fault.tokenBody !== undefined)
-        return Response.json(fault.tokenBody, { status: fault.tokenStatus ?? 200 });
-      if (challenge !== digestOfVerifier)
-        return Response.json({ error: 'bad_verification_code' }, { status: 200 });
-      return Response.json({
-        access_token: accessToken,
-        token_type: 'bearer',
-        ...(fault.scope === null ? {} : { scope: fault.scope ?? '' }),
-      });
-    }
-    if (url === 'https://api.github.com/user') {
-      if (fault.userStatus !== undefined && fault.userStatus >= 300)
-        return Response.json({ message: 'nope' }, { status: fault.userStatus });
-      return Response.json('userBody' in fault ? fault.userBody : { id: 4242, login: 'octocat' });
-    }
-    if (url.startsWith('https://api.github.com/user/emails') && fault.emails) return fault.emails();
-    return new Response('Not Found', { status: 404 });
-  };
-  const storage = new MemoryStorage();
-  const service = createBrowserSignIn({
-    publicOrigin: githubOrigin,
-    storage,
-    workspaceId: 'workspace',
-    cookieName: 'session',
-    provider: github({
-      clientId: 'github-client',
-      clientSecret: 'github-secret',
-      ...(options.email === undefined ? {} : { email: options.email }),
-      fetch: githubFetch,
-    }),
-    resolveAccount: options.resolveAccount ?? (async ({ subject }) => `account-${subject}`),
-    resolveMembership: options.resolveMembership ?? (async ({ workspaceId }) => ({ workspaceId })),
-    ...(options.onRefused ? { onRefused: options.onRefused } : {}),
-  });
-  const start = async () => {
-    const response = await service.fetch(
-      new Request(`${githubOrigin}/auth/sign-in?returnTo=/next`),
-    );
-    const authorization = new URL(response.headers.get('location')!);
-    const state = authorization.searchParams.get('state')!;
-    codes.set(`code-${state}`, authorization.searchParams.get('code_challenge')!);
-    return {
-      response,
-      authorization,
-      state,
-      code: `code-${state}`,
-      cookie: response.headers.getSetCookie()[0].split(';')[0],
-    };
-  };
-  const finish = (
-    attempt: Awaited<ReturnType<typeof start>>,
-    overrides: { state?: string; cookie?: string | null; path?: string; iss?: string } = {},
-  ) => {
-    const cookieHeader = overrides.cookie === undefined ? attempt.cookie : overrides.cookie;
-    const issuer = overrides.iss === undefined ? '' : `&iss=${encodeURIComponent(overrides.iss)}`;
-    return service.fetch(
-      new Request(
-        `${githubOrigin}${overrides.path ?? '/auth/callback'}?code=${attempt.code}&state=${overrides.state ?? attempt.state}${issuer}`,
-        { headers: cookieHeader === null ? {} : { cookie: cookieHeader } },
-      ),
-    );
-  };
-  const sessionKeys = async () => {
-    const keys: string[] = [];
-    for await (const [key] of storage.scan('browser-sign-in:session:session:')) keys.push(key);
-    return keys;
-  };
-  return { service, storage, calls, start, finish, sessionKeys, codes };
-}
-
-const rejected = async (response: Response) => {
-  expect(response.status).toBe(400);
-  expect(await response.text()).toBe('Invalid sign-in');
-  return response.headers.getSetCookie();
-};
-
-test('github() is accepted as a provider and reports the account from the numeric identifier', async () => {
-  const identities: { issuer: string; subject: string }[] = [];
-  const { start, finish, service } = githubSetup({
-    resolveAccount: async (identity) => {
-      identities.push(identity);
-      return 'account';
-    },
-  });
-  const attempt = await start();
-  const response = await finish(attempt);
-  expect(response.status).toBe(303);
-  expect(response.headers.get('location')).toBe('https://app.test/next');
-  expect(identities).toEqual([{ issuer: 'https://github.com', subject: '4242' }]);
-  const cookieValue = response.headers.getSetCookie()[0].split(';')[0];
-  const session = await service.currentSession(
-    new Request(githubOrigin, { headers: { cookie: cookieValue } }),
-  );
-  expect(session?.subjectId).toBe('account');
-});
-
-test('github sign-in redirects to GitHub with PKCE, without a nonce or an openid scope', async () => {
-  const { start } = githubSetup();
-  const { authorization, state } = await start();
-  expect(`${authorization.origin}${authorization.pathname}`).toBe(
-    'https://github.com/login/oauth/authorize',
-  );
-  expect(authorization.searchParams.get('client_id')).toBe('github-client');
-  expect(authorization.searchParams.get('redirect_uri')).toBe('https://app.test/auth/callback');
-  expect(authorization.searchParams.get('response_type')).toBe('code');
-  expect(authorization.searchParams.get('state')).toBe(state);
-  expect(authorization.searchParams.get('code_challenge')).toBeTruthy();
-  expect(authorization.searchParams.get('code_challenge_method')).toBe('S256');
-  expect(authorization.searchParams.has('nonce')).toBe(false);
-  expect(authorization.searchParams.has('scope')).toBe(false);
-  expect(authorization.search).not.toContain('openid');
-});
-
-for (const path of ['/auth/callback', '/callback']) {
-  test(`github callback exchanges the code with the registered callback URI (${path})`, async () => {
-    const { start, finish, calls } = githubSetup();
-    const attempt = await start();
-    const response = await finish(attempt, { path });
-    expect(response.status).toBe(303);
-    const exchange = calls.find(
-      (call) => call.url === 'https://github.com/login/oauth/access_token',
-    )!;
-    expect(exchange.method).toBe('POST');
-    const form = new URLSearchParams(exchange.body);
-    expect(form.get('grant_type')).toBe('authorization_code');
-    expect(form.get('code')).toBe(attempt.code);
-    expect(form.get('client_id')).toBe('github-client');
-    expect(form.get('client_secret')).toBe('github-secret');
-    expect(form.get('redirect_uri')).toBe('https://app.test/auth/callback');
-    expect(form.get('code_verifier')).toBeTruthy();
-    expect(await client.calculatePKCECodeChallenge(form.get('code_verifier')!)).toBe(
-      attempt.authorization.searchParams.get('code_challenge')!,
-    );
-  });
-}
-
-test('github user lookup sends a bearer token, a User-Agent and the GitHub media type', async () => {
-  const { start, finish, calls } = githubSetup();
-  await finish(await start());
-  const lookup = calls.find((call) => call.url === 'https://api.github.com/user')!;
-  expect(lookup.method).toBe('GET');
-  expect(lookup.headers.authorization).toBe(`Bearer ${accessToken}`);
-  expect(lookup.headers['user-agent']).toBe('lostgradient-credentials');
-  expect(lookup.headers.accept).toBe('application/vnd.github+json');
-});
-
-const githubFailures: [string, GithubFault][] = [
-  ['the user API returns a non-2xx status', { userStatus: 500 }],
-  ['the user API returns 404', { userStatus: 404 }],
-  ['the user identifier is missing', { userBody: { login: 'octocat' } }],
-  ['the user identifier is a string', { userBody: { id: '4242' } }],
-  ['the user identifier is zero', { userBody: { id: 0 } }],
-  ['the user identifier is negative', { userBody: { id: -5 } }],
-  ['the user identifier is not an integer', { userBody: { id: 4242.5 } }],
-  ['the user identifier is above the safe integer range', { userBody: { id: 2 ** 53 } }],
-  ['the user response is not an object', { userBody: null }],
-  [
-    'the token endpoint answers 200 with an error body',
-    { tokenBody: { error: 'bad_verification_code', error_description: 'secret detail' } },
-  ],
-  ['the token endpoint returns no access token', { tokenBody: { token_type: 'bearer' } }],
-];
-for (const [name, fault] of githubFailures) {
-  test(`github sign-in fails closed when ${name}`, async () => {
-    const { start, finish, sessionKeys } = githubSetup({ fault });
-    const attempt = await start();
-    const response = await finish(attempt);
-    const cookies = await rejected(response);
-    expect(
-      cookies.some(
-        (value) =>
-          value.startsWith(`session_login_${attempt.state}=;`) && value.includes('Max-Age=0'),
-      ),
-    ).toBe(true);
-    expect(cookies.some((value) => value.startsWith('session='))).toBe(false);
-    expect(response.headers.get('location')).toBeNull();
-    expect(await sessionKeys()).toEqual([]);
-  });
-}
-
-// GitHub names itself in the callback by the issuer its authorization server metadata publishes.
-test('github sign-in accepts the issuer GitHub sends and keeps the account issuer', async () => {
-  const identities: { issuer: string; subject: string }[] = [];
-  const { start, finish } = githubSetup({
-    resolveAccount: async (identity) => {
-      identities.push(identity);
-      return 'account';
-    },
-  });
-  const response = await finish(await start(), { iss: 'https://github.com/login/oauth' });
-  expect(response.status).toBe(303);
-  expect(identities).toEqual([{ issuer: 'https://github.com', subject: '4242' }]);
-});
-
-for (const iss of ['https://github.com', 'https://github.example/login/oauth']) {
-  test(`github sign-in rejects the callback issuer "${iss}" before exchanging the code`, async () => {
-    const { start, finish, sessionKeys, calls } = githubSetup();
-    await rejected(await finish(await start(), { iss }));
-    expect(calls).toEqual([]);
-    expect(await sessionKeys()).toEqual([]);
-  });
-}
-
 test('github sign-in rejects a wrong state', async () => {
   const { start, finish, sessionKeys } = githubSetup();
   const one = await start();
@@ -707,165 +432,6 @@ test('github sign-in rejects an account without membership', async () => {
   await rejected(await finish(attempt));
   expect(await sessionKeys()).toEqual([]);
 });
-
-test('github access token never reaches storage, cookies, redirects or bodies', async () => {
-  const { start, finish, storage } = githubSetup();
-  const attempt = await start();
-  const response = await finish(attempt);
-  expect(response.status).toBe(303);
-  const visible = [
-    attempt.response.headers.get('location'),
-    ...attempt.response.headers.getSetCookie(),
-    response.headers.get('location'),
-    ...response.headers.getSetCookie(),
-    await response.text(),
-  ].join('\n');
-  expect(visible).not.toContain(accessToken);
-  expect(visible).not.toContain('github-secret');
-  let scanned = 0;
-  for await (const [key, value] of storage.scan('')) {
-    scanned++;
-    expect(key + new TextDecoder().decode(value)).not.toContain(accessToken);
-    expect(key + new TextDecoder().decode(value)).not.toContain('github-secret');
-  }
-  expect(scanned).toBeGreaterThan(0);
-});
-
-const primaryEmail = { email: 'octocat@example.test', primary: true, verified: true };
-const answer =
-  (body: unknown, status = 200) =>
-  () =>
-    Response.json(body, { status });
-const githubEmails: [string, GithubFault, GithubEmail][] = [
-  [
-    'the primary address is verified',
-    {
-      scope: 'user:email',
-      emails: answer([
-        { email: 'other@example.test', primary: false, verified: true },
-        primaryEmail,
-      ]),
-    },
-    { status: 'verified', address: 'octocat@example.test' },
-  ],
-  [
-    'the token names no scope and the request succeeds',
-    { scope: null, emails: answer([primaryEmail]) },
-    { status: 'verified', address: 'octocat@example.test' },
-  ],
-  [
-    'a wider scope was granted',
-    { scope: 'repo,user', emails: answer([primaryEmail]) },
-    { status: 'verified', address: 'octocat@example.test' },
-  ],
-  [
-    'the primary address is unverified',
-    {
-      scope: 'user:email',
-      emails: answer([
-        { ...primaryEmail, verified: false },
-        { email: 'other@example.test', primary: false, verified: true },
-      ]),
-    },
-    { status: 'none' },
-  ],
-  ['GitHub lists no address', { scope: 'user:email', emails: answer([]) }, { status: 'none' }],
-  ['the scope was not granted', { scope: '', emails: answer([primaryEmail]) }, { status: 'none' }],
-  [
-    'GitHub answers 503',
-    { scope: 'user:email', emails: answer({ message: 'nope' }, 503) },
-    { status: 'unreadable' },
-  ],
-  [
-    'GitHub answers something other than a list',
-    { scope: 'user:email', emails: answer({ email: 'octocat@example.test' }) },
-    { status: 'unreadable' },
-  ],
-  [
-    'GitHub answers something other than JSON',
-    { scope: 'user:email', emails: () => new Response('<html>') },
-    { status: 'unreadable' },
-  ],
-  [
-    'the primary entry holds no address',
-    { scope: 'user:email', emails: answer([{ primary: true, verified: true }]) },
-    { status: 'unreadable' },
-  ],
-  [
-    'the request times out',
-    {
-      scope: 'user:email',
-      emails: () => Promise.reject(new DOMException('timed out', 'TimeoutError')),
-    },
-    { status: 'unreadable' },
-  ],
-];
-
-for (const [name, fault, email] of githubEmails) {
-  test(`github({ email: true }) signs in and reports the address when ${name}`, async () => {
-    const received: unknown[][] = [];
-    const { start, finish, storage, calls } = githubSetup({
-      email: true,
-      fault,
-      resolveAccount: async (...details) => {
-        received.push(details);
-        return 'account';
-      },
-    });
-    const attempt = await start();
-    expect(attempt.authorization.searchParams.get('scope')).toBe('user:email');
-    const response = await finish(attempt);
-    expect(response.status).toBe(303);
-    expect(received).toEqual([
-      [
-        { issuer: 'https://github.com', subject: '4242' },
-        { login: 'octocat', email },
-      ],
-    ]);
-    expect(calls.some((call) => call.url.includes('/user/emails'))).toBe(fault.scope !== '');
-    for await (const [key, value] of storage.scan(''))
-      expect(key + new TextDecoder().decode(value)).not.toContain('octocat@example.test');
-  });
-}
-
-test('the email request gives up after five seconds, and no other request does', async () => {
-  const timeout = spyOn(AbortSignal, 'timeout');
-  try {
-    const { start, finish } = githubSetup({
-      email: true,
-      fault: { scope: 'user:email', emails: answer([primaryEmail]) },
-    });
-    const response = await finish(await start());
-    expect(response.status).toBe(303);
-    const waits = timeout.mock.calls.map(([milliseconds]) => milliseconds);
-    expect(waits.filter((milliseconds) => milliseconds === 5_000)).toHaveLength(1);
-    expect(waits.length).toBeGreaterThan(1);
-  } finally {
-    timeout.mockRestore();
-  }
-});
-
-for (const email of [undefined, false]) {
-  test(`github sign-in asks for no address with email: ${email}`, async () => {
-    const received: unknown[][] = [];
-    const { start, finish, calls } = githubSetup({
-      ...(email === undefined ? {} : { email }),
-      fault: { scope: 'user:email', emails: answer([primaryEmail]) },
-      resolveAccount: async (...details) => {
-        received.push(details);
-        return 'account';
-      },
-    });
-    const attempt = await start();
-    expect(attempt.authorization.searchParams.get('scope')).toBeNull();
-    const response = await finish(attempt);
-    expect(response.status).toBe(303);
-    expect(received).toEqual([
-      [{ issuer: 'https://github.com', subject: '4242' }, { login: 'octocat' }],
-    ]);
-    expect(calls.some((call) => call.url.includes('/user/emails'))).toBe(false);
-  });
-}
 
 test('the transaction shape is unchanged on the github path', async () => {
   const { start, storage } = githubSetup();
@@ -1009,89 +575,6 @@ test('onRefused is not called for any other refusal', async () => {
   expect(seen).toEqual([]);
 });
 
-const githubSubject = { issuer: 'https://github.com', subject: '4242' };
-
-/** Signs in once for each user record and returns what `resolveAccount` received each time. */
-async function githubSignIns(
-  userBodies: unknown[],
-  options: { email?: boolean; fault?: GithubFault } = {},
-) {
-  const received: unknown[][] = [];
-  const fault: GithubFault = { ...options.fault };
-  const setup = githubSetup({
-    ...(options.email === undefined ? {} : { email: options.email }),
-    fault,
-    resolveAccount: async (...details) => {
-      received.push(details);
-      return 'account';
-    },
-  });
-  for (const userBody of userBodies) {
-    fault.userBody = userBody;
-    const response = await setup.finish(await setup.start());
-    expect(response.status).toBe(303);
-  }
-  return { ...setup, received };
-}
-
-test("github reports the account's current login at every sign-in, to the same account", async () => {
-  const { received, storage, calls } = await githubSignIns([
-    { id: 4242, login: 'octocat' },
-    { id: 4242, login: 'renamed-octocat' },
-  ]);
-  expect(received).toStrictEqual([
-    [githubSubject, { login: 'octocat' }],
-    [githubSubject, { login: 'renamed-octocat' }],
-  ]);
-  expect(calls.filter((call) => call.url === 'https://api.github.com/user')).toHaveLength(2);
-  expect(calls.some((call) => call.url.includes('/user/emails'))).toBe(false);
-  for await (const [key, value] of storage.scan(''))
-    expect(key + new TextDecoder().decode(value)).not.toContain('octocat');
-});
-
-const unusableLogins: [string, Record<string, unknown>][] = [
-  ['missing', {}],
-  ['null', { login: null }],
-  ['a number', { login: 4242 }],
-  ['an empty string', { login: '' }],
-  ['over 255 characters', { login: 'a'.repeat(256) }],
-];
-for (const [name, record] of unusableLogins) {
-  for (const email of [false, true]) {
-    test(`github sign-in leaves out a login that is ${name} (email: ${email})`, async () => {
-      const { received } = await githubSignIns([{ id: 4242, ...record }], {
-        email,
-        fault: { scope: 'user:email', emails: answer([primaryEmail]) },
-      });
-      expect(received).toStrictEqual([
-        [
-          githubSubject,
-          email ? { email: { status: 'verified', address: 'octocat@example.test' } } : {},
-        ],
-      ]);
-    });
-  }
-}
-
-test('github reports a login of 255 characters', async () => {
-  const login = 'a'.repeat(255);
-  const { received } = await githubSignIns([{ id: 4242, login }]);
-  expect(received).toStrictEqual([[githubSubject, { login }]]);
-});
-
-for (const [name, emails, email] of [
-  ['is verified', answer([primaryEmail]), { status: 'verified', address: 'octocat@example.test' }],
-  ['cannot be read', answer({ message: 'nope' }, 503), { status: 'unreadable' }],
-] as const) {
-  test(`github reports the login beside an address that ${name}`, async () => {
-    const { received } = await githubSignIns([{ id: 4242, login: 'octocat' }], {
-      email: true,
-      fault: { scope: 'user:email', emails },
-    });
-    expect(received).toStrictEqual([[githubSubject, { login: 'octocat', email }]]);
-  });
-}
-
 test('an application whose resolveAccount takes only the identity still signs in', async () => {
   const oneArgument = async (identity: { issuer: string; subject: string }) => identity.subject;
   const { start, finish, service } = githubSetup({ resolveAccount: oneArgument });
@@ -1105,46 +588,8 @@ test('an application whose resolveAccount takes only the identity still signs in
 });
 
 test('an OpenID Connect provider passes resolveAccount no second argument', async () => {
-  const keys = await crypto.subtle.generateKey(
-    {
-      name: 'RSASSA-PKCS1-v1_5',
-      modulusLength: 2048,
-      publicExponent: new Uint8Array([1, 0, 1]),
-      hash: 'SHA-256',
-    },
-    true,
-    ['sign', 'verify'],
-  );
-  const jwk = await crypto.subtle.exportKey('jwk', keys.publicKey);
   const issuer = 'https://identity.test';
-  let nonce = '';
-  const configuration = new client.Configuration(
-    {
-      issuer,
-      authorization_endpoint: `${issuer}/authorize`,
-      token_endpoint: `${issuer}/token`,
-      jwks_uri: `${issuer}/jwks`,
-    },
-    'application',
-    'secret',
-  );
-  configuration[client.customFetch] = async (url) => {
-    if (url === `${issuer}/jwks`)
-      return Response.json({ keys: [{ ...jwk, kid: 'key', alg: 'RS256', use: 'sig' }] });
-    const now = Math.floor(Date.now() / 1000);
-    const claims = { iss: issuer, sub: 'person', aud: 'application', iat: now, exp: now + 600 };
-    const payload = `${json({ alg: 'RS256', kid: 'key' })}.${json({ ...claims, nonce, login: 'octocat' })}`;
-    const signature = await crypto.subtle.sign(
-      'RSASSA-PKCS1-v1_5',
-      keys.privateKey,
-      new TextEncoder().encode(payload),
-    );
-    return Response.json({
-      access_token: 'upstream-secret',
-      token_type: 'Bearer',
-      id_token: `${payload}.${base64(new Uint8Array(signature))}`,
-    });
-  };
+  const identityService = openIdService(issuer, { login: 'octocat' });
   const received: unknown[][] = [];
   const resolveAccount: BrowserSignInOptions['resolveAccount'] = async (...details) => {
     received.push(details);
@@ -1156,16 +601,21 @@ test('an OpenID Connect provider passes resolveAccount no second argument', asyn
     storage,
     workspaceId: 'workspace',
     cookieName: 'session',
-    provider: Promise.resolve(configuration),
+    provider: oidc({
+      issuer,
+      clientId: 'application',
+      clientSecret: 'secret',
+      fetch: identityService.fetch,
+    }),
     resolveAccount,
     resolveMembership: async ({ workspaceId }) => ({ workspaceId }),
   });
   const started = await service.fetch(new Request(`${githubOrigin}/auth/sign-in`));
   const authorization = new URL(started.headers.get('location')!);
-  nonce = authorization.searchParams.get('nonce')!;
+  const code = identityService.authorize(authorization);
   const response = await service.fetch(
     new Request(
-      `${githubOrigin}/auth/callback?code=code&state=${authorization.searchParams.get('state')}`,
+      `${githubOrigin}/auth/callback?code=${code}&state=${authorization.searchParams.get('state')}`,
       { headers: { cookie: started.headers.getSetCookie()[0].split(';')[0] } },
     ),
   );

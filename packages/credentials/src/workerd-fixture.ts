@@ -1,6 +1,7 @@
 import { MemoryStorage } from '@lostgradient/storage';
 import { createApiKeys } from './api-keys.ts';
-import { createBrowserSignIn, github, oidc } from './browser-sign-in.ts';
+import { createBrowserSignIn } from './browser-sign-in.ts';
+import { github, google, oidc } from './providers.ts';
 
 const storage = new MemoryStorage();
 const authority = { workspaceId: 'workspace', subject: 'person', scopes: ['assets:read'] };
@@ -41,6 +42,24 @@ const githubBrowser = createBrowserSignIn({
     workspaceId === authority.workspaceId ? { workspaceId } : null,
 });
 
+const googleBrowser = createBrowserSignIn({
+  publicOrigin: 'https://credentials.test',
+  storage,
+  workspaceId: authority.workspaceId,
+  cookieName: 'credentials_google_session',
+  provider: google({ clientId: 'google-credentials', clientSecret: 'google-secret' }),
+  resolveAccount: async ({ issuer, subject }) =>
+    issuer === 'https://accounts.google.com' && subject === '110169' ? authority.subject : null,
+  resolveMembership: async ({ workspaceId }) =>
+    workspaceId === authority.workspaceId ? { workspaceId } : null,
+});
+
+/** The sign-in the request asks for with `x-provider`. */
+const browserFor = (request: Request) => {
+  const name = request.headers.get('x-provider');
+  return name === 'github' ? githubBrowser : name === 'google' ? googleBrowser : browser;
+};
+
 const json = (value: unknown, status = 200) => Response.json(value, { status });
 
 export default {
@@ -52,9 +71,7 @@ export default {
         `https://credentials.test${url.pathname}${url.search}`,
         request,
       );
-      return (request.headers.get('x-provider') === 'github' ? githubBrowser : browser).fetch(
-        publicRequest,
-      );
+      return browserFor(request).fetch(publicRequest);
     }
     if (url.pathname === '/keys/issue' && request.method === 'POST') {
       const issued = await apiKeys.issue('manager', {
@@ -74,9 +91,7 @@ export default {
     if (url.pathname === '/protected') {
       const verified = await apiKeys.verify(request.headers.get('x-api-key') ?? '');
       if (verified) return json(verified);
-      const session = await (
-        request.headers.get('x-provider') === 'github' ? githubBrowser : browser
-      ).currentSession(request);
+      const session = await browserFor(request).currentSession(request);
       return session ? json(session) : new Response('Unauthorized', { status: 401 });
     }
     return new Response('Not Found', { status: 404 });

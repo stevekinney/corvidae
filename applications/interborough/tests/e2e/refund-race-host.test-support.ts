@@ -1,4 +1,5 @@
 import type { WorkspaceMembership } from '@lostgradient/bureau';
+import { oidc } from '@lostgradient/credentials/providers';
 import {
   createAdmittedRefundTool,
   createFakeProcessor,
@@ -8,7 +9,6 @@ import {
 import inspectors from '@lostgradient/plugin-inspectors';
 import { BunSQLiteStorage } from '@lostgradient/storage-bun-sqlite';
 import { createToolbox } from 'armorer';
-import * as client from 'openid-client';
 import { processEnvironment } from '~/src/host/environment-configuration.ts';
 import { startHost } from '~/src/host/host.ts';
 import { reviewedRefundContribution } from '~/src/host/refund-operations.ts';
@@ -162,13 +162,6 @@ members.set('unentitled', {
   capabilities: ['workspace:use', 'workspace:manage'],
 });
 for (const actor of input.revokedActors ?? []) members.delete(actor);
-const configuration = await client.discovery(
-  new URL(input.issuer),
-  'interborough',
-  { client_secret: 'secret' },
-  undefined,
-  { execute: [client.allowInsecureRequests, client.enableNonRepudiationChecks] },
-);
 let arm = false;
 let claimArrived = false;
 let claimCommitted = false;
@@ -332,7 +325,7 @@ const host = await startHost({
   },
   sharedBrowserSignIn: {
     origin: input.origin,
-    provider: Promise.resolve(configuration),
+    provider: oidc({ issuer: input.issuer, clientId: 'interborough', clientSecret: 'secret' }),
     resolveAccount: async (identity) =>
       identity.issuer === input.issuer ? identity.subject : null,
     scopes: async () => ['system:read', 'reviews:read'],

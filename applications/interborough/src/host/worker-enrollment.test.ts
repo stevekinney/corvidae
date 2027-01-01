@@ -9,6 +9,7 @@ import {
   type WorkerActivityAttempt,
   type WorkerEngineAdapter,
 } from '@lostgradient/backchannel/worker-contracts';
+import { oidc } from '@lostgradient/credentials/providers';
 import { createManualRuntimeServices } from '@lostgradient/lifecycle';
 import { MemoryStorage } from '@lostgradient/storage';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
@@ -1653,7 +1654,11 @@ describe('AC11 `list` shows each enrollment once', () => {
 
 const sharedSignIn: SharedBrowserSignInOptions = {
   origin: 'https://settings.example',
-  provider: new Promise<never>(() => {}),
+  provider: oidc({
+    issuer: 'https://identity.example',
+    clientId: 'interborough',
+    clientSecret: 'secret',
+  }),
   resolveAccount: async () => null,
   scopes: async () => [],
   oauth: {

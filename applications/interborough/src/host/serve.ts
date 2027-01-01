@@ -10,7 +10,7 @@
 
 import type { BungalowEnvironment } from '@lostgradient/bungalow';
 import { reviewedToolOperations } from '@lostgradient/bureau/tool-operations';
-import { oidc } from '@lostgradient/credentials/browser-sign-in';
+import { oidc } from '@lostgradient/credentials/providers';
 import { createSemanticEventExporter } from '@lostgradient/operative';
 import { approvalOnlyPolicy, createTool, createToolbox, validateApprovalBinding } from 'armorer';
 import { stat } from 'node:fs/promises';

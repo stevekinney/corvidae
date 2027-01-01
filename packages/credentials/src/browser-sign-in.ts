@@ -2,8 +2,13 @@ import { storageConditionalBatch, type Storage } from '@lostgradient/storage';
 import * as client from 'openid-client';
 
 import { readCookie } from './cookie-header.ts';
+import {
+  isSecureOrLoopback,
+  providerImplementation,
+  type GithubContact,
+  type Provider,
+} from './provider-implementation.ts';
 
-type Identity = { issuer: string; subject: string };
 type Membership = { workspaceId: string; [key: string]: unknown };
 type Transaction = {
   verifier: string;
@@ -13,29 +18,6 @@ type Transaction = {
   expires: number;
 };
 type Session = { subjectId: string; workspaceId: string; expires: number; consentBinding: string };
-
-/**
- * What GitHub answered about the person's email address, when `github()` was asked to read it:
- * their primary address, which GitHub has verified; `none`, because they have no such address or
- * did not grant `user:email`; or `unreadable`, because the request failed.
- */
-export type GithubEmail =
-  { status: 'verified'; address: string } | { status: 'none' } | { status: 'unreadable' };
-
-/**
- * What `github()` tells `resolveAccount` about the person, beside their identity. The package
- * stores none of it, and none of it identifies anybody: never match or join accounts by it.
- */
-export type GithubContact = {
-  /**
-   * The account's GitHub username at this sign-in, for display only: a login can be changed and
-   * then taken by somebody else. Left out when GitHub sends no non-empty string of at most 255
-   * characters.
-   */
-  login?: string;
-  /** The person's email address, there only with `github({ email: true })`. */
-  email?: GithubEmail;
-};
 
 /** Why a verified sign-in produced no session: no account for the identity, or no membership. */
 export type SignInRefusal = 'account' | 'membership';
@@ -50,14 +32,17 @@ export type BrowserSignInOptions = {
   workspaceId: string;
   /** The session cookie's name. */
   cookieName: string;
-  /** The identity provider, discovered or given. */
-  provider: Promise<client.Configuration> | (() => Promise<client.Configuration>) | GithubProvider;
+  /** How people sign in, from `@lostgradient/credentials/providers`. */
+  provider: Provider;
   /**
    * The application's account for a verified identity, or `null` to refuse it. With GitHub it
    * also receives a `GithubContact`, for display and contact only: a login and an address can
    * both change hands, so never look an account up by either.
    */
-  resolveAccount: (identity: Identity, contact?: GithubContact) => Promise<string | null>;
+  resolveAccount: (
+    identity: { issuer: string; subject: string },
+    contact?: GithubContact,
+  ) => Promise<string | null>;
   /** The account's current membership, or `null` when it has none. */
   resolveMembership: (identity: {
     subjectId: string;
@@ -70,159 +55,6 @@ export type BrowserSignInOptions = {
    */
   onRefused?: (request: Request, reason: SignInRefusal) => Response | Promise<Response>;
 };
-
-/** Discover a trusted OIDC issuer and require ID token signature verification. */
-export function oidc(options: {
-  issuer: string;
-  clientId: string;
-  clientSecret: string;
-  fetch?: client.CustomFetch;
-}): () => Promise<client.Configuration> {
-  const issuer = new URL(options.issuer);
-  const clientId = options.clientId;
-  const clientSecret = options.clientSecret;
-  const fetch = options.fetch;
-  return () =>
-    client.discovery(
-      new URL(issuer),
-      clientId,
-      { client_secret: clientSecret, [client.clockTolerance]: 0 },
-      undefined,
-      {
-        execute: [client.enableNonRepudiationChecks],
-        ...(fetch === undefined ? {} : { [client.customFetch]: fetch }),
-      },
-    );
-}
-
-const githubBrand = Symbol('github');
-/** The issuer accounts are reported with. Applications store it, so it never changes. */
-const githubIssuer = 'https://github.com';
-/** The issuer GitHub's authorization server metadata publishes and its callback sends as `iss`. */
-const githubAuthorizationIssuer = 'https://github.com/login/oauth';
-const githubUserUrl = 'https://api.github.com/user';
-// One page of the largest size, so the primary address is not missed behind a long list.
-const githubEmailsUrl = 'https://api.github.com/user/emails?per_page=100';
-const githubEmailScope = 'user:email';
-/** How long a sign-in waits for the email address before it goes on without it, in seconds. */
-const githubEmailTimeout = 5;
-const githubUserAgent = 'lostgradient-credentials';
-/** The longest login passed on to the application, in characters. */
-const githubLoginLength = 255;
-
-/** A GitHub OAuth app registration, created by `github()`. */
-export type GithubProvider = {
-  /** The registration, under a key only `github()` can write. */
-  readonly [githubBrand]: {
-    clientId: string;
-    clientSecret: string;
-    email: boolean;
-    fetch: client.CustomFetch | undefined;
-  };
-};
-
-/**
- * Sign in with a GitHub OAuth app. GitHub issues no ID token, so the account is the numeric user
- * ID from `GET /user`, reported with the issuer `https://github.com`. The login from the same
- * answer goes to `resolveAccount` for display only, since it can change and be taken by somebody
- * else. Email is read only with `email: true`.
- */
-export function github(options: {
-  clientId: string;
-  clientSecret: string;
-  /**
-   * Ask for GitHub's `user:email` scope and hand `resolveAccount` the person's primary verified
-   * address. A sign-in never fails because the address is missing or could not be read.
-   * @default false
-   */
-  email?: boolean;
-  fetch?: client.CustomFetch;
-}): GithubProvider {
-  return {
-    [githubBrand]: {
-      clientId: options.clientId,
-      clientSecret: options.clientSecret,
-      email: options.email === true,
-      fetch: options.fetch,
-    },
-  };
-}
-
-const isGithub = (provider: BrowserSignInOptions['provider']): provider is GithubProvider =>
-  typeof provider === 'object' && provider !== null && githubBrand in provider;
-
-function githubConfiguration(registration: GithubProvider[typeof githubBrand]) {
-  const configuration = new client.Configuration(
-    {
-      issuer: githubAuthorizationIssuer,
-      authorization_endpoint: 'https://github.com/login/oauth/authorize',
-      token_endpoint: 'https://github.com/login/oauth/access_token',
-    },
-    registration.clientId,
-    { client_secret: registration.clientSecret },
-    client.ClientSecretPost(registration.clientSecret),
-  );
-  if (registration.fetch) configuration[client.customFetch] = registration.fetch;
-  return configuration;
-}
-
-const githubGet = (configuration: client.Configuration, accessToken: string, url: string) =>
-  client.fetchProtectedResource(
-    configuration,
-    accessToken,
-    new URL(url),
-    'GET',
-    null,
-    new Headers({ accept: 'application/vnd.github+json', 'user-agent': githubUserAgent }),
-  );
-
-async function githubIdentity(configuration: client.Configuration, accessToken: string) {
-  const response = await githubGet(configuration, accessToken, githubUserUrl);
-  if (!response.ok) throw new Error('Invalid identity');
-  const user = (await response.json()) as { id?: unknown; login?: unknown } | null;
-  const id = user?.id;
-  if (typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0)
-    throw new Error('Invalid identity');
-  const login = user?.login;
-  return {
-    identity: { issuer: githubIssuer, subject: String(id) },
-    login:
-      typeof login === 'string' && login && login.length <= githubLoginLength ? login : undefined,
-  };
-}
-
-/**
- * The person's primary verified address. `scope` is what the token response says was granted, since
- * a person can grant less than was asked; GitHub separates scopes with commas. It never rejects.
- */
-async function githubEmail(
-  registration: GithubProvider[typeof githubBrand],
-  accessToken: string,
-  scope: string | undefined,
-): Promise<GithubEmail> {
-  if (
-    scope !== undefined &&
-    !scope.split(/[\s,]+/).some((granted) => granted === githubEmailScope || granted === 'user')
-  )
-    return { status: 'none' };
-  try {
-    // A configuration of its own, so the shorter wait does not reach the sign-in's other requests.
-    const configuration = githubConfiguration(registration);
-    configuration.timeout = githubEmailTimeout;
-    const response = await githubGet(configuration, accessToken, githubEmailsUrl);
-    if (!response.ok) return { status: 'unreadable' };
-    const emails: unknown = await response.json();
-    if (!Array.isArray(emails)) return { status: 'unreadable' };
-    const primary = emails.find(
-      (entry: { primary?: unknown } | null) => entry?.primary === true,
-    ) as { email?: unknown; verified?: unknown } | undefined;
-    if (primary?.verified !== true) return { status: 'none' };
-    if (typeof primary.email !== 'string' || !primary.email) return { status: 'unreadable' };
-    return { status: 'verified', address: primary.email };
-  } catch {
-    return { status: 'unreadable' };
-  }
-}
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
@@ -245,31 +77,14 @@ const redirect = (location: string, cookies: string[]) => {
 export function createBrowserSignIn(options: BrowserSignInOptions) {
   options = { ...options };
   const origin = new URL(options.publicOrigin);
-  if (
-    origin.origin !== options.publicOrigin ||
-    (origin.protocol !== 'https:' &&
-      !(
-        origin.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(origin.hostname)
-      ))
-  )
+  if (origin.origin !== options.publicOrigin || !isSecureOrLoopback(origin))
     throw new TypeError('publicOrigin must be a secure origin or loopback');
   if (!/^[a-zA-Z0-9_-]+$/.test(options.cookieName)) throw new TypeError('Invalid cookie name');
   if (!options.storage.capabilities().conditionalBatch || !options.storage.conditionalBatch)
     throw new TypeError('Atomic conditional storage is required');
   const secure = origin.protocol === 'https:';
-  const githubRegistration = isGithub(options.provider) ? options.provider[githubBrand] : undefined;
-  let configuredProvider: Promise<client.Configuration> | undefined;
-  const provider = () =>
-    (configuredProvider ??= Promise.resolve(
-      githubRegistration
-        ? githubConfiguration(githubRegistration)
-        : typeof options.provider === 'function'
-          ? options.provider()
-          : (options.provider as Promise<client.Configuration>),
-    ).then((configuration) => {
-      if (!githubRegistration) client.enableNonRepudiationChecks(configuration);
-      return configuration;
-    }));
+  const provider = options.provider?.[providerImplementation];
+  if (!provider) throw new TypeError('provider must come from @lostgradient/credentials/providers');
   const prefix = `browser-sign-in:${options.cookieName}:`;
   const sessionKey = async (credential: string) => `${prefix}session:${await digest(credential)}`;
   const transactionKey = (state: string) => `${prefix}transaction:${state}`;
@@ -343,19 +158,10 @@ export function createBrowserSignIn(options: BrowserSignInOptions) {
       ))
     )
       throw new Error('Transaction collision');
-    const configuration = await provider();
-    const url = client.buildAuthorizationUrl(configuration, {
-      redirect_uri: new URL('/auth/callback', origin).href,
-      response_type: 'code',
-      state,
-      ...(githubRegistration
-        ? githubRegistration.email
-          ? { scope: githubEmailScope }
-          : {}
-        : { scope: 'openid', nonce }),
-      code_challenge: await client.calculatePKCECodeChallenge(verifier),
-      code_challenge_method: 'S256',
-    });
+    const url = await provider.authorizationUrl(
+      { state, nonce, verifier },
+      new URL('/auth/callback', origin).href,
+    );
     return redirect(url.href, [header(transactionCookie(state), binding, 600, secure)]);
   }
 
@@ -394,36 +200,15 @@ export function createBrowserSignIn(options: BrowserSignInOptions) {
     )
       return new Response('Invalid sign-in', { status: 400 });
     try {
-      const configuration = await provider();
-      const result = await client.authorizationCodeGrant(configuration, url, {
-        expectedState: state,
-        pkceCodeVerifier: transaction.verifier,
-        ...(githubRegistration ? {} : { expectedNonce: transaction.nonce }),
+      const { identity, contact } = await provider.identify(url, {
+        state,
+        nonce: transaction.nonce,
+        verifier: transaction.verifier,
       });
-      let identity: Identity;
-      let contact: GithubContact | undefined;
-      if (githubRegistration) {
-        if (typeof result.access_token !== 'string' || !result.access_token)
-          throw new Error('Invalid identity');
-        const user = await githubIdentity(configuration, result.access_token);
-        identity = user.identity;
-        contact = user.login === undefined ? {} : { login: user.login };
-        if (githubRegistration.email)
-          contact.email = await githubEmail(githubRegistration, result.access_token, result.scope);
-      } else {
-        const claims = result.claims();
-        if (
-          !claims ||
-          typeof claims.sub !== 'string' ||
-          !claims.sub ||
-          typeof claims.iss !== 'string'
-        )
-          throw new Error('Invalid identity');
-        identity = { issuer: claims.iss, subject: claims.sub };
-      }
+      const account = { issuer: identity.provider, subject: identity.accountId };
       const subjectId = await (contact
-        ? options.resolveAccount(identity, contact)
-        : options.resolveAccount(identity));
+        ? options.resolveAccount(account, contact)
+        : options.resolveAccount(account));
       if (!subjectId) return await refuse(request, state, 'account');
       const membership = await options.resolveMembership({
         subjectId,

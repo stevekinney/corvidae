@@ -1,5 +1,6 @@
-import { expect, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 import * as client from 'openid-client';
+import { openIdService } from './fixtures/sign-in-services.test-support.ts';
 
 type WorkerBindings = {
   dispatchFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response>;
@@ -164,87 +165,131 @@ test('runs API keys and browser sign-in in workerd', async () => {
   });
 });
 
-test('runs GitHub sign-in end to end in workerd without network access', async () => {
-  const challenges = new Map<string, string>();
-  const requests: string[] = [];
-  const tokenRequests: URLSearchParams[] = [];
-  const userId = 4242;
-  const outboundService = async (request: Request) => {
-    const url = new URL(request.url);
-    requests.push(`${url.origin}${url.pathname}`);
-    if (url.origin === 'https://github.com' && url.pathname === '/login/oauth/authorize') {
-      const code = crypto.randomUUID();
-      challenges.set(code, url.searchParams.get('code_challenge')!);
-      const callback = new URL(url.searchParams.get('redirect_uri')!);
-      callback.searchParams.set('code', code);
-      callback.searchParams.set('state', url.searchParams.get('state')!);
-      return Response.redirect(callback, 302);
-    }
-    if (url.origin === 'https://github.com' && url.pathname === '/login/oauth/access_token') {
-      const form = new URLSearchParams(await request.text());
-      tokenRequests.push(form);
-      const challenge = challenges.get(form.get('code') ?? '');
-      if (
-        !challenge ||
-        (await client.calculatePKCECodeChallenge(form.get('code_verifier') ?? '')) !== challenge
-      )
-        return Response.json({ error: 'bad_verification_code' });
-      return Response.json({ access_token: 'gho_workerd', token_type: 'bearer', scope: '' });
-    }
-    if (url.origin === 'https://api.github.com' && url.pathname === '/user')
-      return request.headers.get('authorization') === 'Bearer gho_workerd' &&
-        request.headers.get('user-agent')
-        ? Response.json({ id: userId, login: 'octocat' })
-        : new Response('Unauthorized', { status: 401 });
-    return new Response('Not Found', { status: 404 });
-  };
+describe('AC17: providers in workerd', () => {
+  test('signs in with Google', async () => {
+    const issuer = 'https://accounts.google.com';
+    const google = openIdService(issuer, { sub: '110169' });
+    const outboundService = async (request: Request) =>
+      google.fetch(request.url, {
+        method: request.method,
+        headers: Object.fromEntries(request.headers),
+        body: await request.text(),
+        redirect: 'manual',
+      });
 
-  await withWorker({ entry, outboundService }, async ({ dispatchFetch }) => {
-    const github = { 'x-provider': 'github' };
-    const begin = async () => {
-      const signIn = await dispatchFetch(
-        'https://credentials.test/auth/sign-in?returnTo=/protected',
-        { headers: github, redirect: 'manual' },
-      );
+    await withWorker({ entry, outboundService }, async ({ dispatchFetch }) => {
+      const provider = { 'x-provider': 'google' };
+      const signIn = await dispatchFetch('https://credentials.test/auth/sign-in', {
+        headers: provider,
+        redirect: 'manual',
+      });
       expect(signIn.status, await signIn.text()).toBe(303);
-      const transactionCookie = signIn.headers.getSetCookie()[0].split(';', 1)[0];
       const authorization = new URL(signIn.headers.get('location')!);
-      expect(`${authorization.origin}${authorization.pathname}`).toBe(
-        'https://github.com/login/oauth/authorize',
+      expect(authorization.searchParams.get('scope')).toBe('openid email');
+      const code = google.authorize(authorization);
+      const state = authorization.searchParams.get('state');
+      const signedIn = await dispatchFetch(
+        `https://credentials.test/auth/callback?code=${code}&state=${state}`,
+        {
+          headers: { ...provider, cookie: signIn.headers.getSetCookie()[0].split(';', 1)[0] },
+          redirect: 'manual',
+        },
       );
-      const issued = await outboundService(new Request(authorization));
-      expect(issued.status).toBe(302);
-      return { transactionCookie, callback: issued.headers.get('location')! };
+      expect(signedIn.status).toBe(303);
+      const authenticated = await dispatchFetch('https://credentials.test/protected', {
+        headers: { ...provider, cookie: cookie(signedIn, 'credentials_google_session')! },
+      });
+      expect(authenticated.status).toBe(200);
+      expect(google.requests.map(({ url }) => url)).toEqual([
+        `${issuer}/.well-known/openid-configuration`,
+        `${issuer}/token`,
+        `${issuer}/jwks`,
+      ]);
+    });
+  });
+
+  test('signs in with GitHub end to end without network access', async () => {
+    const challenges = new Map<string, string>();
+    const requests: string[] = [];
+    const tokenRequests: URLSearchParams[] = [];
+    const userId = 4242;
+    const outboundService = async (request: Request) => {
+      const url = new URL(request.url);
+      requests.push(`${url.origin}${url.pathname}`);
+      if (url.origin === 'https://github.com' && url.pathname === '/login/oauth/authorize') {
+        const code = crypto.randomUUID();
+        challenges.set(code, url.searchParams.get('code_challenge')!);
+        const callback = new URL(url.searchParams.get('redirect_uri')!);
+        callback.searchParams.set('code', code);
+        callback.searchParams.set('state', url.searchParams.get('state')!);
+        return Response.redirect(callback, 302);
+      }
+      if (url.origin === 'https://github.com' && url.pathname === '/login/oauth/access_token') {
+        const form = new URLSearchParams(await request.text());
+        tokenRequests.push(form);
+        const challenge = challenges.get(form.get('code') ?? '');
+        if (
+          !challenge ||
+          (await client.calculatePKCECodeChallenge(form.get('code_verifier') ?? '')) !== challenge
+        )
+          return Response.json({ error: 'bad_verification_code' });
+        return Response.json({ access_token: 'gho_workerd', token_type: 'bearer', scope: '' });
+      }
+      if (url.origin === 'https://api.github.com' && url.pathname === '/user')
+        return request.headers.get('authorization') === 'Bearer gho_workerd' &&
+          request.headers.get('user-agent')
+          ? Response.json({ id: userId, login: 'octocat' })
+          : new Response('Unauthorized', { status: 401 });
+      return new Response('Not Found', { status: 404 });
     };
 
-    const good = await begin();
-    expect(new URL(good.callback).pathname).toBe('/auth/callback');
-    const signedIn = await dispatchFetch(good.callback, {
-      headers: { ...github, cookie: good.transactionCookie },
-      redirect: 'manual',
-    });
-    expect(signedIn.status).toBe(303);
-    const sessionCookie = cookie(signedIn, 'credentials_github_session')!;
-    const authenticated = await dispatchFetch('https://credentials.test/protected', {
-      headers: { ...github, cookie: sessionCookie },
-    });
-    expect(authenticated.status).toBe(200);
-    expect(JSON.stringify(await authenticated.json())).not.toContain('gho_workerd');
-    expect(tokenRequests).toHaveLength(1);
-    expect(tokenRequests[0].get('client_secret')).toBe('github-secret');
+    await withWorker({ entry, outboundService }, async ({ dispatchFetch }) => {
+      const github = { 'x-provider': 'github' };
+      const begin = async () => {
+        const signIn = await dispatchFetch(
+          'https://credentials.test/auth/sign-in?returnTo=/protected',
+          { headers: github, redirect: 'manual' },
+        );
+        expect(signIn.status, await signIn.text()).toBe(303);
+        const transactionCookie = signIn.headers.getSetCookie()[0].split(';', 1)[0];
+        const authorization = new URL(signIn.headers.get('location')!);
+        expect(`${authorization.origin}${authorization.pathname}`).toBe(
+          'https://github.com/login/oauth/authorize',
+        );
+        const issued = await outboundService(new Request(authorization));
+        expect(issued.status).toBe(302);
+        return { transactionCookie, callback: issued.headers.get('location')! };
+      };
 
-    const bad = await begin();
-    const form = new URL(bad.callback);
-    // Swap in a code issued for a different challenge so the stub rejects the verifier.
-    const other = await begin();
-    form.searchParams.set('code', new URL(other.callback).searchParams.get('code')!);
-    const failed = await dispatchFetch(form.href, {
-      headers: { ...github, cookie: bad.transactionCookie },
-      redirect: 'manual',
+      const good = await begin();
+      expect(new URL(good.callback).pathname).toBe('/auth/callback');
+      const signedIn = await dispatchFetch(good.callback, {
+        headers: { ...github, cookie: good.transactionCookie },
+        redirect: 'manual',
+      });
+      expect(signedIn.status).toBe(303);
+      const sessionCookie = cookie(signedIn, 'credentials_github_session')!;
+      const authenticated = await dispatchFetch('https://credentials.test/protected', {
+        headers: { ...github, cookie: sessionCookie },
+      });
+      expect(authenticated.status).toBe(200);
+      expect(JSON.stringify(await authenticated.json())).not.toContain('gho_workerd');
+      expect(tokenRequests).toHaveLength(1);
+      expect(tokenRequests[0].get('client_secret')).toBe('github-secret');
+
+      const bad = await begin();
+      const form = new URL(bad.callback);
+      // Swap in a code issued for a different challenge so the stub rejects the verifier.
+      const other = await begin();
+      form.searchParams.set('code', new URL(other.callback).searchParams.get('code')!);
+      const failed = await dispatchFetch(form.href, {
+        headers: { ...github, cookie: bad.transactionCookie },
+        redirect: 'manual',
+      });
+      expect(failed.status).toBe(400);
+      expect(cookie(failed, 'credentials_github_session')).toBeUndefined();
+      expect(requests.every((request) => request.startsWith('https://'))).toBe(true);
     });
-    expect(failed.status).toBe(400);
-    expect(cookie(failed, 'credentials_github_session')).toBeUndefined();
-    expect(requests.every((request) => request.startsWith('https://'))).toBe(true);
   });
 });
 
