@@ -248,6 +248,25 @@ export class ContextArchivedError extends BureauError {
 }
 
 /**
+ * New work refused because its context was deleted (COR-3729): the ID of a deleted context stays
+ * taken. Only the context's owner of record is told; anyone else gets the `NOT_FOUND` that another
+ * owner's context gets. It is a `NOT_FOUND` `BureauError` too, with the stable `reason`
+ * `context-deleted`, so a caller that reads only the code treats it as missing. Nothing was stored.
+ */
+export class ContextDeletedError extends BureauError {
+  /** The stable reason a client branches on. */
+  readonly reason = 'context-deleted' as const;
+  /** The deleted context. */
+  readonly contextId: string;
+
+  constructor(contextId: string) {
+    super(`Context "${contextId}" was deleted: start a new one to continue.`, 'NOT_FOUND');
+    this.name = 'ContextDeletedError';
+    this.contextId = contextId;
+  }
+}
+
+/**
  * An archive refused because the context has a live task (COR-2285): one running, or one waiting
  * on an approval or an answer. It is a `CONFLICT` `BureauError` with the stable `reason`
  * `context-busy`; nothing was stored. Stopping the task, or answering it, lets the archive through.

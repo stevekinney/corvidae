@@ -135,6 +135,13 @@
   overflow-wrap: anywhere;
 }
 
+/* Why Codex asks about it every time, under the folder it is about. */
+.ib-review-detail__host-folder {
+  margin: 0;
+  color: var(--cinder-text-muted);
+  font-size: var(--cinder-text-sm);
+}
+
 .ib-review-detail__code {
   font-family: var(--cinder-font-mono);
 }

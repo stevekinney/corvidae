@@ -2,6 +2,34 @@
 
 ## 0.45.0
 
+- An open `SpeedDial` with more actions than its side of the trigger holds keeps them on the screen and scrolls to the rest, where the far ones ran off it. A row that fits on neither side scrolls sideways. An end of the list with more past it fades. A focused action of a short served or scripted dial is shown whole.
+
+- `scrollEdgeFade` and `overflowFadeEdges` read a `column-reverse` or `row-reverse` scroller from the end it starts at, so the edge with more past it is the one marked.
+
+- `MarkdownField` and `MarkdownEditor` have a `focus` method, as `RichComposer` does: `focus('end')` or `focus('start')` places the caret, `focus()` leaves it. A call before the editor is ready waits for it, and is dropped if the person moves the focus or presses elsewhere first. The caret it places is scrolled into view.
+
+- On a busy page, the caret in a `MarkdownField`, `MarkdownEditor` or Chat's composer stays where Home, End, a click or a tap put it, where typing could land at the start.
+
+- A `SettingRow`'s error is as large as its description, where it was smaller. `--cinder-setting-row-message-font-size`, on the row or an ancestor, sizes its description, note, warning and error.
+
+- `--cinder-markdown-editor-link-panel-title-font-weight`, on a `MarkdownField`, `MarkdownEditor` or `Chat` or an ancestor, sets the weight of the link panel's heading (semibold by default).
+
+- Breaking: a named `SegmentedControl` option is a `<label>` around a native radio button or checkbox, no longer a `button` element, so the control works with no script: a form submits what a person chose, and a choice made before hydration is kept. The input has the role, the state and the focus before mount and after it, and mounting replaces no element. With `selectionMode="multiple"` a named option is a `checkbox`, no longer a button with `aria-pressed`; read `checked` where you read `aria-checked` or `aria-pressed`. A named `Segment`'s `aria-*` attributes, `title`, `onfocus` and `onblur` are on the input, the rest on the label. Single-choice controls that share a `name` in one form, or outside any form on one page, are now one radio group: give each its own name. A `[role="radio"]` selector no longer matches a named option, because a native input carries no `role` attribute (select `input[type="radio"]`); the hidden `input[name]` is gone, except for a chosen disabled option with `selectionMode="multiple"`; several values submit in the order the options are drawn; a disabled `fieldset` around the control disables it; and Tab reaches a chosen disabled option of a single-choice control, which cannot be chosen again.
+
+- A `SignInForm`'s `wait` error without a `retryAt` says "Wait a while, then try again.", with no claim of too many tries, because a server also sends it for other reasons. With a time the message is unchanged.
+
+- The children of a `Modal`'s or `Drawer`'s body sit 16px apart, where they touched, so a row of buttons no longer sits against the copy above it. A chromeless `Modal` keeps no spacing, and a margin the page sets on a child wins.
+
+- In development, an open `Modal` whose body ends in a row of two or more buttons, with no `footer`, says in the console to use `footer` or `ConfirmDialog`.
+
+- The buttons of a centered `Modal` are 20px from its bottom edge, as they are from its side, where they were 12px. A docked phone sheet is unchanged.
+
+- A `GroupedList` directly in a `Drawer` with `modal={false}` has equal room at both sides.
+
+- `ToolPicker` has `itemNounSingular`, for a count of one ("1 tool"). A group nothing can be chosen from shows its `note` without a count. Its title, search field and checkboxes line up with its buttons.
+
+## 0.44.1
+
 - Breaking: a `Popover` with a `trigger` snippet and without the new `lazy` prop keeps its panel in the server HTML, in a closed native popover, and no longer portals it: the panel stays where it is written, renders its content while closed, cannot sit in a paragraph, and docks to the bottom edge on a phone instead of opening a `Drawer`. `portalScopeClass` does not apply to it. Spread the snippet's new argument on the button (`{#snippet trigger(attributes)}`) and it opens on a page that is never hydrated. Pass `lazy` for the behavior of 0.44. `Citation` does, so its sources cannot be opened without a script.
 - A `CommandMenu` with a `left` or `right` placement is slid onto the screen before its height is capped, so near the top or bottom it keeps the height there is room for.
 - Breaking: `@lostgradient/markdown` replaces the `keepRawHtmlText` render option with `rawHtml`. `keepRawHtmlText: true` is now `rawHtml: 'words'`, and `rawHtml: 'drop'`, the default, is what leaving it out did. The new `rawHtml: 'source'` shows raw HTML as escaped text exactly as typed, comments, `<script>` and `<style>` included, and raw HTML doesn't set `hadUnsafeContent` under it. A piece that stands on its own is in a `<p class="cinder-raw-html">`, which `white-space: pre-wrap` keeps in lines. No HTML is rendered under any value.
@@ -34,6 +62,9 @@
 - A blank date `Input` is served with no `value` attribute, so a date half typed before hydration keeps its segments, in a `SchemaForm` and outside one. After Back a `SchemaForm` sends a duration whose unit was changed.
 - A `TagInput` that has focus as it hydrates keeps what was typed as a draft, where it made a tag of a half-typed word.
 - Focus shows on a `SegmentedControl`'s chosen disabled option and, in forced colors, on an unchosen one.
+- A `SignInForm` that mounts with an error puts focus on the field the error belongs to, the recovery code included, or on its alert when no field takes the error, at the code step too. A served form, with an error or without, takes focus as it hydrates only when nothing else on the page has it, the code step's field included. A form the running page adds always takes it, and an error given to a mounted form moves no focus. The alert has `tabindex="-1"`, in server HTML too.
+- A `SignInForm` given an error name outside its types draws no message, and one given such a purpose uses the words for signing in.
+- The READMEs of `SignInForm`, `PasskeyList` and `SessionList` name what the server checks: who an `id` belongs to, what a code was sent for, and which site and browser started a request.
 - `ApprovalCard`'s `noteDescription` sets the words under the note field in every layout. A host's `approval` facts in `Chat` accept it, and `decisionNoteCaption`.
 - With `labelsVisible`, a `KeyFacts` label and value read as one run of text, so a fact too long for its row continues from the row's edge instead of splitting into two columns. A fact with an icon is unchanged.
 - A `KeyFact` takes `monospace`, which sets its value in the code face.

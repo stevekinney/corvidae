@@ -204,6 +204,22 @@ for (const width of [375, 1280] as const) {
     expect(edge.alpha).toBeGreaterThan(0);
     expect(edge.width).toBeGreaterThan(0);
   });
+
+  // The group's edge shows here, so it sits as far from the panel's start as from its end.
+  test(`a group in a non-modal drawer has equal room at both sides at ${width}px`, async ({
+    page,
+  }) => {
+    await resizeAndSettle(page, { width, height: 900 });
+    await openFixture(page, 'drawer', { fixtureName: 'non-modal-grouped' });
+    const group = page.locator('.cinder-drawer__body .cinder-grouped-list__group');
+    await expect(group).toBeVisible();
+    const inset = await group.evaluate((element) => {
+      const body = element.closest('.cinder-drawer__body')!.getBoundingClientRect();
+      const edge = element.getBoundingClientRect();
+      return { start: edge.left - body.left, end: body.right - edge.right };
+    });
+    expect(inset.start).toBeCloseTo(inset.end, 0);
+  });
 }
 
 // The page edge takes no layout in either theme (COR-2697, design review round 1): a group's own box

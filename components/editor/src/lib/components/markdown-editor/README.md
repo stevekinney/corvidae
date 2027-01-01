@@ -75,6 +75,10 @@ Add `@lostgradient/editor` as a dependency. The Editor package owns its Milkdown
 
 `ToolbarContext` carries `mode`, `canEdit` (the rich editor is showing and ready, and the editor is not readonly) and `onModeChange(nextMode)`, which ignores invalid modes. In source and preview mode the formatting fields are inactive: `editorContext` is `null`, `canUndo` and `canRedo` are `false`, no marks are active, the block is a paragraph, the link popover is closed and the formatting handlers do nothing. `readonly` always reports your flag. A custom `toolbar` still mounts only while `toolbarEnabled` is true and the editor is not readonly; `onToolbarContextChange` receives every context either way.
 
+### Focus
+
+`focus` on the instance focuses the surface that is showing: with the caret where it was, or before the first character for `'start'` and after the last for `'end'`. Called before the rich editor has loaded, the focus and the caret come once it has, unless focus has moved to another element, the person has pressed elsewhere or the mode has changed by then. In preview the preview region takes the focus.
+
 ### Preview
 
 Preview renders a copy of the template through the same sanitized Markdown pipeline and `.cinder-markdown-content` styles. It never changes the template: `value`, `bind:value`, `onValueChange`, `getMarkdown()` and `setMarkdown()` keep the `{{path}}` tokens, and rendering never fires `onValueChange`. The labeled region has the ID `${id}-preview` and is always read-only.

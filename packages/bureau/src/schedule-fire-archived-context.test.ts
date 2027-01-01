@@ -7,6 +7,7 @@ import { createAgent, type Toolbox } from '@lostgradient/operative';
 import { MemoryStorage } from '@lostgradient/storage';
 import { createStorageInterleaver } from './http/management/management-fixtures.test-support';
 import { createMemoryStorageFixture } from './test/storage-fixtures';
+import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { createToolbox } from 'armorer';
 import { describe, expect, it } from 'bun:test';
@@ -52,10 +53,14 @@ async function terminalOf(bureau: Bureau, workflowId: string) {
 
 describe('a schedule’s fire into an archived context', () => {
   it('is refused and writes nothing, and the next fire after an unarchive continues the context', async () => {
+    let generations = 0;
     const bureau = await createBureau<AgentDefinitions>({
       agents: {
         default: createAgent({
-          generate: async () => ({ content: 'acknowledged', toolCalls: [] }),
+          generate: async () => {
+            generations += 1;
+            return { content: 'acknowledged', toolCalls: [] };
+          },
           toolbox: createToolbox([]) as unknown as Toolbox,
         }),
       },
@@ -83,10 +88,17 @@ describe('a schedule’s fire into an archived context', () => {
       });
       const before = await bureau.contexts.get(SESSION);
 
-      const refused = await fireNow(bureau, schedule!.id);
-
+      // COR-3729: a run now is refused before it is a fire at all, with the schedule's own reason.
+      expect(await rejectionOf(bureau.schedules.runNow(schedule!.id))).toMatchObject({
+        code: 'CONFLICT',
+        reason: 'chat-archived',
+      });
+      // A fire that comes due all the same is refused before it asks the model.
+      const due = await bureau.durableEngine()!.triggerSchedule(schedule!.id);
+      const refused = await terminalOf(bureau, 'workflowId' in due ? due.workflowId : '');
       expect(refused.status).not.toBe('completed');
       expect(JSON.stringify(refused)).toContain('context-archived');
+      expect(generations).toBe(1);
       const after = await bureau.contexts.get(SESSION);
       expect(after?.conversationHistory.ids).toEqual(before?.conversationHistory.ids);
 

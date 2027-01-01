@@ -1,9 +1,14 @@
 /// <reference lib="dom" />
 import { afterEach, describe, expect, mock, test } from 'bun:test';
 
-import { quietFor, setupHappyDom } from '@lostgradient/testing';
+import { quietFor, setupHappyDom, waitUntil } from '@lostgradient/testing';
 
-import type { SignInAttempt, SignInError, SignInMethod } from './sign-in-form.types.ts';
+import type {
+  SignInAttempt,
+  SignInError,
+  SignInMethod,
+  SignInPurpose,
+} from './sign-in-form.types.ts';
 
 // setupHappyDom() MUST run before any `@testing-library/svelte` import.
 setupHappyDom();
@@ -184,6 +189,41 @@ describe('errors (AC5, AC14)', () => {
   });
 });
 
+describe('a name from outside the types', () => {
+  // An application written in JavaScript can pass on whatever its server or address said.
+  const names = ['constructor', 'toString', '__proto__', 'unknown'];
+
+  test('a wait without a time claims nothing about tries, which may not be the reason', () => {
+    const { container } = render(SignInForm, {
+      methods: ALL,
+      attempt: { ...START, error: 'wait' },
+    });
+    expect(announced(container)).toEqual(['Wait a while, then try again.']);
+  });
+
+  test.each(names)('an error called %s draws no message', (name) => {
+    for (const errorMessages of [undefined, { refused: 'No.' }]) {
+      const { container } = render(SignInForm, {
+        methods: ALL,
+        attempt: { ...START, error: name as SignInError },
+        ...(errorMessages && { errorMessages }),
+      });
+      expect(announced(container)).toEqual([]);
+      expect(container.querySelectorAll('.cinder-alert')).toHaveLength(0);
+      cleanup();
+    }
+  });
+
+  test.each(names)('a purpose called %s is worded as signing in', (name) => {
+    const { container } = render(SignInForm, {
+      methods: ALL,
+      attempt: { ...START, purpose: name as SignInPurpose },
+    });
+    expect(container.querySelector('h2')?.textContent?.trim()).toBe('Sign in');
+    expect(screen.getByRole('link').textContent?.trim()).toBe('Continue with GitHub');
+  });
+});
+
 describe('mounted (AC7)', () => {
   test('the passkey button works and the other controls are there', () => {
     const { container } = render(SignInForm, {
@@ -270,7 +310,73 @@ describe('the code step (AC9, AC14)', () => {
   test('puts focus in the code field when the form moves to it', async () => {
     const { container, rerender } = render(SignInForm, { methods: ALL, attempt: START });
     await rerender({ attempt: CODE });
-    expect(document.activeElement).toBe(container.querySelector('input[name="code"]'));
+    const field = container.querySelector('input[name="code"]');
+    expect(field?.localName).toBe('input');
+    await waitUntil(() => document.activeElement === field, { message: 'focus on the code field' });
+  });
+});
+
+describe('where focus goes as the form mounts', () => {
+  /** What has focus, by the address its form posts to, or its role. */
+  const focused = () => {
+    const active = document.activeElement;
+    return active?.closest('form')?.getAttribute('action') ?? active?.getAttribute('role') ?? null;
+  };
+
+  test.each([
+    { name: 'no error', attempt: START, methods: ALL, place: null },
+    { name: 'the code step', attempt: CODE, methods: ALL, place: '/auth/email/verify' },
+    {
+      name: 'a wrong emailed code',
+      attempt: { ...CODE, error: 'invalid-code' as const },
+      methods: ALL,
+      place: '/auth/email/verify',
+    },
+    {
+      name: 'a wrong recovery code',
+      attempt: { ...START, error: 'invalid-code' as const },
+      methods: ALL,
+      place: '/auth/recovery',
+    },
+    {
+      name: 'a wrong recovery code and no other method',
+      attempt: { ...START, error: 'invalid-code' as const },
+      methods: [RECOVERY],
+      place: '/auth/recovery',
+    },
+    {
+      name: 'an error no field takes',
+      attempt: { ...START, error: 'refused' as const },
+      methods: ALL,
+      place: 'alert',
+    },
+    {
+      name: 'a wrong code and no field for one',
+      attempt: { ...START, error: 'invalid-code' as const },
+      methods: [EMAIL],
+      place: 'alert',
+    },
+    {
+      name: 'an error no field takes at the code step',
+      attempt: { ...CODE, error: 'wait' as const },
+      methods: ALL,
+      place: 'alert',
+    },
+  ])('$name: $place', async ({ attempt, methods, place }) => {
+    render(SignInForm, { methods: [...methods], attempt });
+    // Focus moves after the form's own `tick()`, so a turn of the event loop is past it.
+    await quietFor(0);
+    expect(focused()).toBe(place);
+  });
+
+  test('a mounted form that is given an error leaves focus where it is', async () => {
+    const { container, rerender } = render(SignInForm, { methods: ALL, attempt: START });
+    container.querySelector<HTMLInputElement>('input[name="email"]')!.focus();
+    for (const error of ['refused', 'invalid-code'] as const) {
+      await rerender({ attempt: { ...START, error } });
+      await quietFor(0);
+      expect(focused()).toBe('/auth/email');
+    }
   });
 });
 

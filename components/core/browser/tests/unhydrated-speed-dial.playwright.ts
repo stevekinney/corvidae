@@ -360,6 +360,30 @@ for (const javaScriptEnabled of [false, true]) {
       }
     });
 
+    test.describe('a short list on a phone on its side', () => {
+      test.use({ viewport: { width: 640, height: 360 } });
+
+      for (const textSize of ['100%', '150%', '200%']) {
+        for (const direction of DIRECTIONS) {
+          test(`${direction} at ${textSize} text shows each action Tabbed to whole`, async ({
+            page,
+          }) => {
+            const name = `long-${direction}`;
+            await open(page, { scenario: 'five', textSize });
+            await trigger(page, name).focus();
+            await page.keyboard.press('Enter');
+            for (const label of ['One', 'Two', 'Three', 'Four', 'Five']) {
+              await page.keyboard.press('Tab');
+              await expect(action(page, name, label)).toBeFocused();
+              expect(await cutOff(action(page, name, label)), `${label} is cut off`).toBeLessThan(
+                1,
+              );
+            }
+          });
+        }
+      }
+    });
+
     test.describe('with text at twice its size, at 320px', () => {
       test.use({ viewport: { width: PHONE_WIDTH, height: 700 } });
 
@@ -596,6 +620,43 @@ test.describe('hydration', () => {
         expect(served.warnings).toEqual([]);
       });
     }
+  }
+
+  for (const { scenario, width, height } of [
+    { scenario: 'five', width: 640, height: 360 },
+    { scenario: 'long', width: PHONE_WIDTH, height: 568 },
+  ] as const) {
+    test(`leaves a list scrolled before it where it was, at ${width}x${height}`, async ({
+      page,
+    }) => {
+      await resizeAndSettle(page, { width, height });
+      const served = await openForHydration(page, { scenario });
+      await trigger(page, 'long-down').focus();
+      await page.keyboard.press('Enter');
+      for (const label of ['One', 'Two', 'Three', 'Four', 'Five']) {
+        await page.keyboard.press('Tab');
+        await expect(action(page, 'long-down', label)).toBeFocused();
+      }
+      const read = async () => ({
+        drawn: await drawnBox(page, 'long-down'),
+        scrolled: await actions(page, 'long-down').evaluate((panel) => panel.scrollTop),
+      });
+      // Served, nothing fades, and a focused action keeps the room a fade would take.
+      const clearance = () =>
+        actions(page, 'long-down').evaluate((panel) => ({
+          room: getComputedStyle(panel).scrollPaddingTop,
+          fade: panel.getAttribute('data-cinder-edge-fade'),
+        }));
+      const unhydrated = await clearance();
+      expect(unhydrated.room).toContain('25%');
+      const before = await read();
+      expect(before.scrolled).toBeGreaterThan(0);
+      await served.hydrate();
+      expect(await read()).toEqual(before);
+      const hydrated = await clearance();
+      expect(hydrated.fade).toBeNull();
+      expect(served.warnings).toEqual([]);
+    });
   }
 
   test('a served action, not moved, reaches the root once', async ({ page }) => {

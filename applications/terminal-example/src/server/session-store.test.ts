@@ -75,6 +75,18 @@ describe('the browser cookie', () => {
     expect(store.identify(requestWith(cookie))).toBe(subjectOf(header));
   });
 
+  test('is read past spaces and tabs, and any other character makes it another cookie', () => {
+    const store = new SessionStore();
+    const header = enroll(store);
+    const cookie = cookieFrom(header);
+    expect(store.identify(requestWith(`a=1;  \t${cookie} \t; b=1`))).toBe(subjectOf(header));
+    expect(store.identify(requestWith(`\u00a0${cookie}`))).toBeUndefined();
+    expect(store.identify(requestWith(`${cookie}\u00a0`))).toBeUndefined();
+    expect(store.identify(requestWith(`\u00a0${COOKIE_NAME}=other; ${cookie}`))).toBe(
+      subjectOf(header),
+    );
+  });
+
   test('expires, and an expired one is forgotten', () => {
     const time = clock();
     const store = new SessionStore({ now: time.now });

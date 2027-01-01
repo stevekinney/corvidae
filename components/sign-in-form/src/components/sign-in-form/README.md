@@ -28,9 +28,19 @@ Signs a person in with an emailed code, a passkey, another service or a recovery
 
 > [!WARNING] The component writes addresses out as given The application validates `returnTo`: accept same-site paths only, and `//evil.example` is not one. Every address in `methods` must come from the application's own configuration, never from the request.
 
+The forms and links prove nothing about who sent them, so the server checks:
+
+- A code works only for the address and the `purpose` it was sent for, whatever `email` and `purpose` the form posts.
+- Starting to link an account or to confirm is refused when another site asks for it. A service's link is a plain `GET`, which any site can send a person to.
+- An OAuth `state` belongs to the browser that started, so a service's answer in another browser is refused.
+- `use-existing-method` says that an address has an account. Send it only after the person has proved the address is theirs, with a code or through the service.
+- Attempts at a code are limited, for the address and for the caller, since a short code can be guessed. `wait` asks the person to try again later, and says there were too many tries only with a `retryAt`.
+
+Send the page that holds the form with `Content-Security-Policy: frame-ancestors 'none'`, so no other site can show it in a frame and lead a person to press its buttons.
+
 `methods` is drawn in its own order, with `dividerLabel` between the email form and the other methods. Each form posts to an address from a method, with `purpose` and, when given, `returnTo`. A service's link has `returnTo` set in its query, in place of one the address already has. The recovery code form sends no `purpose`, and with other methods beside it sits behind a disclosure.
 
-`attempt` says where the sign-in stands. `step: 'email-code'` draws an eight-digit code field, the address in `email`, and buttons that send a new code (to `startAction`) or go back to another address (to `restartAction`). Each sends `email`. `error` draws its message: a wrong or expired code on the field that takes it, anything else above the form. `wait` with `retryAt` names the time, in UTC from the server and in the person's own zone once mounted. `purpose: 'confirm'` and `'link'` change the wording.
+`attempt` says where the sign-in stands. `step: 'email-code'` draws an eight-digit code field, the address in `email`, and buttons that send a new code (to `startAction`) or go back to another address (to `restartAction`). Each sends `email`. `error` draws its message: a wrong or expired code on the field that takes it, anything else above the form. A form that mounts with an error puts focus on that field, or on the message above the form; one that mounts at the code step without an error puts it on the code field. A served form does so only when nothing else on the page has focus, with an error or without, so nobody typing is interrupted; a form the running page adds always does. `wait` with `retryAt` names the time, in UTC from the server and in the person's own zone once mounted. `purpose: 'confirm'` and `'link'` change the wording.
 
 The component never calls WebAuthn. Pass `onPasskey`, which receives `'autofill'` once from each mounted form, when it first shows its start step with a passkey method (a background request still running when a form is replaced is the application's to abort), and `'button'` for each press. The passkey button is disabled in server HTML, and without `onPasskey`. Return a promise to show the button as busy.
 

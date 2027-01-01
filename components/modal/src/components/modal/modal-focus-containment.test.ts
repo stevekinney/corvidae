@@ -38,7 +38,7 @@ describe('Modal focus containment', () => {
     // moves focus.
     const childrenWithButtons = createRawSnippet(() => ({
       render: () =>
-        `<div><button id="inner-first">First</button><button id="inner-second">Second</button></div>`,
+        `<div><p>Choose one.</p><button id="inner-first">First</button><button id="inner-second">Second</button></div>`,
       setup: () => {},
     }));
 
@@ -82,7 +82,7 @@ describe('Modal focus containment', () => {
     // (the first tabbable) must wrap to the close button (the last tabbable).
     const childrenWithButtons = createRawSnippet(() => ({
       render: () =>
-        `<div><button id="inner-first">First</button><button id="inner-second">Second</button></div>`,
+        `<div><p>Choose one.</p><button id="inner-first">First</button><button id="inner-second">Second</button></div>`,
       setup: () => {},
     }));
 
@@ -159,7 +159,7 @@ describe('Modal focus containment', () => {
   test('removing a control that does not hold focus leaves focus where it was', async () => {
     const childrenWithButtons = createRawSnippet(() => ({
       render: () =>
-        `<div><button id="staying">Stay</button><button id="unfocused">Gone</button></div>`,
+        `<div><p>Choose one.</p><button id="staying">Stay</button><button id="unfocused">Gone</button></div>`,
       setup: () => {},
     }));
     const { container } = render(Modal, {

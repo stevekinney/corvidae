@@ -23,6 +23,7 @@ import {
 } from './a2a-task-record.ts';
 import { authentication } from './management/management-fixtures.test-support.ts';
 import { createBureauHandler } from './create-bureau-handler.ts';
+import { deleteUnrecorded } from '../testing/unrecorded-deletion.test-support.ts';
 
 const ORIGIN = '2026-10-22T00:00:00.000Z';
 const DAY_MS = 86_400_000;
@@ -278,7 +279,7 @@ describe('clearing a deleted context', () => {
     await withBureau(async ({ bureau, handle }) => {
       const handler = handle();
       const before = await sendOn(handler, 'first life');
-      await bureau.contexts.delete(before.contextId);
+      await deleteUnrecorded(bureau, before.contextId);
       const reborn = await sendOn(handler, 'second life', { contextId: before.contextId });
       const records = createA2ATaskRecords(bureau.internals.kv as ConditionalTextValueStore);
       const born = await records.read(reborn.id);

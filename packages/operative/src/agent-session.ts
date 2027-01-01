@@ -97,8 +97,8 @@ export interface AgentSession {
   conversationHistory: ConversationHistory;
   /**
    * Identity of this session's current live body (AB-384), distinct from
-   * `id`: an id can be deleted and later recreated (a supported flow), and
-   * each live body gets its own incarnation. Minted by `SessionStore`
+   * `id`: in a store without a creation fence an id can be deleted and later
+   * recreated, and each live body gets its own incarnation. Minted by `SessionStore`
    * (`create-session-store.ts`'s `commit()`) the first time an id's body is
    * committed — never by `createAgentSession()` itself, so a freshly
    * constructed, not-yet-persisted session carries `''` here. Stable across

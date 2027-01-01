@@ -140,6 +140,24 @@ test('runs API keys and browser sign-in in workerd', async () => {
       headers: { cookie: sessionCookie },
     });
     expect(authenticated.status).toBe(200);
+    // Only a space or a tab around a cookie is ignored. A browser sends the rest as UTF-8.
+    const onTheWire = (text: string) => Buffer.from(text).toString('latin1');
+    const statusOf = async (header: string) => {
+      const response = await dispatchFetch('https://credentials.test/protected', {
+        headers: { cookie: header },
+      });
+      await response.text();
+      return response.status;
+    };
+    expect(await statusOf(`a=1;  \t${sessionCookie}`)).toBe(200);
+    for (const character of ['\u00a0', '\u2000', '\u3000', '\ufeff']) {
+      const other = onTheWire(`${character}${sessionCookie}`);
+      expect([character, await statusOf(other)]).toEqual([character, 401]);
+      expect([character, await statusOf(`${other}; ${sessionCookie}`)]).toEqual([character, 200]);
+    }
+    // The byte 0xA0 alone, which is no UTF-8.
+    expect(await statusOf(`\u00a0${sessionCookie}`)).toBe(401);
+    expect(await statusOf(`\u00a0${sessionCookie}; ${sessionCookie}`)).toBe(200);
     expect(requests).toEqual(
       new Set(['/.well-known/openid-configuration', '/authorize', '/token', '/jwks']),
     );

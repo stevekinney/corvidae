@@ -16,7 +16,7 @@
 
 <script lang="ts">
   import KeyRound from '@lucide/svelte/icons/key-round';
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
 
   import Alert from '@lostgradient/alert/components/alert/alert.svelte';
   import Button from '@lostgradient/button/components/button/button.svelte';
@@ -72,7 +72,13 @@
   const id = $props.id();
   const localeContext = getLocaleContext();
   const submission = createFormSubmission();
-  const copy = $derived(PURPOSE_COPY[attempt.purpose]);
+  // An application may pass on a name its types do not hold, and one such as `constructor` is on
+  // every object, so each lookup reads own keys only.
+  const copy = $derived(
+    Object.hasOwn(PURPOSE_COPY, attempt.purpose)
+      ? PURPOSE_COPY[attempt.purpose]
+      : PURPOSE_COPY['sign-in'],
+  );
 
   const email = $derived(
     methods.find((method): method is EmailSignInMethod => method.kind === 'email'),
@@ -95,6 +101,12 @@
   // the same for the one-time code.
   const typedAddress = untrack(() => unhydratedElement(`${id}-email`, 'input')?.value);
   const typedRecoveryCode = untrack(() => unhydratedElement(`${id}-recovery`, 'input')?.value);
+
+  // Whether this form takes over server HTML, whose title carries the mark until its form mounts.
+  // By the mark and not the id alone, since separate server renders on one page repeat an id.
+  const served =
+    typeof document !== 'undefined' &&
+    document.querySelector(`[id="${id}-title"][${UNHYDRATED_ATTRIBUTE}]`) !== null;
 
   let address = $state(untrack(() => typedAddress ?? attempt.email ?? ''));
   let recoveryCode = $state(typedRecoveryCode ?? '');
@@ -128,6 +140,7 @@
     if (error === undefined) return undefined;
     const time = error === 'wait' && retryAt !== undefined ? formatTime(retryAt) : undefined;
     if (time !== undefined) return waitMessage(time);
+    if (!Object.hasOwn(ERROR_COPY, error)) return undefined;
     return errorMessages?.[error] ?? ERROR_COPY[error];
   });
   // An error about a code sits on the field that takes that code; any other stands above the form.
@@ -143,11 +156,35 @@
     codeError === undefined && recoveryError === undefined ? errorText : undefined,
   );
 
+  // Focus goes to the code field with the code step. A form that arrives saying why the last try
+  // failed puts it on the field the error belongs to, or else on the alert: a page load announces
+  // neither. A form already on the page announces an error by itself, so focus stays where it is.
   let root: HTMLElement | undefined = $state();
+  let arrived = false;
   $effect(() => {
-    if (!codeStep) return;
-    root?.querySelector<HTMLInputElement>('input[name="code"]')?.focus();
+    const atCodeStep = codeStep;
+    if (root === undefined) return;
+    const form = root;
+    const arriving = !arrived;
+    arrived = true;
+    const alerts = arriving && untrack(() => formError !== undefined);
+    const recovers = arriving && untrack(() => recoveryError !== undefined);
+    if (!atCodeStep && !alerts && !recovers) return;
+    // A person can be typing anywhere on a served page by the time its script arrives.
+    const yields = served && arriving;
+    void moveFocus(form, alerts ? ':scope > [role="alert"]' : 'input[name="code"]', yields);
   });
+
+  /**
+   * After a tick the recovery section is open, so its field takes focus, and the alert says the
+   * person's own time. With `yields`, whatever else has focus by then keeps it.
+   */
+  async function moveFocus(form: HTMLElement, target: string, yields: boolean): Promise<void> {
+    await tick();
+    const active = document.activeElement;
+    if (yields && active !== null && active !== document.body) return;
+    form.querySelector<HTMLElement>(target)?.focus();
+  }
 
   // Once for each mounted form, however often it renders again.
   let offeredAutofill = false;
@@ -214,12 +251,17 @@
   class={classNames('cinder-sign-in-form', customClassName)}
   aria-labelledby={`${id}-title`}
 >
-  <svelte:element this={`h${headingLevel}`} id={`${id}-title`} class="cinder-sign-in-form__title">
+  <svelte:element
+    this={`h${headingLevel}`}
+    id={`${id}-title`}
+    class="cinder-sign-in-form__title"
+    {...mounted ? {} : { [UNHYDRATED_ATTRIBUTE]: '' }}
+  >
     {title ?? copy.title}
   </svelte:element>
 
   {#if formError !== undefined}
-    <Alert variant="danger">{formError}</Alert>
+    <Alert variant="danger" tabindex={-1}>{formError}</Alert>
   {/if}
 
   {#if codeStep && email}

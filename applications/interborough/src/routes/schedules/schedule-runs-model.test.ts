@@ -43,7 +43,7 @@ function schedule(overrides: Partial<ScheduleSummary> = {}): ScheduleSummary {
   };
 }
 
-const ACTIVE = { status: 'active', allBlockers: [] } as const;
+const ACTIVE = { status: 'active', allBlockers: [], stoppedForChat: false } as const;
 
 describe('upcomingRows', () => {
   test('lists the next three, farthest first, so the nearest sits against the Now marker', () => {
@@ -101,8 +101,9 @@ describe('upcomingRows', () => {
     ]);
   });
 
-  test('has no upcoming rows for a paused schedule', () => {
-    expect(upcomingRows(schedule(), { status: 'paused' }, NOW)).toEqual([]);
+  test('has no upcoming rows for a paused schedule, or one that can’t go on in its chat', () => {
+    expect(upcomingRows(schedule(), { ...ACTIVE, status: 'paused' }, NOW)).toEqual([]);
+    expect(upcomingRows(schedule(), { ...ACTIVE, stoppedForChat: true }, NOW)).toEqual([]);
   });
 
   test('lists the runs of a schedule held for its workflow, which the Bureau reads as Active', () => {

@@ -139,6 +139,7 @@ export function createChildApprovals(dependencies: ChildApprovalsDependencies) {
         ...(input.changes === undefined ? {} : { changes: input.changes }),
         ...(input.fileCount === undefined ? {} : { fileCount: input.fileCount }),
         ...(input.insideFolder === undefined ? {} : { insideFolder: input.insideFolder }),
+        ...(input.hostFolder === undefined ? {} : { hostFolder: input.hostFolder }),
         ...(input.grantRoot === undefined ? {} : { grantRoot: input.grantRoot }),
         ...(input.reason === undefined ? {} : { reason: input.reason }),
         ...(input.rememberScope === undefined ? {} : { rememberScope: input.rememberScope }),

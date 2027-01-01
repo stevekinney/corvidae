@@ -89,6 +89,7 @@ import {
   type AgentIdRenameStore,
 } from './agent-id-rename-store';
 import type { HiddenModel } from './agent-models';
+import { assertWorkingFolderForKey, type OverlapsOwnFolder } from './agent-working-folder';
 import { createAgentSkills } from './agent-skills';
 import {
   type AgentWorkerChoice,
@@ -650,6 +651,8 @@ export interface AgentFileCatalogOptions {
   /** Where the agent files come from and are written back to. */
   readonly source: AgentSource;
   readonly codexFileAgent?: CodexFileAgentResolver | undefined;
+  /** The host's own folders, as {@link BureauOptions.overlapsOwnFolder} says. */
+  readonly overlapsOwnFolder?: OverlapsOwnFolder | undefined;
   /** The paired Workers, as {@link BureauOptions.workerFileAgents} says (COR-3670). */
   readonly workerFileAgents?: WorkerFileAgents | undefined;
   /** Identifiers a file may not take: the code-defined agents and the default agent. */
@@ -2720,6 +2723,9 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
     },
     async validate(id, definition, before, referenceDefinitionId, kept, workerWrite) {
       refuseWorkerWrite(definition, workerWrite);
+      if (workerWrite.byKey === true) {
+        await assertWorkingFolderForKey(definition, options.overlapsOwnFolder);
+      }
       const onWorker = isWorkerModel(definition.model);
       // A file may name the tools of a disabled plugin (COR-2236): it is written, and listed
       // `needs-setup` until the plugin is enabled. So is one that keeps a payer Codex does not use

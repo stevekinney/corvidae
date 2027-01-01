@@ -71,6 +71,7 @@
     if (opened !== undefined && opened.schedule.id !== id) opened = undefined;
     if (!schedule || schedule.id !== id || owner === undefined || opened !== undefined) return;
     if (owner.kind !== 'agent-run' && owner.kind !== 'code') return;
+    const blocker = overlay.data?.blockers?.get(schedule.id);
     opened = {
       schedule,
       kind: owner.kind,
@@ -78,6 +79,8 @@
       message: owner.kind === 'agent-run' ? (overlay.data?.inputs?.get(schedule.id) ?? null) : null,
       continuesChat:
         owner.kind === 'agent-run' && overlay.data?.continuing?.has(schedule.id) === true,
+      chatCause:
+        blocker === undefined || blocker.kind === 'workflow-cannot-load' ? undefined : blocker.kind,
     };
   });
 

@@ -7,6 +7,11 @@
  * chat therefore writes one tombstone for its id BEFORE anything is removed, and an AG-UI start
  * or resume on that id is refused with `THREAD_DELETED`.
  *
+ * COR-3729 — the id stays taken for every other caller too. The session store creates no session
+ * while a tombstone holds its id ({@link contextCreationFence}): the tombstone's key is a condition
+ * of the batch that would create it, so no creation, a start's or a schedule's, commits beside one.
+ * A start and a schedule's fire also read it first, so neither does any work it would throw away.
+ *
  * A tombstone holds the context id, the owner of record, and when the delete began, nothing else:
  * no title, no message, no agent. It is permanent, because a client may come back to the id at
  * any later time and nothing else records that the id was ever used; it holds no content, so
@@ -21,7 +26,11 @@
  *   `deletedAt` in epoch milliseconds on the injected runtime clock, `owner` null for a session
  *   that names none.
  */
+import type { SessionCreationFence } from '@lostgradient/operative';
 import { type ConditionalTextValueStore, encodeStorageKeyComponent } from '@lostgradient/storage';
+
+import { BureauError, ContextDeletedError } from './bureau-errors';
+import { resolveSessionOwner } from './session-authority';
 
 /** The reserved key prefix of the context tombstones. */
 export const CONTEXT_TOMBSTONE_PREFIX = 'context-tombstone:v1:';
@@ -103,3 +112,28 @@ export async function readContextTombstone(
   if (stored === null) return undefined;
   return parseContextTombstone(stored) ?? 'unreadable';
 }
+
+/**
+ * How new work in a deleted context is refused: the owner of record is told it was deleted, and
+ * anyone else gets not found, as for another owner's context (COR-3729).
+ */
+export function deletedContextRefusal(
+  contextId: string,
+  owner: string | undefined,
+  tombstone: ContextTombstone | 'unreadable',
+): BureauError {
+  return tombstone !== 'unreadable' && tombstone.owner !== null && tombstone.owner === owner
+    ? new ContextDeletedError(contextId)
+    : new BureauError(`Session "${contextId}" not found`, 'NOT_FOUND');
+}
+
+/** The session store's condition that a tombstoned id is never used for a new session (COR-3729). */
+export const contextCreationFence: SessionCreationFence = {
+  keyOf: contextTombstoneKey,
+  refusal: (session, stored) =>
+    deletedContextRefusal(
+      session.id,
+      resolveSessionOwner(session.metadata),
+      parseContextTombstone(stored) ?? 'unreadable',
+    ),
+};

@@ -276,8 +276,11 @@ export function scheduleTransitionWriteOptions(
  *
  * COR-1482: pause, resume, and cancel run inside the schedule's serialized write, as the timer
  * callback and `updateSchedule` do, so `options.expectedRevision` is compared against the state
- * the write is made from. A pause counts as a change to the schedule (`revision` goes up by one)
- * only when the schedule was active.
+ * the write is made from.
+ *
+ * COR-3729: a pause of a paused schedule is a pause of its own. It raises the `revision` and commits
+ * the caller's operations, and leaves the rest of the schedule as it is, so whoever paused it
+ * before, to resume it at the revision that pause gave it, finds another pause there and leaves it.
  *
  * COR-1594: the write is also conditioned on the exact bytes the transition read, so the
  * one-winner rule for `expectedRevision` holds across engine processes that share a store, not
@@ -297,7 +300,7 @@ export async function pauseSchedule(
     normalizedScheduleId,
     expectedRevision,
     async (state, readConditions) => {
-      if (state.status !== 'active') return;
+      if (state.status === 'cancelled') return;
       const now = internals.options.getNow();
       // A pause keeps the occurrences a person skipped (COR-2018): they are runs of the cadence,
       // and a resume that reaches them honors them.
@@ -306,8 +309,10 @@ export async function pauseSchedule(
         status: 'paused',
         revision: state.revision + 1,
         updatedAt: now,
-        nextFireAt: getNextScheduleOccurrence(state, now),
-        queuedRuns: [],
+        ...(state.status === 'active' && {
+          nextFireAt: getNextScheduleOccurrence(state, now),
+          queuedRuns: [],
+        }),
       };
       // The timer goes in the guarded write itself (COR-1594), so a transition that is refused,
       // by the caller's own conditions or by a failed write, leaves the timer where it was.
@@ -397,12 +402,13 @@ export async function updateSchedule(
   internals: EngineInternals,
   scheduleId: string,
   newSpec: string | ScheduleSpec,
-  options?: ScheduleUpdateOptions,
+  options?: ScheduleUpdateOptions & Pick<ScheduleTransitionOptions, 'additionalOperations'>,
 ): Promise<void> {
   const normalizedScheduleId = coerceScheduleId(scheduleId, 'scheduleId');
   const normalizedSpec = normalizeScheduleSpec(newSpec);
   const normalizedOptions = normalizeScheduleUpdateOptions(options);
   const expectedRevision = coerceExpectedScheduleRevision(options?.expectedRevision);
+  assertCallerOwnedTransitionKeys(normalizedScheduleId, options);
   await runScheduleTransition(
     internals,
     normalizedScheduleId,
@@ -472,6 +478,9 @@ export async function updateSchedule(
       await writeScheduleState(internals, withSkippedOccurrences(updatedState, skipped), {
         includeTimer: state.status === 'active',
         replaceTimerFrom: state,
+        ...(options?.additionalOperations !== undefined && {
+          additionalOperations: options.additionalOperations,
+        }),
         ...withReadConditions(
           readConditions,
           await buildPinnedRevisionWriteOptions(internals, workflowType, pinnedRevision),

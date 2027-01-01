@@ -89,7 +89,7 @@ const stores = {
   'key-value objects': async () => objectStore('KEY_VALUE_SESSIONS'),
 };
 
-describeCookieContract(api);
+describeCookieContract(api, ['\u00a0', '\u2000', '\u3000', '\ufeff']);
 describeStorageStoreContract(api, () => new MemoryStorage());
 for (const [name, open] of Object.entries(stores)) {
   describeSessionContract(api, name, open);

@@ -18,7 +18,7 @@ import { flushSync, tick } from 'svelte';
 import { AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
 import { MEMORY_COPY } from '~/src/application/copy/memory.ts';
 import { RETRY_LABEL } from '~/src/application/copy/views.ts';
-import { dismissToast } from '~/src/application/toast-host.svelte';
+import ToastHost, { dismissToast } from '~/src/application/toast-host.svelte';
 import {
   installBureauStub,
   StubFault,
@@ -1284,6 +1284,116 @@ describe('forgetting a memory', () => {
     expect(served.callsTo('bureau.memory.forget')).toEqual([]);
   });
 
+  test('sends the forget of a closed toast to outlive the page, and not again as the page goes', async () => {
+    const served = bureau();
+    const view = open();
+    const detail = await openDetails(view, AISLE.content);
+    await fireEvent.click(
+      within(detail).getByRole('button', { name: MEMORY_COPY.forget.iconLabel }),
+    );
+
+    await closeForgetToast(view);
+    await waitFor(() => expect(served.callsTo('bureau.memory.forget')).toHaveLength(1));
+    // The person leaves before the answer: the request is already on its way, and stays the only one.
+    window.dispatchEvent(new window.Event('pagehide'));
+    view.unmount();
+
+    expect(served.keptAlive('bureau.memory.forget')).toEqual([true]);
+    expect(served.callsTo('bureau.memory.forget')).toHaveLength(1);
+  });
+
+  test('sends the forget to outlive the page when the page is left in the app, or closed', async () => {
+    const served = bureau();
+    for (const leave of [
+      (view: ReturnType<typeof open>) => view.unmount(),
+      () => window.dispatchEvent(new window.Event('pagehide')),
+    ]) {
+      const view = open();
+      const detail = await openDetails(view, AISLE.content);
+      await fireEvent.click(
+        within(detail).getByRole('button', { name: MEMORY_COPY.forget.iconLabel }),
+      );
+      await forgetToastOf(view);
+      const before = served.callsTo('bureau.memory.forget').length;
+      leave(view);
+      await waitFor(() => expect(served.callsTo('bureau.memory.forget')).toHaveLength(before + 1));
+      cleanup();
+    }
+
+    expect(served.keptAlive('bureau.memory.forget')).toEqual([true, true]);
+  });
+
+  for (const [outcome, answer, words] of [
+    [
+      'was refused',
+      () => {
+        throw new StubFault('Forbidden', 403, 'No scope.', {});
+      },
+      MEMORY_COPY.forget.failed,
+    ],
+    [
+      'left the memory held',
+      () => ({ id: AISLE.id, deletion: 'exempt', receipt: RECEIPT }),
+      MEMORY_COPY.forget.outcome.exempt.title,
+    ],
+  ] as const) {
+    test(`says so when a forget still on its way as the page was left ${outcome}`, async () => {
+      // The shell's toast host, which stays when the person moves to another page.
+      const shell = render(ToastHost);
+      let release: () => void = () => {};
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const served = bureau({
+        'bureau.memory.forget': async () => {
+          await held;
+          return answer();
+        },
+      });
+      const view = open();
+      const detail = await openDetails(view, AISLE.content);
+      await fireEvent.click(
+        within(detail).getByRole('button', { name: MEMORY_COPY.forget.iconLabel }),
+      );
+      await closeForgetToast(view);
+      await waitFor(() => expect(served.callsTo('bureau.memory.forget')).toHaveLength(1));
+
+      view.unmount();
+      release();
+
+      await waitFor(() => expect(shell.baseElement.textContent).toContain(words));
+      expect(served.callsTo('bureau.memory.forget')).toHaveLength(1);
+      // Coming back, the memory is in the list again.
+      const back = open();
+      await waitFor(() => expect(rowOf(back, AISLE.id)).not.toBeNull());
+    });
+  }
+
+  test('puts the memory back on a restored page when the forget sent as it went was refused', async () => {
+    const served = bureau({
+      'bureau.memory.forget': () => {
+        throw new StubFault('Forbidden', 403, 'No scope.', {});
+      },
+    });
+    const view = open();
+    const detail = await openDetails(view, AISLE.content);
+    await fireEvent.click(
+      within(detail).getByRole('button', { name: MEMORY_COPY.forget.iconLabel }),
+    );
+    await forgetToastOf(view);
+    await waitFor(() =>
+      expect(
+        view.container.querySelector(`[data-memory="${AISLE.id}"]`)?.outerHTML ?? null,
+      ).toBeNull(),
+    );
+
+    // The back and forward cache keeps the page, so it is still here after `pagehide`.
+    window.dispatchEvent(new window.Event('pagehide'));
+
+    await waitFor(() => expect(rowOf(view, AISLE.id)).not.toBeNull());
+    expect(served.callsTo('bureau.memory.forget')).toHaveLength(1);
+  });
+
   for (const state of ['completed', 'exempt', 'pending', 'failed', 'unknown'] as const) {
     test(`words a deletion that came to ${state}`, async () => {
       const { served, view } = await forgetWith(state);
@@ -1402,7 +1512,8 @@ describe('forgetting a memory', () => {
 
     // An empty state, not a status line, and the receipt is still there to read.
     expect(await view.findByText(MEMORY_COPY.nothing.title, { selector: 'h2' })).not.toBeNull();
-    expect(view.getByText(MEMORY_COPY.forget.outcome.completed.title)).not.toBeNull();
+    // The list is empty before the forget is answered; the receipt is what the answer brings.
+    expect(await view.findByText(MEMORY_COPY.forget.outcome.completed.title)).not.toBeNull();
     expect(view.container.querySelector('[data-view="agents"]')?.getAttribute('data-state')).toBe(
       'ready',
     );
@@ -1696,11 +1807,18 @@ describe('adding a memory', () => {
     return { served, view, dialog, field, submit };
   }
 
-  test('names the agent in the dialog, hints how it is saved, and offers Fact and How-to with Fact chosen', async () => {
-    const { dialog, submit } = await formWith(() => ({ outcome: 'added', memory: ADDED }), '');
+  test('names the agent in the dialog, marks its field required, and offers Fact and How-to with Fact chosen', async () => {
+    const { dialog, field, submit } = await formWith(
+      () => ({ outcome: 'added', memory: ADDED }),
+      '',
+    );
 
     expect(textOf(dialog)).toContain(MEMORY_COPY.add.dialog.description(AGENT_NAME));
-    expect(textOf(dialog)).toContain(MEMORY_COPY.add.dialog.hint);
+    // The dialog was opened to type in, so it opens with the field focused.
+    expect(field.autofocus).toBe(true);
+    expect(field.required).toBe(true);
+    // The field says what is missing, so the browser's own bubble must not stop the submit first.
+    expect(submit.form?.noValidate).toBe(true);
     expect(
       within(dialog).getByRole<HTMLInputElement>('radio', {
         name: MEMORY_COPY.add.dialog.kind.fact,
@@ -1781,6 +1899,17 @@ describe('adding a memory', () => {
     });
     await waitFor(() => expect(view.queryByText(ADDED_TOAST)?.outerHTML ?? null).toBeNull());
     await waitFor(() => expect(router.search.get('selected') ?? 'none').toBe('none'));
+  });
+
+  test('sends the forget of Undo to outlive the page, which may be left right away', async () => {
+    const { served, view, submit } = await formWith(() => ({ outcome: 'added', memory: ADDED }));
+    await fireEvent.click(submit);
+    await view.findByText(ADDED_TOAST);
+
+    await fireEvent.click(view.getByRole('button', { name: 'Undo' }));
+
+    await waitFor(() => expect(served.callsTo('bureau.memory.forget')).toHaveLength(1));
+    expect(served.keptAlive('bureau.memory.forget')).toEqual([true]);
   });
 
   test('keeps a memory added before its plugin is disabled when Undo is pressed', async () => {
@@ -1947,6 +2076,7 @@ describe('adding a memory', () => {
         agentId: 'assistant',
         id: HELD_ID,
       });
+      expect(served.keptAlive('bureau.memory.forget')).toEqual([true]);
       expect(field.value).toBe(TEXT);
     });
 
@@ -2109,7 +2239,7 @@ describe('adding a memory', () => {
 
     await fireEvent.click(submit);
     await waitFor(() => expect(submit.disabled).toBe(true));
-    await fireEvent.submit(submit.closest('form')!);
+    await fireEvent.submit(submit.form!);
 
     expect(served.callsTo('bureau.memory.remember')).toHaveLength(1);
   });
@@ -2117,8 +2247,8 @@ describe('adding a memory', () => {
   test('has nothing to save while the text is blank, however many times Add memory is pressed', async () => {
     const { served, submit } = await formWith(() => ({ outcome: 'added', memory: ADDED }), '   ');
 
-    await fireEvent.submit(submit.closest('form')!);
-    await fireEvent.submit(submit.closest('form')!);
+    await fireEvent.submit(submit.form!);
+    await fireEvent.submit(submit.form!);
 
     expect(served.callsTo('bureau.memory.remember')).toEqual([]);
   });
@@ -2197,19 +2327,13 @@ describe('sharing a memory', () => {
 
   test('names the memory, shares it with the owner typed, and says the ledger records it', async () => {
     const { served, view, dialog } = await shareDialog();
-    expect(dialog.textContent).toContain(
-      MEMORY_COPY.govern.share.dialog.description(AISLE.content),
-    );
-    const submit = within(dialog).getByRole('button', {
-      name: MEMORY_COPY.govern.share.dialog.submit,
-    });
-    // Nothing is sent for no one.
-    expect(submit.hasAttribute('disabled')).toBe(true);
-
+    expect(dialog.textContent).toContain(MEMORY_COPY.govern.share.dialog.quote(AISLE.content));
     await fireEvent.input(within(dialog).getByLabelText(MEMORY_COPY.govern.share.dialog.label), {
       target: { value: ' owner-two ' },
     });
-    await fireEvent.click(submit);
+    await fireEvent.click(
+      within(dialog).getByRole('button', { name: MEMORY_COPY.govern.share.dialog.submit }),
+    );
 
     const title = await view.findByText(MEMORY_COPY.govern.share.outcome.granted.title);
     expect(title.hasAttribute('data-governance-outcome')).toBe(true);
@@ -2220,6 +2344,30 @@ describe('sharing a memory', () => {
       granteeOwnerId: 'owner-two',
     });
   });
+
+  for (const press of ['submit', 'revoke'] as const) {
+    test(`with no owner typed, ${MEMORY_COPY.govern.share.dialog[press]} sends nothing and says so at the field`, async () => {
+      const { served, dialog } = await shareDialog();
+      const field = within(dialog).getByLabelText<HTMLInputElement>(
+        MEMORY_COPY.govern.share.dialog.label,
+      );
+      const button = within(dialog).getByRole<HTMLButtonElement>('button', {
+        name: MEMORY_COPY.govern.share.dialog[press],
+      });
+      expect(field.autofocus).toBe(true);
+      expect(field.required).toBe(true);
+      expect(field.form?.noValidate).toBe(true);
+      expect(button.disabled).toBe(false);
+
+      await fireEvent.click(button);
+
+      expect(await within(dialog).findByText(MEMORY_COPY.govern.share.dialog.empty)).not.toBeNull();
+      await waitFor(() => expect(field.getAttribute('aria-invalid')).toBe('true'));
+      await waitFor(() => expect(document.activeElement === field).toBe(true));
+      expect(served.callsTo('bureau.memory.share')).toEqual([]);
+      expect(served.callsTo('bureau.memory.share.revoke')).toEqual([]);
+    });
+  }
 
   test('stops sharing with an owner', async () => {
     const { served, view, dialog } = await shareDialog();
@@ -2414,21 +2562,67 @@ describe('quarantining a memory', () => {
     return { served, view, detail, dialog };
   }
 
-  test('names the memory, says what releasing it does, and needs a reason', async () => {
+  test('names the memory and says that releasing it does not bring back what was derived from it', async () => {
     const { served, dialog } = await quarantineDialog();
 
     expect(dialog.textContent).toContain(AISLE.content.slice(0, 20));
     expect(dialog.textContent).not.toContain('cannot be undone');
-    expect(dialog.textContent).toContain('It stays stored, and you can forget it.');
-    expect(dialog.textContent).toContain(
-      'Release brings this memory back, not ones derived from it, if it passes the checks a new memory passes.',
-    );
-    const confirm = within(dialog).getByRole('button', {
-      name: MEMORY_COPY.govern.quarantine.dialog.confirm,
-    });
-    expect(confirm.hasAttribute('disabled')).toBe(true);
+    expect(dialog.textContent).toContain('but not what was derived from it');
     await fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     expect(served.callsTo('bureau.memory.quarantine')).toEqual([]);
+  });
+
+  test('sends nothing with no reason written, and says what to write at the field', async () => {
+    const { served, dialog } = await quarantineDialog();
+    const field = within(dialog).getByLabelText<HTMLTextAreaElement>(
+      MEMORY_COPY.govern.quarantine.dialog.reasonLabel,
+    );
+    const confirm = within(dialog).getByRole<HTMLButtonElement>('button', {
+      name: MEMORY_COPY.govern.quarantine.dialog.confirm,
+    });
+    expect(field.autofocus).toBe(true);
+    expect(field.required).toBe(true);
+    expect(field.form?.noValidate).toBe(true);
+    expect(confirm.disabled).toBe(false);
+
+    await fireEvent.click(confirm);
+
+    expect(
+      await within(dialog).findByText(MEMORY_COPY.govern.quarantine.dialog.empty),
+    ).not.toBeNull();
+    await waitFor(() => expect(field.getAttribute('aria-invalid')).toBe('true'));
+    await waitFor(() => expect(document.activeElement === field).toBe(true));
+    expect(served.callsTo('bureau.memory.quarantine')).toEqual([]);
+
+    await fireEvent.input(field, { target: { value: 'It is wrong.' } });
+    await waitFor(() =>
+      expect(
+        within(dialog).queryByText(MEMORY_COPY.govern.quarantine.dialog.empty)?.outerHTML ?? null,
+      ).toBeNull(),
+    );
+  });
+
+  test('keeps the reason typed for a memory when its dialog is closed and opened again', async () => {
+    const { view, detail, dialog } = await quarantineDialog();
+    await fireEvent.input(
+      within(dialog).getByLabelText(MEMORY_COPY.govern.quarantine.dialog.reasonLabel),
+      { target: { value: 'Half a reas' } },
+    );
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(view.queryByRole('dialog')?.outerHTML ?? null).toBeNull());
+
+    await fireEvent.click(
+      within(detail).getByRole('button', { name: MEMORY_COPY.govern.quarantine.action }),
+    );
+
+    const again = await view.findByRole('dialog', {
+      name: MEMORY_COPY.govern.quarantine.dialog.title,
+    });
+    expect(
+      within(again).getByLabelText<HTMLTextAreaElement>(
+        MEMORY_COPY.govern.quarantine.dialog.reasonLabel,
+      ).value,
+    ).toBe('Half a reas');
   });
 
   test('quarantines with the reason, closes the details, and says how many records were reached', async () => {

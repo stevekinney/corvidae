@@ -5,6 +5,7 @@
  */
 import type { AgentDefinitions } from '../agent-catalog';
 import { type AgentFileDefinitionInput, AgentFileError } from '../agent-file';
+import { assertWorkingFolderForKey } from '../agent-working-folder';
 import {
   type AgentRun,
   type AgentSession,
@@ -107,6 +108,9 @@ export function createTaskStart<D extends AgentDefinitions>(
       ...(startOptions.reservation === undefined ? {} : { reservation: startOptions.reservation }),
       ...(startOptions.principal === undefined ? {} : { principal: startOptions.principal }),
       ...startedByField(startOptions.startedBy),
+      ...(startOptions.approvalChanges === undefined
+        ? {}
+        : { approvalChanges: startOptions.approvalChanges }),
       ...(startOptions.commandId === undefined
         ? {}
         : { runCreationRequestId: startOptions.commandId }),
@@ -290,6 +294,9 @@ export function createTaskStart<D extends AgentDefinitions>(
     // Taken before the await: the caller owns the definition.
     const tried = structuredClone(definition);
     const { hides } = tryOptions;
+    if (tryOptions.approvalChanges === 'stricter') {
+      await assertWorkingFolderForKey(tried, core.options.overlapsOwnFolder);
+    }
     const agent = files.ephemeral(
       agentName,
       tried,
@@ -305,6 +312,7 @@ export function createTaskStart<D extends AgentDefinitions>(
         contextId,
         principal: owner,
         ...startedByField(tryOptions.startedBy),
+        approvalChanges: tryOptions.approvalChanges,
         origin: { kind: 'chat' },
         ...(tryOptions.requestContext === undefined
           ? {}

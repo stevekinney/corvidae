@@ -183,6 +183,17 @@
   align-self: center;
 }
 
+/* A chat's reason is one short line beside a button that is taller than it. */
+@media (width >= 640px) {
+  .ib-schedule__blocker[data-kind='chat'] {
+    align-items: center;
+  }
+
+  .ib-schedule__blocker[data-kind='chat'] > .ib-schedule__blocker-glyph {
+    padding-block-start: 0;
+  }
+}
+
 /* On a phone the fixing link takes its own line under the reason, at the reason's left edge. */
 @media (width < 640px) {
   .ib-schedule__blocker {
@@ -232,9 +243,12 @@
   word-break: normal;
 }
 
+.ib-schedule__blocker-title {
+  font-weight: var(--cinder-font-semibold);
+}
+
 .ib-schedule__blocker-title[data-tone='danger'] {
   color: var(--cinder-status-danger-text);
-  font-weight: var(--cinder-font-semibold);
 }
 
 /* A kind, an agent or a workflow, and the link to it, wrap instead of widening the page. */

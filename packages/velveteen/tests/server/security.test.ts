@@ -347,7 +347,9 @@ type Kind =
   | "remote function"
   | "custom method"
   | "WebSocket upgrade"
-  | "upgrade without Connection";
+  | "upgrade without Connection"
+  | "upgrade naming a version"
+  | "upgrade in a list";
 type Site =
   | "same-origin"
   | "same-site"
@@ -420,6 +422,17 @@ const shapes: Record<Kind, Shape> = {
     method: "GET",
     path: "/mounted",
     headers: { upgrade: "WebSocket" },
+  },
+  // RFC 9110 lets each entry of `Upgrade` carry a version after a slash.
+  "upgrade naming a version": {
+    method: "GET",
+    path: "/mounted",
+    headers: { upgrade: "websocket/13" },
+  },
+  "upgrade in a list": {
+    method: "GET",
+    path: "/mounted",
+    headers: { upgrade: "h2c, WebSocket/13" },
   },
 };
 // Each header value as it is sent. A header that is present counts, whatever it holds.
@@ -561,7 +574,7 @@ test("answers every combination of request, headers, cookie and host", async () 
         for (const cookie of Object.keys(cookies) as Cookie[])
           for (const host of Object.keys(hosts) as Host[])
             cases.push({ kind, site, origin, cookie, host });
-  expect(cases).toHaveLength(14 * 8 * 7 * 3 * 3);
+  expect(cases).toHaveLength(16 * 8 * 7 * 3 * 3);
   const app = await createApplication(writable());
   const wrong: string[] = [];
   try {

@@ -14,6 +14,7 @@ import { createBureau } from './create-bureau';
 import { admitSessionInput, createSessionInputMailbox } from './session-input-durability';
 import type { Bureau } from './bureau-types/facade';
 import type { AgentDefinitions } from './agent-catalog';
+import { deleteUnrecorded } from './testing/unrecorded-deletion.test-support.ts';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 
 /**
@@ -215,7 +216,7 @@ describe('createBureau delivers admitted session input at the next step boundary
       });
       expect(admitted.outcome).toBe('admitted');
 
-      await bureau.contexts.delete(first.contextId);
+      await deleteUnrecorded(bureau, first.contextId);
       hold.resolve();
 
       runNumber = 2;
