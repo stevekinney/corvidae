@@ -210,6 +210,22 @@ describe('the list', () => {
     expect(sent('api.keys.revoke')).toHaveLength(1);
   });
 
+  it('leaves out a target without a subject and shows the rest', async () => {
+    const { ready, target, row } = page([key({ label: 'sync' })], {}, [
+      { subject: '', label: 'Nothing', scopes: ['read'] },
+      { subject: 'svc_7f', label: 'Repair shop', scopes: ['read'] },
+      { subject: 'svc_80', label: 'Depot', scopes: ['read'] },
+    ]);
+    await ready();
+    expect(row('sync')).toBeDefined();
+    const options = [...target.querySelector('select')!.options];
+    expect(options.map((option) => option.textContent?.trim())).toEqual([
+      'Choose a target',
+      'Repair shop',
+      'Depot',
+    ]);
+  });
+
   it('says once when a retiring key ends, and offers Rotate only for an active key', async () => {
     const retiresAt = Date.now() + hour;
     const { ready, row, facts, buttons } = page([

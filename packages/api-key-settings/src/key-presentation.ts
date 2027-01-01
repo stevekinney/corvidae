@@ -61,6 +61,14 @@ export function targetNames(targets: readonly Target[]): Map<string, string> {
 }
 
 /**
+ * A permission in parts that each end at a separator, such as `reservations:` and `administer`. A
+ * narrow column breaks it between them, before it breaks a word.
+ */
+export function scopeParts(scope: string): string[] {
+  return scope.match(/[^:./_-]+[:./_-]*|[:./_-]+/g) ?? [scope];
+}
+
+/**
  * Whether a failed call was answered with the fault `code`. A command wraps the server's answer, so
  * causes are read too.
  */

@@ -41,7 +41,8 @@ const issueInput = z.object({
   subject: z.string().min(1),
   // No operation admits a key that carries no scope, so one is never issued.
   scopes: z.array(z.string().min(1)).min(1),
-  expiresAt: z.number().optional(),
+  // The latest time a date holds, so every expiry can be shown.
+  expiresAt: z.number().max(8.64e15).optional(),
 });
 const issueOutput = z.object({ id: z.string(), secret: z.string() });
 const rotateOutput = issueOutput.extend({ retiresAt: z.number() });
@@ -118,7 +119,10 @@ async function authority(principal: Principal, host: ApiKeyManagementHost) {
   const targets = firstOfEach(await host.targets(principal), ({ subject }) => subject);
   return {
     workspaceId,
-    targets: targets.map((target) => ({ ...target, scopes: firstOfEach(target.scopes) })),
+    // No key belongs to an empty subject.
+    targets: targets
+      .filter(({ subject }) => subject !== '')
+      .map((target) => ({ ...target, scopes: firstOfEach(target.scopes) })),
   };
 }
 

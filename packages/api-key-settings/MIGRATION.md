@@ -6,7 +6,7 @@ Give each target a name people can read. `targets` may now return a `label` besi
 
 Handle `Forbidden`. A call the caller may not make now answers with the `Forbidden` fault (`error.data.weftCode` is `Forbidden`, JSON-RPC code `-32011`), where it used to answer `EngineFailure`. Change any client that looked for the old code. Your policies and your key service can keep throwing `new Error('Forbidden')`. A key that doesn't exist and a key of a target the caller may not manage get the same answer. A write your `guardWrite` refuses is still a plain HTTP 403. If you pass the page a transport of your own, its errors must keep the server's `data`, or a refusal reads as a lost response.
 
-Send at least one scope to `api.keys.issue`. An empty `scopes` list is now refused with `InvalidParams`. Keys issued earlier without a scope stay listed, and can still be rotated and revoked. A scope sent twice is stored once.
+Send at least one scope to `api.keys.issue`. An empty `scopes` list is now refused with `InvalidParams`. Keys issued earlier without a scope stay listed, and can still be rotated and revoked. A scope sent twice is stored once. An `expiresAt` later than a date can hold (8.64e15) is refused with `InvalidParams` too.
 
 Handle `Conflict` from `api.keys.rotate`. A key that was rotated before, was revoked or has expired now answers `Conflict`, where it used to answer `EngineFailure`. Nothing is changed.
 

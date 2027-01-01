@@ -228,6 +228,28 @@ it('leaves a manager check that breaks as a failure, not a refusal', async () =>
   expect(JSON.stringify(error)).not.toContain('membership');
 });
 
+it('refuses an expiry that no date can hold and stores nothing', async () => {
+  using storage = new MemoryStorage();
+  const { call } = settings(storage);
+  for (const expiresAt of [1e20, 8.64e15 + 1]) {
+    const { error } = await call('issue', { ...input, expiresAt });
+    expect(error?.data.weftCode).toBe('InvalidParams');
+  }
+  expect(JSON.parse(await stored(storage))).toEqual([]);
+  const { result } = await call('issue', { ...input, expiresAt: 8.64e15 });
+  expect(result?.id).toBeString();
+});
+
+it('leaves out a target without a subject', async () => {
+  using storage = new MemoryStorage();
+  const mine = { subject: 'mine', label: 'My workshop', scopes: ['read'] };
+  const { call } = settings(storage, {
+    targets: async () => [{ subject: '', label: 'Nothing', scopes: ['read'] }, mine],
+  });
+  const { result } = await call('list', {});
+  expect(result?.targets).toEqual([mine]);
+});
+
 it('stores each scope once, and lists each target and its scopes once', async () => {
   using storage = new MemoryStorage();
   const { call } = settings(storage, {

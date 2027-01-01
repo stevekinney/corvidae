@@ -32,6 +32,7 @@
     keyState,
     nextEnd,
     orderKeys,
+    scopeParts,
     targetNames,
   } from './key-presentation.ts';
   import {
@@ -77,7 +78,12 @@
       now,
     ),
   );
-  const targets = $derived(firstOfEach(list.data?.targets ?? [], (target) => target.subject));
+  const targets = $derived(
+    // An empty subject is no target, and is what the form's "Choose a target" stands for.
+    firstOfEach(list.data?.targets ?? [], (target) => target.subject).filter(
+      (target) => target.subject !== '',
+    ),
+  );
   const names = $derived(targetNames(targets));
   /** The server rotates a key only once, and only while it works, whatever a host's policy says. */
   const canRotate = (key: (typeof keys)[number]) =>
@@ -391,7 +397,7 @@
                 }}>Copy secret</CopyButton
               >
               <!-- Quieter than Copy, which is the thing to press here. -->
-              <Button size="sm" variant="ghost" onclick={() => void close()}
+              <Button size="sm" variant="ghost" flush onclick={() => void close()}
                 >Close and discard the secret</Button
               >
             </div>
@@ -539,7 +545,9 @@
                 {#snippet permissions()}
                   {#if key.scopes.length === 0}None{:else}
                     <span class="key-scopes">
-                      {#each firstOfEach(key.scopes) as scope (scope)}<code>{scope}</code
+                      {#each firstOfEach(key.scopes) as scope (scope)}<code
+                          >{#each scopeParts(scope) as part, index (index)}{part}<wbr
+                            />{/each}</code
                         >{' '}{/each}
                     </span>
                   {/if}
@@ -745,12 +753,24 @@
     user-select: all;
   }
 
+  /* One under the other on a phone, from the same edge. */
   .key-secret-actions {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
+    flex-direction: column;
+    align-items: start;
     gap: var(--cinder-space-3);
+  }
+
+  @container key-page (width >= 28rem) {
+    .key-secret-actions {
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .key-secret-actions > :global(button) {
+      margin-inline-start: 0;
+    }
   }
 
   .key-reason,

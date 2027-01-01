@@ -5,6 +5,7 @@ import {
   keyState,
   nextEnd,
   orderKeys,
+  scopeParts,
   targetNames,
   type ListedKey,
 } from './key-presentation.ts';
@@ -108,6 +109,14 @@ it('tells apart every two targets that would read the same', () => {
     'six',
     'seven',
   ]);
+});
+
+it('divides a permission after its separators, and loses no letter', () => {
+  expect(scopeParts('reservations:administer')).toEqual(['reservations:', 'administer']);
+  expect(scopeParts('bureau.assets:read_all')).toEqual(['bureau.', 'assets:', 'read_', 'all']);
+  expect(scopeParts('read')).toEqual(['read']);
+  for (const scope of ['', ':', '::a', 'a::b', 'https://app.test/read'])
+    expect(scopeParts(scope).join('')).toBe(scope);
 });
 
 it('reads a fault through the errors that wrap it, and nothing else as one', () => {
