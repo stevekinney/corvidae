@@ -79,6 +79,8 @@
     busy: boolean;
     /** A save is in flight and has not timed out: Save shows its loading state. */
     saving?: boolean;
+    /** The save waits for the document on its way in, which its status says. */
+    waitsForDocument?: boolean;
     /** Submits the form. Save and ⌘Enter both call it; the page decides whether to send. */
     onSave: () => void;
     onCancel: () => void;
@@ -114,6 +116,7 @@
     runtimePicker,
     busy,
     saving = false,
+    waitsForDocument = false,
     onSave,
     onCancel,
     onDelete,
@@ -579,7 +582,9 @@
   <FormActions sticky class="weft-agent-form__footer">
     {#snippet summary()}
       <p class="weft-agent-form__status" role="status" data-testid="agent-save-status">
-        {#if saving}
+        {#if waitsForDocument}
+          {copy.edit.references.saveWaits}
+        {:else if saving}
           {newCopy.saving}
         {:else if creating}
           {copy.try.notSavedYet}

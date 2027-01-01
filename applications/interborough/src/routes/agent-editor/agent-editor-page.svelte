@@ -553,8 +553,14 @@
     saveRequest?.abort();
   }
 
-  /** The read of the agent after a document was added, which a save needs to name that document. */
-  let addedReference: Promise<void> | undefined;
+  /**
+   * The document on its way in, until the agent was read again with it, which a save needs to name
+   * that document. It answers whether a save may follow: the document was added or canceled.
+   */
+  let arrival: Promise<boolean> | undefined;
+  /** Save was pressed while a document is on its way in, so the save is sent once it is there. */
+  let waitsForDocument = $state(false);
+  let left = false;
 
   /** Reads the agent `name` again, and holds the document just added to it for the next save. */
   async function takeUpAdded(name: string, path: string, content: string): Promise<void> {
@@ -581,10 +587,8 @@
 
   const save = createMutation(() => ({
     mutationFn: (form: AgentEditorState) => {
-      const { signal } = (saveRequest = new AbortController());
-      return addedReference === undefined
-        ? send(form, signal)
-        : addedReference.then(() => send(form, signal));
+      saveRequest = new AbortController();
+      return send(form, saveRequest.signal);
     },
     onMutate: () => {
       failure = null;
@@ -656,8 +660,11 @@
     editor = AgentEditorState.edit(saved, catalog.data, modelContext(providers.data, policy.data));
   }
 
-  // A page that is left stops waiting for its save.
-  onMount(() => () => stopSaveClock());
+  // A page that is left stops waiting for its save, and sends none that waits for a document.
+  onMount(() => () => {
+    left = true;
+    stopSaveClock();
+  });
 
   const removal = createMutation(() => ({
     mutationFn: (hash: string) => deleteAgent(agentId ?? '', hash),
@@ -690,7 +697,15 @@
     uploadAbort?.abort();
     uploadAbort = new AbortController();
     arrivingReference = file;
-    referenceUpload.mutate({ file, signal: uploadAbort.signal });
+    const { signal } = uploadAbort;
+    const added = referenceUpload.mutateAsync({ file, signal }).then(
+      () => true,
+      () => signal.aborted,
+    );
+    arrival = added;
+    void added.then(() => {
+      if (arrival === added) arrival = undefined;
+    });
   }
 
   /** Stops the upload: the request is aborted and no document is added. */
@@ -731,8 +746,7 @@
       arrivingReference = null;
       if (editor === subject) {
         subject.addReference(result.path, result.hash);
-        addedReference = takeUpAdded(subject.identifier, result.path, content);
-        await addedReference;
+        await takeUpAdded(subject.identifier, result.path, content);
       }
       wasWritten();
     },
@@ -774,8 +788,11 @@
     confirmingRename = false;
   }
 
-  /** A save is in flight and the page is still waiting for it: Save shows its loading state. */
-  const saving = $derived(save.isPending && !timedOut);
+  /**
+   * A save is in flight and the page is still waiting for it, or it waits for a document on its way
+   * in: Save shows its loading state.
+   */
+  const saving = $derived(waitsForDocument || (save.isPending && !timedOut));
   const busy = $derived(saving || removal.isPending || referenceUpload.isPending);
 
   /**
@@ -806,8 +823,24 @@
     if (needsModels && !codex.data?.models.length) return;
     editor.attempt();
     const problem = editor.firstProblem;
-    if (editor.canSave) save.mutate(editor);
+    if (editor.canSave) {
+      if (arrival === undefined) save.mutate(editor);
+      else void saveAfter(arrival, editor);
+    }
     if (problem !== undefined) void focusField(problem);
+  }
+
+  /**
+   * Saves `form` once the document on its way in is there. One that could not be added says so, and
+   * nothing is saved: the form keeps what was changed, for the person to add it again or save
+   * without it.
+   */
+  async function saveAfter(document: Promise<boolean>, form: AgentEditorState): Promise<void> {
+    failure = null;
+    waitsForDocument = true;
+    const follows = await document;
+    waitsForDocument = false;
+    if (follows && !left) save.mutate(form);
   }
 
   // ⌘Enter submits from anywhere on the page, a field included (`lib/shortcuts.ts`).
@@ -1221,6 +1254,7 @@
             runtimePicker={codexOffered ? runtimePicker : undefined}
             {busy}
             {saving}
+            {waitsForDocument}
             onSave={submit}
             onCancel={cancel}
             onDelete={() => {

@@ -6,6 +6,7 @@
  * and the loading state. A saved agent's model, tools, guardrails and limits are carried through a
  * save unchanged, because the form shows no control for them.
  */
+import { quietFor } from '@lostgradient/testing/wait-until';
 import { fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
@@ -522,6 +523,8 @@ describe('the reference documents (row 41t)', () => {
 
   /** The editor of an agent that already has a `draft.md`, with a second one on its way in. */
   async function uploadSecondDraft(): Promise<{
+    readonly view: ReturnType<typeof mountEditor>;
+    readonly calls: BureauStub;
     readonly answerUpload: PromiseWithResolvers<unknown>;
     readonly answerRead: PromiseWithResolvers<void>;
     readonly reads: () => number;
@@ -556,7 +559,7 @@ describe('the reference documents (row 41t)', () => {
     await view.findByTestId('agent-reference-arriving');
     expect(rows()).toEqual(['references/draft.md', 'draft.md']);
     const reads = (): number => calls.callsTo('bureau.agents.definitions.get').length - before;
-    return { answerUpload, answerRead, reads, rows, seen };
+    return { view, calls, answerUpload, answerRead, reads, rows, seen };
   }
 
   test('lists an uploaded document once at every moment, also while the agent is read again and beside one of the same name', async () => {
@@ -582,6 +585,74 @@ describe('the reference documents (row 41t)', () => {
     answerUpload.reject(new Error('The upload failed.'));
     await waitFor(() => expect(rows()).toEqual(['references/draft.md']));
     expect([...seen]).toEqual(['references/draft.md, draft.md', 'references/draft.md']);
+  });
+
+  /** The same editor with its description changed and Save pressed while the document is on its way. */
+  async function saveDuringUpload() {
+    const arriving = await uploadSecondDraft();
+    const { view, calls } = arriving;
+    const description = view.getByRole('textbox', { name: /^Description/ });
+    await type(description, 'Changed while it uploads.');
+    await fireEvent.click(view.getByRole('button', { name: copy.saveAction }));
+    await waitFor(() =>
+      expect(view.getByTestId('agent-save-status').textContent?.trim()).toBe(
+        editCopy.references.saveWaits,
+      ),
+    );
+    const updates = () => calls.callsTo('bureau.agents.definitions.update');
+    expect(updates()).toHaveLength(0);
+    return { ...arriving, description, updates };
+  }
+
+  test('Save waits for a document on its way in and for the read after it, and is then sent once', async () => {
+    const { answerUpload, answerRead, reads, updates } = await saveDuringUpload();
+    answerUpload.resolve({ path: 'references/draft-2.md', hash: 'hash-after-reference' });
+    await waitFor(() => expect(reads()).toBe(1));
+    expect(updates()).toHaveLength(0);
+
+    answerRead.resolve();
+    await waitFor(() => expect(router.pathname).toBe('/agents/researcher'));
+    expect(updates().map(({ params }) => params['expectedHash'])).toEqual(['hash-after-reference']);
+    expect(updates()[0]?.params['definition']).toMatchObject({
+      description: 'Changed while it uploads.',
+    });
+  });
+
+  test('Save is not sent when the document could not be added: the page says so and keeps the changes', async () => {
+    const { answerUpload, answerRead, description, updates, view } = await saveDuringUpload();
+    answerUpload.reject(new Error('The upload failed.'));
+
+    await view.findByText(copy.saveFailed);
+    await waitFor(() =>
+      expect(view.getByTestId('agent-save-status').textContent).not.toContain(
+        editCopy.references.saveWaits,
+      ),
+    );
+    expect(updates()).toHaveLength(0);
+    expect(description).toHaveValue('Changed while it uploads.');
+
+    // Pressed again, it saves what is left to save.
+    answerRead.resolve();
+    await fireEvent.click(view.getByRole('button', { name: copy.saveAction }));
+    await waitFor(() => expect(updates()).toHaveLength(1));
+  });
+
+  test('Save goes on without a document that is canceled', async () => {
+    const { answerUpload, updates, view } = await saveDuringUpload();
+    await fireEvent.click(view.getByRole('button', { name: editCopy.references.cancelUpload }));
+    answerUpload.reject(new Error('The request was stopped.'));
+    await waitFor(() => expect(updates()).toHaveLength(1));
+    expect(updates()[0]?.params['expectedHash']).toBe('hash-1');
+  });
+
+  test('a Save that waits for a document is not sent once the page was left', async () => {
+    const { answerUpload, answerRead, reads, updates, view } = await saveDuringUpload();
+    view.unmount();
+    answerUpload.resolve({ path: 'references/draft-2.md', hash: 'hash-after-reference' });
+    answerRead.resolve();
+    await waitFor(() => expect(reads()).toBe(1));
+    await quietFor(50);
+    expect(updates()).toHaveLength(0);
   });
 
   test('refuses PDF and oversized reference documents before it writes', async () => {
