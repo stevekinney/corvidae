@@ -197,7 +197,7 @@ function openIdProvider(registration: OpenIdRegistration): Provider {
   /** Whether the service may put its own accounts under `iss`, which its token carries. */
   function speaksFor(iss: string): boolean {
     if (tokenIssuer !== undefined) return iss === tokenIssuer;
-    // The client library lets some hosts name an issuer other than the one they were asked for.
+    // Google's and GitHub's own issuers belong to the provider that was made for that address.
     return (iss !== GOOGLE_ISSUER && iss !== GITHUB_ISSUER) || issuer.href === new URL(iss).href;
   }
 
@@ -262,7 +262,7 @@ export function google(options: GoogleOptions): Provider {
  */
 export function oidc(options: OidcOptions): Provider {
   const issuer = secureUrl(options.issuer, 'issuer');
-  // The client library compares no issuer when it is handed the discovery document itself.
+  // The discovered issuer is compared with this address, so it has to be the issuer's own.
   if (issuer.href.includes('/.well-known/'))
     throw new TypeError("issuer must be the issuer's address, not its discovery document's");
   let upstream: Upstream | undefined;

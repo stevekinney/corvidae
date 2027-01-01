@@ -454,7 +454,6 @@ describe('AC8: oidc() without upstream', () => {
     expect(identity).toStrictEqual({ provider: issuer, accountId: 'own', emailVerified: false });
   });
 
-  // The client library compares no issuer for a discovery document, and not every one for this host.
   test("takes the issuer's address, not its discovery document's", () => {
     for (const path of ['openid-configuration', 'oauth-authorization-server'])
       expect(() => oidc({ issuer: `${issuer}/.well-known/${path}`, ...credentials })).toThrow(
