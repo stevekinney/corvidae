@@ -295,7 +295,8 @@ describe('the Retry button while the Bureau is asked', () => {
       const { served, view } = open(rows);
       served.drops = drops;
       served.answer.resolve();
-      await fireEvent.click(await view.findByRole('button', { name: 'Retry' }));
+      const retry = await view.findByRole('button', { name: 'Retry' });
+      await fireEvent.click(retry);
       await waitUntil(() => served.dropped >= 1, { message: 'the run to be out of reach' });
       const setAside: string[] = [];
       const observer = new MutationObserver(() => {
@@ -307,11 +308,14 @@ describe('the Retry button while the Bureau is asked', () => {
       await fireEvent.keyDown(editor, { key: 'Enter' });
       await waitFor(() => expect(document.querySelector('[data-chat-follow-up]')).not.toBeNull());
 
+      // Each press reads the chat: once in vain, and once with the run in reach.
       const before = served.dropped;
-      await waitUntil(() => served.dropped >= before + 2, { message: 'two more reads to fail' });
+      await fireEvent.click(retry);
+      await waitUntil(() => served.dropped > before, { message: 'another read to fail' });
+      await waitFor(() => expect(retry.hasAttribute('disabled')).toBe(false));
       expect(setAside).toEqual([]);
-
       served.drops = undefined;
+      await fireEvent.click(retry);
       await waitFor(() => expect(view.queryAllByRole('button', { name: 'Retry' })).toHaveLength(0));
 
       // The run is joined and still going, so the follow-up waits for it.

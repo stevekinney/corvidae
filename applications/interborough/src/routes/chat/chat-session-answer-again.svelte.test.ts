@@ -15,7 +15,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { CHAT_COPY } from '~/src/application/copy/chat.ts';
 import type { Fetcher } from '~/src/lib/bureau-client.ts';
 import { installFetchImplementation } from '~/src/lib/live-source/fetch.test-support.ts';
-import { ChatSessionState } from './chat-session.svelte.ts';
+import { ChatSessionState, MAX_RECONNECT_ATTEMPTS } from './chat-session.svelte.ts';
 import { failedStopNoteId } from './stop-line.ts';
 
 const THREAD = 'thread-1';
@@ -361,6 +361,26 @@ describe('Retry on a turn whose run failed', () => {
     const later = session.attach({ rereading: true });
     expect(session.attaching && !session.retryHeld).toBe(true);
     await later;
+  });
+
+  test('says that Stop stopped nothing, once the page gave up on reading an accepted Retry', async () => {
+    const { state, open } = bureau([QUESTION], 'goes');
+    const session = await open();
+    state.after = () => {
+      state.unreadable = true;
+    };
+    await session.retryTurn();
+    for (let read = 0; read < MAX_RECONNECT_ATTEMPTS && !session.disconnected; read += 1)
+      await session.attach({ rereading: true });
+    expect(session.disconnected).toBe(true);
+    expect(session.retryUnread).toBe(true);
+    expect(session.failure).not.toBe(CHAT_COPY.stopLine.stopFailed);
+
+    await session.adapter.stopGenerating!('row');
+
+    expect(session.failure).toBe(CHAT_COPY.stopLine.stopFailed);
+    expect(session.disconnected).toBe(true);
+    expect(session.stopping).toBe(false);
   });
 
   test('reads the chat once for a run that failed, though the stream gives that run back', async () => {

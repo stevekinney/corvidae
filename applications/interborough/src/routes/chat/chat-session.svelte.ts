@@ -1016,7 +1016,7 @@ export class ChatSessionState {
             },
           }),
       stopGenerating: async (...input: Parameters<NonNullable<typeof adapter.stopGenerating>>) => {
-        if (!this.streaming && (this.reconnectAttempt > 0 || this.runDropped))
+        if (!this.streaming && (this.reconnectAttempt > 0 || this.runDropped || this.#retryUnread))
           return this.#stopWhileReconnecting();
         if (this.streaming) {
           this.stopping = true;
