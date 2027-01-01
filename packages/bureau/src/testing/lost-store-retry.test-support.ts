@@ -276,16 +276,17 @@ export function describeLostStoreAtRetry(
     await check();
   }
 
-  /** Loses `count` writes in a row, from `write` on. */
+  /** Loses `count` writes, from `write` on: the next ones, or the next that `then` names. */
   async function lostPress(
     write: Write,
     how: (typeof LOSSES)[number],
     count = 1,
     slowly?: (storage: Storage) => Storage,
+    then: Picks = () => true,
   ) {
     const turn = await failedTurn(slowly);
     turn.store.lose(how, WRITES[write]());
-    for (let index = 1; index < count; index += 1) turn.store.lose(how, () => true);
+    for (let index = 1; index < count; index += 1) turn.store.lose(how, then);
     const told = await turn.press(turn.first).catch((error: unknown) => error);
     await waitUntil(() => turn.store.lost.length === count, { message: 'every loss to be met' });
     return { ...turn, told };
@@ -381,7 +382,10 @@ export function describeLostStoreAtRetry(
   });
 
   it(`a Retry on ${name} that may have launched is answered after a restart, and pays once`, async () => {
-    const turn = await lostPress('launch', 'refused', 3);
+    // Its launch and the record of its end are lost, whatever else is written meanwhile.
+    const turn = await lostPress('launch', 'refused', 2, undefined, (written) =>
+      written.startsWith(TASK_RECORD_KEY_PREFIX),
+    );
 
     expect(await turn.pressAsThePage()).toBe('turn-running');
     expect(turn.calls()).toBe(1);
