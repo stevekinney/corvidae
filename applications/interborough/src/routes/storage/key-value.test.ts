@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, setSystemTime, test } from 'bun:test';
 
 import { STORAGE_COPY } from '~/src/application/copy/settings.ts';
 import { jsonErrorLocation } from './json-error-location.ts';
@@ -68,9 +68,18 @@ describe('jsonErrorLocation', () => {
 });
 
 describe('formatStoredField', () => {
+  afterEach(() => {
+    setSystemTime();
+  });
+
   test('writes an ISO timestamp as a day and time, and leaves every other value to the inspector', () => {
+    setSystemTime(new Date('2026-11-15T12:00:00Z'));
     expect(formatStoredField({ value: '2026-11-01T22:12:00Z' })).toMatch(
-      /^(Today|[A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2}), \d{1,2}:\d{2}\u00a0(AM|PM)$/,
+      /^[A-Z][a-z]{2} Nov [12], \d{1,2}:\d{2}\u00a0(AM|PM)$/,
+    );
+    setSystemTime(new Date('2027-01-15T12:00:00Z'));
+    expect(formatStoredField({ value: '2026-11-01T22:12:00Z' })).toMatch(
+      /^[A-Z][a-z]{2} Nov [12], 2026, \d{1,2}:\d{2}\u00a0(AM|PM)$/,
     );
     expect(formatStoredField({ value: 'refund order 4471' })).toBeUndefined();
     expect(formatStoredField({ value: '2026-11-01' })).toBeUndefined();
