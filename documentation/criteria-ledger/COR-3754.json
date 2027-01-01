@@ -1,14 +1,14 @@
 {
   "issue": "COR-3754",
   "branch": "steve/cor-3754-rewritten-requests",
-  "checkedAt": "567c91428c9bf05c61f97a7152413d0ecc0769aa",
+  "checkedAt": "ab08feac4ee8c71647f8891894f75b76312b3ff6",
   "briefVersion": "bc7eb6d13cea",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "packages/velveteen/tests/server/nested-requests.test.ts (Bun) and packages/velveteen/tests/workerd/nested-requests.integration.test.ts (workerd), 145 pass each, exit 0: each way to rewrite a request to another host, port, subdomain or scheme, and a redirect afterwards. nested-requests-network.integration.test.ts covers a redirect each way between two local servers."
+      "evidence": "packages/velveteen/tests/server/nested-requests.test.ts (Bun) and packages/velveteen/tests/workerd/nested-requests.integration.test.ts (workerd), 149 pass each, exit 0: each way to rewrite a request to another host, port, subdomain or scheme, and a redirect afterwards. nested-requests-network.integration.test.ts covers a redirect each way between two local servers."
     },
     {
       "id": "AC2",
