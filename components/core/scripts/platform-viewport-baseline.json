@@ -10,6 +10,11 @@
     "allowedCount": 1
   },
   {
+    "filePath": "src/components/citation/citation.css",
+    "query": "@media (width < 640px)",
+    "allowedCount": 1
+  },
+  {
     "filePath": "src/components/dropdown/dropdown.css",
     "query": "@media (max-width: 639.98px)",
     "allowedCount": 1
