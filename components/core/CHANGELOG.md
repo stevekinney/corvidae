@@ -10,6 +10,14 @@
 
 - On a busy page, the caret in a `MarkdownField`, `MarkdownEditor` or Chat's composer stays where Home, End, a click or a tap put it, where typing could land at the start.
 
+- `@lostgradient/editor` needs `prosemirror-view` 1.41.3 or newer within version 1, as before, and is tested with 1.41.3 and 1.46.0.
+
+- Breaking: `@lostgradient/editor` needs `@milkdown/ctx`, `@milkdown/kit` and `@milkdown/prose` 7.22.2 or newer within version 7, where it took 7.17.3. An older one dropped a `<br />` inside a line at any edit, and one before 7.22.0, beside `prosemirror-model` 1.25.12 or newer, a whole stored list. Such a `<br />` is now shown in the editor as those characters, as other HTML is, where it was not shown.
+
+- An image without a title no longer stops a `MarkdownField`, `MarkdownEditor` or Chat's composer from reading its Markdown, as it did with `prosemirror-model` 1.25.12 or newer and `@milkdown/kit` older than 7.22.3.
+
+- Loading a value in a `MarkdownField` or `MarkdownEditor` leaves nothing to undo, and `MarkdownEditor` reports no change for it, where a list with blank lines between its items did both, and with `@milkdown/kit` 7.24.0 or newer any list written with `*` or `+`. The caret starts at the beginning of such a value too.
+
 - A `SettingRow`'s error is as large as its description, where it was smaller. `--cinder-setting-row-message-font-size`, on the row or an ancestor, sizes its description, note, warning and error.
 
 - `--cinder-markdown-editor-link-panel-title-font-weight`, on a `MarkdownField`, `MarkdownEditor` or `Chat` or an ancestor, sets the weight of the link panel's heading (semibold by default).

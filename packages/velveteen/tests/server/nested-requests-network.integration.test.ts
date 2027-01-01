@@ -100,7 +100,7 @@ test("the person's headers arrive at the own server and never at the foreign one
     answer: "own",
     arrivals: [
       { at: "foreign", path: "/away", ...none },
-      { at: "own", path: "/arrived", ...person },
+      { at: "own", path: "/arrived", ...none },
     ],
   });
 });

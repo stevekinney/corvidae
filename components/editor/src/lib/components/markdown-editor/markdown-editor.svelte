@@ -47,7 +47,7 @@
     createMarkdownEditorPreview,
     planPreviewFill,
   } from './markdown-editor-preview.svelte.ts';
-  import type { ValueComparison } from '../../editor/empty-blocks.ts';
+  import type { ValueFromOutside } from '../../editor/empty-blocks.ts';
   import { getDocumentEditListener } from './document-edit-context.ts';
   import { createEditorFocusRequest } from './editor-focus-request.ts';
   import { getMarkdownFieldEditorOptions } from './field-options-context.ts';
@@ -113,6 +113,8 @@
   let wrapperElement = $state<HTMLDivElement | null>(null);
   let previewComponent = $state<MarkdownEditorPreview | null>(null);
   let lastObservedExternalValue: string | undefined;
+  /** The editor that has taken its first value. */
+  let loadedEditor: EditorState | null = null;
   // The value the component last saw, from the parent or its own writes. A
   // different `value` at a mode change is a parent update in the same flush.
   let lastSeenValue = untrack(() => value);
@@ -659,6 +661,8 @@
         return;
       }
       lastObservedExternalValue = externalValue;
+      const loading = loadedEditor !== editorState;
+      loadedEditor = editorState;
       let currentMarkdown: string;
       try {
         currentMarkdown = editorState.getMarkdown();
@@ -672,11 +676,10 @@
           // Behind preview, a replacement becomes the retained editor's new baseline.
           if (untrack(() => currentMode) === 'preview') editorState.resetDocument(externalValue);
           // Another spelling of the same document is not set again: that would be a step to undo,
-          // and would move the caret.
-          else if (
-            !(editorState as EditorState & ValueComparison).writesAsLiveDocument(externalValue)
-          )
-            editorState.setMarkdown(externalValue);
+          // and would move the caret. Nor is a new editor's first value, which no one edited.
+          else {
+            (editorState as EditorState & ValueFromOutside).takeValue(externalValue, loading);
+          }
         } catch {
           // Ignore errors during teardown or transient editor state.
         }

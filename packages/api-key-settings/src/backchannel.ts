@@ -79,9 +79,16 @@ async function visible(principal: Principal, host: ApiKeyManagementHost) {
   return { ...context, keys: entries.flat() };
 }
 
+/** The key `id` of one of this principal's targets, without listing any target's keys. */
 async function findKey(principal: Principal, host: ApiKeyManagementHost, id: string) {
-  const context = await visible(principal, host);
-  const key = context.keys.find((entry) => entry.id === id);
+  const context = await authority(principal, host);
+  // Every target is asked, so one the host refuses fails the command as it fails the list.
+  const found = await Promise.all(
+    context.targets.map(async ({ subject }) =>
+      host.keys.find(principal, { workspaceId: context.workspaceId, subject, id }),
+    ),
+  );
+  const key = found.find((entry) => entry !== null);
   if (!key) throw new Error('Credential unavailable');
   return { ...context, key };
 }
@@ -206,6 +213,8 @@ export function createApiKeyManagementHandler(options: {
   guardWrite: (request: Request) => Promise<boolean>;
   guardTrustedOperatorWrite?: (request: Request) => Promise<boolean>;
 }) {
+  if (typeof options.host.keys.find !== 'function')
+    throw new TypeError('host.keys has no find. Install @lostgradient/credentials 0.8.0 or later.');
   const origin = new URL(options.publicOrigin).origin;
   const handler = createOperationHandler({
     operations: apiKeyManagementOperations,

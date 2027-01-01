@@ -16,6 +16,7 @@ import {
 
 import {
   assertStorageBatchOperationCount,
+  storageGetMany,
   storageScanWithMetadata,
   storageStat,
   type BatchOperation,
@@ -108,6 +109,14 @@ export class CompressedStorage implements Storage {
     const raw = await this.#inner.get(key);
     if (!raw) return null;
     return decompressPayload(raw);
+  }
+
+  /** The values of `keys` in the order asked, each decompressed as {@link CompressedStorage.get} does. */
+  async getMany(keys: readonly string[]): Promise<(Uint8Array | null)[]> {
+    const stored = await storageGetMany(this.#inner, keys);
+    const values: (Uint8Array | null)[] = [];
+    for (const raw of stored) values.push(raw === null ? null : await decompressPayload(raw));
+    return values;
   }
 
   async put(key: string, value: Uint8Array): Promise<void> {

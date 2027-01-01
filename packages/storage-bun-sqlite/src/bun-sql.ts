@@ -21,6 +21,8 @@ import {
   buildSqliteKeyRangeSelect,
   buildSqliteKeyValueMetadataRangeSelect,
   buildSqliteKeyValueRangeSelect,
+  buildSqliteKeyValueSelectByKeys,
+  bulkReadBlocks,
   ConditionalBatchDeadlineExpired,
   runConditionalBatchBody,
   SQLITE_ADD_UPDATED_AT_COLUMN,
@@ -32,6 +34,7 @@ import {
   SQLITE_SELECT_VALUE_BY_KEY,
   SQLITE_SELECT_WRITE_TIME_BY_KEY,
   SQLITE_UPSERT_VALUE_WITH_WRITE_TIME,
+  valuesInKeyOrder,
 } from '@lostgradient/storage/sql';
 
 type BunSQLiteStoragePersistence = NonNullable<StorageCapabilities['persistence']>;
@@ -226,6 +229,24 @@ export class BunSQLiteStorage implements Storage {
     if (!row) return null;
     // bun:sqlite may return a Buffer; ensure we return a proper Uint8Array.
     return new Uint8Array(row.value);
+  }
+
+  /** The values of `keys` in the order asked, read with one statement per block of keys. */
+  async getMany(keys: readonly string[]): Promise<(Uint8Array | null)[]> {
+    const found = new Map<string, Uint8Array>();
+    for (const block of bulkReadBlocks(keys)) {
+      const { parameters, sql } = buildSqliteKeyValueSelectByKeys(block);
+      // Finalized here rather than cached: the SQL varies with the number of keys.
+      const statement = this.#database.prepare<{ key: string; value: Uint8Array }, string[]>(sql);
+      try {
+        for (const row of statement.all(...parameters)) {
+          found.set(row.key, new Uint8Array(row.value));
+        }
+      } finally {
+        statement.finalize();
+      }
+    }
+    return valuesInKeyOrder(keys, found);
   }
 
   async put(key: string, value: Uint8Array): Promise<void> {

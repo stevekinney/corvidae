@@ -11,6 +11,7 @@ import { describe, expect, it } from 'bun:test';
 
 import type { StorageCapabilities } from '../capabilities.ts';
 import { type Storage, storageConditionalBatch } from '../interface.ts';
+import { describeBulkRead } from './bulk-read-contract.ts';
 import {
   assertCapabilitiesShape,
   bytes,
@@ -307,7 +308,7 @@ export function runConcurrentConditionalBatchConformance(
 /**
  * Register the complete basic key/value and scan contract that every storage
  * adapter must satisfy: get, put, overwrite, delete (including missing keys),
- * prefix scans, limits, reverse ordering, exclusive and inclusive range
+ * bulk reads, prefix scans, limits, reverse ordering, exclusive and inclusive range
  * bounds, no-match scans, empty-prefix scans, and put/delete batches.
  *
  * @example
@@ -322,6 +323,7 @@ export function runConcurrentConditionalBatchConformance(
  */
 export function runBasicStorageContract(name: string, options: BasicStorageContractOptions): void {
   const { create } = options;
+  describeBulkRead(name, create);
 
   describe(`${name} basic storage contract`, () => {
     it('get on empty storage returns null', async () => {

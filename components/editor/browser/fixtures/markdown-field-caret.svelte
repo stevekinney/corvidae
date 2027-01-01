@@ -9,6 +9,7 @@
     empty: '',
     list: 'Buy\n\n- milk\n- bread',
     code: 'Run\n\n```\nbun test\n```',
+    letter: 'R',
   };
   const names = Object.keys(VALUES) as (keyof typeof VALUES)[];
 
