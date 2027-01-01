@@ -202,6 +202,7 @@ export type AgUiBureau = Pick<Bureau, 'addEventListener' | 'removeEventListener'
       | 'hasDurableEngine'
       | 'kv'
       | 'reviewPolicy'
+      | 'reviewedProvenance'
       | 'runStarter'
       | 'saveEndedRunRows'
       | 'taskRegistry'
@@ -615,15 +616,24 @@ export function createAgUiMount(
     );
   }
 
+  /**
+   * Answers Stop on a task that is canceled already. The cancel before this one may have failed
+   * before it closed the approvals, or have left one to an answer whose host then died.
+   */
+  async function finishCancel(runId: string): Promise<Response> {
+    await bureau.tasks.cancel(runId);
+    return json({ runId, status: cancelStatusOfTask('canceled') }, 200);
+  }
+
   async function cancel(runId: string, principal: Principal): Promise<Response> {
     const owner = await authorization.ownerOf({ kind: 'run', id: runId });
     if (owner === undefined || !may(principal, owner, 'bureau.tasks:write')) {
       return notFound('run', runId);
     }
     const held = bureau.tasks.detail(runId);
-    // An ordinary run's own settled receipt remains its cancel answer. The Agent Editor's
-    // ephemeral Try it agent is the exception: its durable task can still be parked on an
-    // approval after its invocation settled, so it must continue to cancellation below.
+    // A run's own settled receipt is its cancel answer once nothing of it waits. A task can still
+    // be parked on an approval after its invocation settled, so that one continues to cancellation
+    // below, as every task of the Agent Editor's ephemeral Try it agent does.
     let task =
       held !== undefined && held.status !== 'running' && held.status !== 'aborting'
         ? await bureau.tasks.get(runId)
@@ -632,8 +642,10 @@ export function createAgUiMount(
       held !== undefined &&
       held.status !== 'running' &&
       held.status !== 'aborting' &&
-      (task === undefined || !isTryAgentName(task.agentName ?? ''))
+      (task === undefined ||
+        (task.status !== 'input-required' && !isTryAgentName(task.agentName ?? '')))
     ) {
+      if (task?.status === 'canceled') return finishCancel(runId);
       return json({ runId, status: held.status }, 200);
     }
     // A child run is a task now (COR-1868), but it is still stopped through the topology that
@@ -643,8 +655,14 @@ export function createAgUiMount(
     }
     task ??= await bureau.tasks.get(runId);
     if (task === undefined) return notFound('run', runId);
+    if (task.status === 'canceled') return finishCancel(runId);
     if (!isTryAgentName(task.agentName ?? '')) {
-      if (held !== undefined || !SETTLED_TASK_STATES.has(task.status)) {
+      // One that reads completed here can wait on an approval that only its chat holds.
+      if (
+        held !== undefined ||
+        !SETTLED_TASK_STATES.has(task.status) ||
+        task.status === 'completed'
+      ) {
         const outcome = await bureau.tasks.cancel(runId);
         if (outcome.receipt !== 'rejected') return json({ runId, status: 'aborting' }, 200);
         // An attempt of a goal and a step of a workflow are stopped through the goal and the

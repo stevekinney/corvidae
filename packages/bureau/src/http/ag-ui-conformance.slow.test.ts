@@ -541,7 +541,7 @@ describe('reconnect', () => {
 });
 
 describe('cancel', () => {
-  it('keeps an ordinary approval parked until its interrupt is cancelled', async () => {
+  it('closes the approval an ended run waits on, and still takes the cancel of its interrupt', async () => {
     const charges: number[] = [];
     await withServed(
       {
@@ -562,9 +562,10 @@ describe('cancel', () => {
         const address = `${served.base}/ag-ui/runs/${encodeURIComponent(runId)}/cancel`;
         const cancel = await fetch(address, { method: 'POST' });
         expect(cancel.status).toBe(200);
-        expect(await cancel.json()).toEqual({ runId, status: 'completed' });
-        const parked = await harness.bureau.tasks.get(runId);
-        expect(parked?.status).toBe('input-required');
+        expect(await cancel.json()).toEqual({ runId, status: 'aborting' });
+        const canceled = await harness.bureau.tasks.get(runId);
+        expect(canceled?.status).toBe('canceled');
+        expect(harness.bureau.reviews.list()).toHaveLength(0);
 
         await agent.runAgent({
           runId: 'client-parked-cancel-resume',

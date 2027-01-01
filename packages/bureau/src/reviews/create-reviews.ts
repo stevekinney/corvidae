@@ -8,6 +8,8 @@ export type ReviewsDependencies = {
   readonly mayRemember: BureauReviews['mayRemember'];
   /** The reviews of the sessions this process holds (tool approvals and session human waits). */
   readonly listSessionReviews: () => PendingReview[];
+  /** Leaves out the tool approvals their chat holds as settled, whichever host settled them. */
+  readonly stillPending: (reviews: readonly PendingReview[]) => Promise<PendingReview[]>;
   /**
    * The human waits of the sessionless runs this process holds (COR-1577). They join the
    * session reviews in {@link BureauReviews.list}.
@@ -39,7 +41,8 @@ export function createReviews(dependencies: ReviewsDependencies): BureauReviews 
     mayRemember: dependencies.mayRemember,
     list,
     // The Bureau's own reviews; an execution engine's join them in `routeEngineReviews`.
-    listPending: async () => list(),
+    // One that another host answered or closed is still in this process's own list.
+    listPending: () => dependencies.stillPending(list()),
     listResolved: dependencies.listResolved,
     get: dependencies.get,
     pendingOf: dependencies.pendingOf,

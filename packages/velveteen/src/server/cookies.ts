@@ -13,7 +13,8 @@ export type ServerCookie = {
   partitioned?: boolean;
 };
 
-function decodeCookieValue(value: string) {
+/** Percent-decodes a value, or gives it back as it is when it isn't valid percent-encoding. */
+export function decodeCookieValue(value: string) {
   try {
     return decodeURIComponent(value);
   } catch {
@@ -128,10 +129,11 @@ class RequestCookies implements Iterable<[string, string]> {
     return this.#cookies.find((cookie) => cookie.name === name)?.value;
   }
 
-  set(name: string, value: string) {
+  /** Replaces every cookie of this name, or removes them when there is no value. */
+  set(name: string, value: string | undefined) {
     const first = this.#cookies.findIndex((cookie) => cookie.name === name);
     this.#cookies = this.#cookies.filter((cookie) => cookie.name !== name);
-    if (value === "") return;
+    if (value === undefined) return;
     this.#cookies.splice(first < 0 ? 0 : first, 0, {
       name,
       value,
@@ -157,7 +159,10 @@ export function parseRequestCookies(header: string) {
   );
 }
 
-/** Parses one Set-Cookie header without requiring a runtime-specific cookie implementation. */
+/**
+ * Parses one Set-Cookie header without requiring a runtime-specific cookie implementation. The
+ * value is as the header holds it, still encoded.
+ */
 export function parseSetCookie(header: string): ServerCookie | undefined {
   const [pair, ...attributes] = header.split(";");
   if (!pair) return undefined;
@@ -168,7 +173,6 @@ export function parseSetCookie(header: string): ServerCookie | undefined {
   const cookie: ServerCookie = {
     name,
     value: trimCookie(pair.slice(separator + 1)),
-    sameSite: "lax",
   };
 
   for (const attribute of attributes) {
