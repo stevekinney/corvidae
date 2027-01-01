@@ -1,14 +1,14 @@
 {
   "issue": "COR-3702",
   "branch": "steve/cor-3702-retry-answers",
-  "checkedAt": "84cb0ebe4a07c7aa5215c0d4be18c3815a257e62",
+  "checkedAt": "c34c42872174be2425dac5cb57f27f3d6f21db77",
   "briefVersion": "74ad2050252e",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "applications/interborough/src/routes/chat/chat-session-answer-again.svelte.test.ts, \"Retry on a turn whose run failed\" (rows 20b and 20c); packages/bureau/src/session-retry.test.ts, \"a run that failed before it wrote a row\"; applications/interborough/tests/e2e/21-chat.spec.ts, \"Retry on a turn whose run failed (COR-3702)\""
+      "evidence": "applications/interborough/src/routes/chat/chat-session-answer-again.svelte.test.ts, \"Retry on a turn whose run failed\" (rows 20b and 20c); packages/bureau/src/session-retry.test.ts, \"a run that failed before it wrote a row\"; applications/interborough/tests/e2e/21-chat.spec.ts, \"Retry on a turn whose run failed (COR-3702)\". Stop before the page has read the run ends it: chat-conversation-retry.test.ts, \"Stop before the page has read the run a Retry started\", lost-store-retry.test-support.ts, \"is stopped as soon as it is answered\" on SQLite and PostgreSQL, and 21-chat.spec.ts, \"ends the run when Stop is pressed before the page has read it\""
     },
     {
       "id": "AC2",
