@@ -729,7 +729,6 @@
           if (read !== undefined) documents.add(result.path, content, read);
         });
         await addedReference;
-        addedReference = undefined;
       }
       wasWritten();
     },
