@@ -544,8 +544,8 @@ test.describe('hydration', () => {
     test(`inside a label, a press in the panel does not press its trigger, at ${width}px`, async ({
       page,
     }) => {
-      await page.setViewportSize({ width, height: HEIGHT });
       const served = await openForHydration(page, { scenario: 'labelled' });
+      await resizeAndSettle(page, { width, height: HEIGHT });
       await served.hydrate();
       const own = panel(page, 'Notice');
       const urgent = own.getByRole('checkbox', { name: 'Urgent' });
