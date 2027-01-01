@@ -44,6 +44,10 @@ export function createEvent(
   let setCookies: { key: string; header: string; nested: boolean }[] = [];
   /** The headers behind the nested ones, as sent. A response the application returns holds them. */
   const received = new Set<string>();
+  /** The headers of the nested responses whose cookies are not stored. */
+  const dropped = new Set<string>();
+  /** Which of the two a response is, because both kinds can hold the same header. */
+  const isStored = new WeakMap<Response, boolean>();
   const headers = new Headers();
   const domainMatches = (domain: string | undefined, hostname: string) => {
     if (!domain) return true;
@@ -216,11 +220,14 @@ export function createEvent(
         responseURL: string,
         credentials: RequestCredentials,
       ) => {
-        if (
-          credentials === "omit" ||
-          new URL(responseURL).origin !== url.origin
-        )
+        const stores =
+          credentials !== "omit" && new URL(responseURL).origin === url.origin;
+        isStored.set(response, stores);
+        if (!stores) {
+          for (const header of response.headers.getSetCookie())
+            dropped.add(header);
           return;
+        }
         for (const header of response.headers.getSetCookie()) {
           const cookie = parseSetCookie(header);
           if (!cookie) continue;
@@ -270,7 +277,8 @@ export function createEvent(
           const hasBody = target.method !== "GET" && target.method !== "HEAD";
           const preservedBody = hasBody ? target.clone() : undefined;
           const isOwn = new URL(target.url).origin === url.origin;
-          if (isOwn && crossSite) {
+          // Also for a foreign address, because a proxy can lead from there to the application.
+          if (crossSite) {
             target.headers.set("origin", "null");
             target.headers.set("sec-fetch-site", "cross-site");
           }
@@ -377,11 +385,15 @@ export function createEvent(
       // A nested response that the application returns, or a copy of it, holds cookies that are
       // stored here too: the stored ones take their place, between what surrounds them.
       const held = combined.getSetCookie();
-      const last = held.findLastIndex((header) => received.has(header));
+      // A copy doesn't say which response it was, so it keeps a header that both kinds sent.
+      const isNested = (header: string) =>
+        received.has(header) &&
+        (isStored.get(response) ?? !dropped.has(header));
+      const last = held.findLastIndex(isNested);
       const end = last < 0 ? held.length : last;
       combined.delete("set-cookie");
       for (const header of [
-        ...held.slice(0, end).filter((other) => !received.has(other)),
+        ...held.slice(0, end).filter((other) => !isNested(other)),
         ...setCookies.map((stored) => stored.header),
         ...held.slice(end + 1),
       ])

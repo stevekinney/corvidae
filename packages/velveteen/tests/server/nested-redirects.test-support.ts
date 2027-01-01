@@ -104,7 +104,15 @@ async function visit(
   const network = spyOn(globalThis, "fetch").mockImplementation((async (
     input: RequestInfo | URL,
     init?: RequestInit,
-  ) => arrive(new Request(input, init))) as typeof fetch);
+  ) => {
+    const request = new Request(input, init);
+    // A proxy in front of the application passes on what it receives over http too.
+    return request.url.startsWith("http://app.test/")
+      ? application.fetch(
+          new Request(request.url.replace("http:", "https:"), request),
+        )
+      : arrive(request);
+  }) as typeof fetch);
   try {
     const page = await application.fetch(
       new Request(`${origin}/page`, { headers: person }),
@@ -377,23 +385,95 @@ describe("a nested request that is redirected", () => {
     expect(await direct.response.json()).toEqual([]);
   });
 
-  test("carries both when the hook reads the address and sends a new request", async () => {
+  /** Sends a request of its own to the first own address, when that is where a redirect leads. */
+  const compares: HandleFetch = async ({ request, fetch }) => {
+    const expected = new URL(own[0]);
+    const first = await fetch(request, { redirect: "manual" });
+    const location = new URL(first.headers.get("location")!, request.url);
+    return location.origin === expected.origin &&
+      location.pathname === expected.pathname
+      ? fetch(expected, { method: "POST", body: "chosen" })
+      : new Response(null, { status: 502 });
+  };
+
+  test("carries both when the hook finds the address it expects and sends a new request", async () => {
     const { arrivals, status } = await answer(
-      { method: "POST", body: "a" },
+      { method: "PUT", body: "a" },
       along([foreign[0], own[0]], 307),
-      async ({ request, fetch }) => {
-        const first = await fetch(request.clone(), { redirect: "manual" });
-        return fetch(first.headers.get("location")!, {
-          method: "POST",
-          body: await request.text(),
-        });
-      },
+      compares,
     );
     expect(status).toBe(200);
     expect(arrivals.map(withoutHeaders)).toEqual([
-      { url: foreign[0], method: "POST", body: "a", ...none },
-      { url: own[0], method: "POST", body: "a", ...person },
+      { url: foreign[0], method: "PUT", body: "a", ...none },
+      { url: own[0], method: "POST", body: "chosen", ...person },
     ]);
+  });
+
+  for (const address of [own[1], `${foreign[1]}first`])
+    test(`sends nothing more when the hook expects another address than ${address}`, async () => {
+      const { arrivals, status } = await answer(
+        { method: "PUT", body: "a" },
+        along([foreign[0], address], 307),
+        compares,
+      );
+      expect(status).toBe(502);
+      expect(arrivals.map(({ url }) => url)).toEqual([foreign[0]]);
+    });
+
+  test("over a foreign address is refused as a write to the own host over http", async () => {
+    // `visit` answers this address as a proxy in front of the application does.
+    const insecure = "http://app.test/first";
+    for (const addresses of [
+      [own[1], foreign[0], insecure],
+      [foreign[0], insecure],
+    ]) {
+      const { arrivals, status } = await answer(
+        { method: "POST", body: "a", headers: { origin } },
+        along(addresses, 307),
+        undefined,
+        addresses[0],
+      );
+      expect(status).toBe(403);
+      expect(arrivals.map(({ url }) => url)).toEqual(addresses.slice(0, -1));
+    }
+  });
+
+  test("keeps the cookies of a returned response that another one sent alike", async () => {
+    const header = "session=; Max-Age=0";
+    const stored = `${header}; Path=/account`;
+    const signOut = (request: Request) => {
+      const response = new Response("out");
+      if (request.url.endsWith("/logout"))
+        response.headers.append("set-cookie", header);
+      return response;
+    };
+    const copy = (response: Response) => new Response(response.body, response);
+    for (const [second, init] of [
+      ["/logout", { credentials: "omit" }],
+      ["/account/logout", { credentials: "omit" }],
+      ["https://other.test/logout", {}],
+    ] as [string, RequestInit][])
+      for (const [pass, expected] of [
+        // The dropped one is returned: its own cookie goes beside the stored one.
+        [(_: Response, other: Response) => other, [header, stored]],
+        [(_: Response, other: Response) => copy(other), [header, stored]],
+        // The stored one is returned: once, unless a copy leaves open which of the two it is.
+        [(kept: Response) => kept, [stored]],
+        [(kept: Response) => copy(kept), [header, stored]],
+      ] as [(kept: Response, other: Response) => Response, string[]][])
+        for (const storedFirst of [true, false]) {
+          const { response } = await visit(async (event) => {
+            const send = [
+              () => event.fetch("/account/logout"),
+              () => event.fetch(second, init),
+            ];
+            if (!storedFirst) send.reverse();
+            const answers = [await send[0]!(), await send[1]!()];
+            if (!storedFirst) answers.reverse();
+            return pass(answers[0]!, answers[1]!);
+          }, signOut);
+          expect(response.headers.getSetCookie()).toEqual(expected);
+        }
   });
 
   test("over a foreign address changes nothing for a request beside it or after it", async () => {
