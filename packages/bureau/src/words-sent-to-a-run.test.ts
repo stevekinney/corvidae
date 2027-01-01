@@ -371,6 +371,45 @@ describe('input sent to a running turn', () => {
     expect(await starterOf(bureau, resumed.result.runId)).toBe('api-key');
   });
 
+  it('stays a key’s turn when a person retries one that failed before it answered (COR-3702)', async () => {
+    let failing = true;
+    const { bureau, served } = await open({
+      generate: async ({ conversation }) => {
+        if (conversation.getMessages().at(-1)?.content === 'Hello') return done;
+        if (!failing) return done;
+        failing = false;
+        throw new Error('the model failed');
+      },
+    });
+    const greeted = await bureau.tasks.start('payer', 'Hello', { principal: owner });
+    await greeted.result();
+    const { contextId } = greeted;
+    const { id } = await bureau.tasks.start('payer', 'Charge 99', {
+      principal: owner,
+      contextId,
+      startedBy: 'api-key',
+    });
+    await waitUntil(
+      async () => {
+        const session = await bureau.contexts.get(contextId);
+        return (
+          session?.metadata['lastRunId'] === id && session.metadata['lastRunStatus'] === 'error'
+        );
+      },
+      { message: 'the turn to fail' },
+    );
+
+    const retried = await served.rpc('administrator', 'bureau.contexts.resumeturn', {
+      contextId,
+      commandId: `retry:${id}`,
+      runId: id,
+    });
+
+    expect(retried.error).toBeUndefined();
+    expect(await starterOf(bureau, retried.result.runId)).toBe('api-key');
+    await settled(bureau, retried.result.runId);
+  });
+
   it('counts for the run that takes it, which may not be the one that was running', async () => {
     // Each turn waits at its second step, so the first can end while the second still works.
     const turns = new Map<string, { at: () => void; reached: Promise<void>; go: () => void }>();

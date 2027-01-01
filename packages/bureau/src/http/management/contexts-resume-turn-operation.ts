@@ -4,13 +4,16 @@ import { authorizeWorkspaceOperation } from '../workspace-authorization.ts';
  * `bureau.contexts.resumeturn`: let a context's last stopped turn go on, through
  * `Bureau.contexts.resumeTurn` (COR-2437). A continuation run starts on the stored conversation,
  * the partial reply included, with no message from the person, and writes a new assistant turn
- * after the partial reply. A `commandId` makes the call idempotent: a retry answers the run the
+ * after the partial reply. A run that failed before it wrote anything goes on the same way: the
+ * continuation answers the person's message (COR-3702). A `commandId` makes the call idempotent: a retry answers the run the
  * first call started, after a restart too, and never starts a second.
  *
  * | Refusal                                         | Fault         | `data.reason`                       |
  * | ----------------------------------------------- | ------------- | ----------------------------------- |
  * | a missing or invisible context                  | `NotFound`    | none (`data.resource` is `context`) |
  * | a run the context does not have                 | `NotFound`    | none (`data.resource` is `run`)     |
+ * | an agent that is gone, or cannot run now        | `NotFound`    | none (`data.resource` is `agent`)   |
+ * | an agent Bureau does not run itself             | `UnsupportedCapability` | none (`data.capability` is `resume-turn`) |
  * | a later run, or the turn already went on        | `Conflict`    | `not-latest-turn`                   |
  * | the run is still going                          | `Conflict`    | `turn-running`                      |
  * | the run waits on an approval or a question      | `Conflict`    | `turn-awaiting-person`              |
@@ -20,7 +23,7 @@ import { authorizeWorkspaceOperation } from '../workspace-authorization.ts';
  * | the turn stopped inside a tool call             | `Conflict`    | `turn-interrupted-call`             |
  * | a follow-up was delivered into the turn         | `Conflict`    | `follow-up-delivered`               |
  * | a follow-up is still queued                     | `Conflict`    | `follow-ups-queued`                 |
- * | the run wrote nothing, or was discarded         | `Conflict`    | `nothing-to-resume`                 |
+ * | nothing written and no failure, or a discard    | `Conflict`    | `nothing-to-resume`                 |
  * | the `commandId` resumed another run             | `Conflict`    | `command-conflict`                  |
  * | the context is archived                         | `Conflict`    | `context-archived`                  |
  * | Bureau is shutting down                         | `Unavailable` | `shutting-down`                     |
@@ -36,7 +39,7 @@ import { sessionOwnerOf } from '@lostgradient/operative';
 import { defineOperation, type OperationFault } from '@lostgradient/backchannel';
 import { z } from 'zod';
 
-import { ContextArchivedError } from '../../bureau-errors.ts';
+import { ContextArchivedError, MissingAgentError } from '../../bureau-errors.ts';
 import { contextArchivedFault } from './contexts-archive-operation.ts';
 import { SessionResumeRefusedError } from '../../session-resume.ts';
 import type { BureauContexts } from '../../bureau-types/contexts.ts';
@@ -93,7 +96,7 @@ export const contextsResumeTurnOperation = defineOperation<
   mcpExposable: false,
   summary: 'Resume a context’s last stopped turn',
   description:
-    'Lets the last stopped turn of one of the caller’s own contexts go on. A continuation run starts on the stored conversation, the partial reply included, with no message from the person, and writes a new assistant turn after the partial reply; the answer names it as `runId`, and the stopped run as `resumedRunId`. `runId` must be the context’s last run, stopped by the person or failed on a cause worth trying again (finish reason `error`). The start is one atomic write to the context that adds a hidden continuation row naming the stopped run and the command and judges the history again, so a message, a discard or another resume that lands first wins and this one is refused. `commandId` is the caller’s own identifier: a retry answers the run the first call started, after a restart too, and never starts a second; the same `commandId` for another run is a `Conflict` with reason `command-conflict`. Each refusal is a `Conflict` and starts nothing: `not-latest-turn` (a later run, or the turn already went on), `turn-running`, `turn-awaiting-person` (it goes on once the approval or question is answered), `turn-recovering` (the run’s process stopped, and the Bureau that next boots goes on with it from its checkpoint or ends it when it cannot), `turn-finished` (a reply cut at the token limit included), `run-not-resumable` (a failure going on would meet again), `turn-interrupted-call` (the turn stopped inside a tool call, which going on would run again unasked), `follow-up-delivered`, `follow-ups-queued` and `nothing-to-resume`. A run the context does not have is `NotFound`. An archived context is a `Conflict` with reason `context-archived`. A Bureau that is shutting down is `Unavailable` with reason `shutting-down`. It is owner only: the continuation runs as the owner’s chat, so no operator scope lets anyone else resume it, and another owner’s context and a missing one answer `NotFound`, whatever run they name. No scope is needed for the caller’s own.',
+    'Lets the last stopped turn of one of the caller’s own contexts go on. A continuation run starts on the stored conversation, the partial reply included, with no message from the person, and writes a new assistant turn after the partial reply; the answer names it as `runId`, and the stopped run as `resumedRunId`. `runId` must be the context’s last run, stopped by the person or failed on a cause worth trying again (finish reason `error`). One that failed so before it wrote anything goes on too, when the person’s message is the context’s last visible row: the continuation answers that message. The start is one atomic write to the context that adds a hidden continuation row naming the stopped run and the command and judges the history again, so a message, a discard or another resume that lands first wins and this one is refused. `commandId` is the caller’s own identifier: a retry answers the run the first call started, after a restart too, and never starts a second; the same `commandId` for another run is a `Conflict` with reason `command-conflict`. Each refusal is a `Conflict` and starts nothing: `not-latest-turn` (a later run, or the turn already went on), `turn-running`, `turn-awaiting-person` (it goes on once the approval or question is answered), `turn-recovering` (the run’s process stopped, and the Bureau that next boots goes on with it from its checkpoint or ends it when it cannot), `turn-finished` (a reply cut at the token limit included), `run-not-resumable` (a failure going on would meet again), `turn-interrupted-call` (the turn stopped inside a tool call, which going on would run again unasked), `follow-up-delivered`, `follow-ups-queued` and `nothing-to-resume`. A run the context does not have is `NotFound`, and so is an agent that is gone or cannot run now (`resource` is `agent`). A context whose agent Bureau does not run itself is `UnsupportedCapability` (`capability` is `resume-turn`), whichever agent it had when the run stopped. An archived context is a `Conflict` with reason `context-archived`. A Bureau that is shutting down is `Unavailable` with reason `shutting-down`. It is owner only: the continuation runs as the owner’s chat, so no operator scope lets anyone else resume it, and another owner’s context and a missing one answer `NotFound`, whatever run they name. No scope is needed for the caller’s own.',
   destructive: false,
   tags: ['Contexts'],
   inputSchema: contextsResumeTurnInput,
@@ -158,7 +161,12 @@ export const contextsResumeTurnOperation = defineOperation<
         } satisfies OperationFault;
       }
       if (error instanceof ContextArchivedError) throw contextArchivedFault(error.message);
-      throw bureauFaultOf(error, { notFound: { resource: 'context', identifier: contextId } });
+      if (error instanceof MissingAgentError) throw resourceNotFound('agent', error.agentName);
+      throw bureauFaultOf(error, {
+        notFound: { resource: 'context', identifier: contextId },
+        forms: { UNSUPPORTED_CAPABILITY: 'unsupported-capability' },
+        capability: 'resume-turn',
+      });
     }
   },
 });

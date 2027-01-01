@@ -1,15 +1,18 @@
 /**
  * A chat opened on a run that failed (COR-2014): the status beside the title reads Failed, the
  * rail shows the call the run ended on as interrupted in words that follow what its tool may do, the
- * status line says so in danger text with a Retry beside it, and Retry runs the turn again as a new
- * turn after the failed attempt, which stays on record with its status line (row 20b), while the
- * interrupted tool goes back through its approval (row 20c).
+ * status line says so in danger text with a Retry beside it, and Retry sends the message again,
+ * because the Bureau answers no turn that stopped inside a call (COR-3702): the failed attempt stays
+ * on record with its status line, and the interrupted tool goes back through its approval.
  */
+import { replaceTextIn } from '@lostgradient/testing/content-editable';
 import { quietFor } from '@lostgradient/testing/wait-until';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { bureau, CONTEXT, landAt } from '~/src/lib/route-component.test-support.ts';
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+import { StubFault } from '~/src/lib/bureau-stub.test-support.ts';
+import { bureau, CONTEXT, landAt, loadedComposer } from '~/src/lib/route-component.test-support.ts';
 import { router } from '~/src/lib/router.svelte.ts';
 import ChatToasts from '~/src/lib/toast-page.test-harness.svelte';
 import ChatConversation from './chat-conversation.svelte';
@@ -114,7 +117,7 @@ type Served = {
   calls: { method: string; params: Record<string, unknown> }[];
   readonly started: string[];
   /** Answers the held setting change as refused; set once the change is asked for. */
-  releaseSteer?: () => void;
+  releaseSteer?: (answer?: object) => void;
   thread: {
     id: string;
     role: string;
@@ -134,6 +137,8 @@ function open(
   options: {
     readonly permissionMode?: string;
     readonly steer?: 'accepted' | 'rejected' | 'held';
+    readonly resumeRefusal?: string;
+    readonly grantsKept?: boolean;
     readonly served?: Partial<Served>;
     readonly thread?: Served['thread'];
     readonly lookup?: boolean;
@@ -171,12 +176,22 @@ function open(
         nextPageToken: null,
       }),
       'bureau.agents.catalog': () => catalog(tier, options.lookup === true),
-      'bureau.contexts.forgetgrants': () => ({ forgotten: ['default:issue-refund@1.0.0'] }),
+      // A turn stopped inside a call is never answered as it stands (COR-3702).
+      'bureau.contexts.resumeturn': () => {
+        throw new StubFault('Conflict', 409, 'refused', {
+          reason: options.resumeRefusal ?? 'turn-interrupted-call',
+        });
+      },
+      'bureau.contexts.forgetgrants': () => {
+        if (options.grantsKept === true) throw new StubFault('Unavailable', 503, 'not now');
+        return { forgotten: ['default:issue-refund@1.0.0'] };
+      },
       'bureau.contexts.steer': () =>
         options.steer === 'held'
           ? new Promise((resolve) => {
-              served.releaseSteer = () =>
-                resolve({ outcome: 'rejected', failure: { reason: 'policy-denied' } });
+              served.releaseSteer = (
+                answer = { outcome: 'rejected', failure: { reason: 'policy-denied' } },
+              ) => resolve(answer);
             })
           : options.steer === 'rejected'
             ? { outcome: 'rejected', failure: { reason: 'policy-denied' } }
@@ -253,6 +268,9 @@ describe('a chat whose run failed on a call', () => {
     expect(line.textContent).toContain('the model provider dropped the connection');
     expect(line.textContent).toContain('Issue refund may have run.');
     expect(line.textContent).toContain('Retry goes back through the approval.');
+    // The Bureau does not answer a turn that stopped inside a call, so nothing is said to be kept.
+    expect(line.textContent).toContain('Retry sends your message again.');
+    expect(line.textContent).not.toContain('Retry keeps');
     expect(line.textContent?.toLowerCase()).not.toContain('nothing was changed');
     await waitFor(() =>
       expect(
@@ -342,6 +360,35 @@ describe('a chat whose run failed on a call', () => {
     );
   });
 
+  test.each([
+    [
+      'the Bureau may still go on with the run',
+      { resumeRefusal: 'turn-recovering' },
+      CHAT_COPY.stopLine.retryWaits,
+    ],
+    [
+      'the tool’s permission cannot be taken back',
+      { grantsKept: true },
+      CHAT_COPY.stopLine.retryFailed,
+    ],
+  ])(
+    'a Retry that sent nothing because %s says so, and the line still offers Retry (COR-3702)',
+    async (_label, options, reason) => {
+      const { served, view } = open('dangerous', options);
+      const { findByRole, findByText, getByTestId } = view;
+
+      await fireEvent.click(await findByRole('button', { name: 'Retry' }));
+
+      await findByText(reason);
+      const alerts = getByTestId('chat-alerts');
+      expect(alerts.textContent).toContain(CHAT_COPY.stopLine.retryNotStartedTitle);
+      expect(alerts.textContent).toContain(reason);
+      expect(served.started).toEqual([]);
+      await findByRole('button', { name: 'Retry' });
+      await findByText(/The reply stopped while Issue refund was running/);
+    },
+  );
+
   test('Retry on a chat set to Allow all sets it to On changes first, so the call asks again', async () => {
     const { served, view } = open('dangerous', { permissionMode: 'allow-all' });
     const { findByRole } = view;
@@ -394,6 +441,30 @@ describe('a chat whose run failed on a call', () => {
     await findByText('This chat cannot use that mode.');
     expect(served.calls.some((call) => call.method === 'bureau.contexts.forgetgrants')).toBe(false);
     expect(served.started).toEqual([]);
+  });
+
+  test('Retry sends nothing when a newer message went out while that setting was changed (COR-3702)', async () => {
+    const { served, view } = open('dangerous', { permissionMode: 'allow-all', steer: 'held' });
+    await fireEvent.click(await view.findByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(served.releaseSteer).toBeDefined());
+
+    const box = await loadedComposer(view.container);
+    await replaceTextIn(box, 'Never mind, what is the weather?');
+    await fireEvent.keyDown(box, { key: 'Enter' });
+    await waitFor(() => expect(served.started).toHaveLength(1));
+    await view.findByText('Refunded.');
+    const reads = () => served.calls.filter((call) => call.method === 'bureau.contexts.get').length;
+    const before = reads();
+    served.releaseSteer?.({ outcome: 'accepted' });
+    // The setting was applied, which the page reads back before it goes on with Retry.
+    await waitFor(() => expect(reads()).toBeGreaterThan(before));
+    await quietFor(50);
+
+    expect(served.started).toHaveLength(1);
+    expect(served.started[0]).toContain('Never mind');
+    // Neither message goes out again, as a turn of its own or as a follow-up.
+    expect(served.calls.some((call) => call.method === 'bureau.contexts.input')).toBe(false);
+    expect(view.container.textContent?.split('Never mind').length).toBe(2);
   });
 
   test('a refusal of that setting that arrives after the person moved to another chat says nothing there (COR-2725)', async () => {
