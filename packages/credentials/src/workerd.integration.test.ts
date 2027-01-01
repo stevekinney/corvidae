@@ -247,3 +247,34 @@ test('runs GitHub sign-in end to end in workerd without network access', async (
     expect(requests.every((request) => request.startsWith('https://'))).toBe(true);
   });
 });
+
+test("reports GitHub's login to the application in workerd", async () => {
+  const outboundService = async (request: Request) => {
+    const url = new URL(request.url);
+    if (url.pathname === '/login/oauth/access_token')
+      return Response.json({ access_token: 'gho_workerd', token_type: 'bearer', scope: '' });
+    if (url.origin === 'https://api.github.com' && url.pathname === '/user')
+      return Response.json({ id: 4242, login: 'octocat' });
+    return new Response('Not Found', { status: 404 });
+  };
+
+  await withWorker({ entry, outboundService }, async ({ dispatchFetch }) => {
+    const github = { 'x-provider': 'github' };
+    const signIn = await dispatchFetch('https://credentials.test/auth/sign-in', {
+      headers: github,
+      redirect: 'manual',
+    });
+    expect(signIn.status, await signIn.text()).toBe(303);
+    const state = new URL(signIn.headers.get('location')!).searchParams.get('state');
+    const signedIn = await dispatchFetch(
+      `https://credentials.test/auth/callback?code=code&state=${state}`,
+      {
+        headers: { ...github, cookie: signIn.headers.getSetCookie()[0].split(';', 1)[0] },
+        redirect: 'manual',
+      },
+    );
+    expect(signedIn.status).toBe(303);
+    const contact = await dispatchFetch('https://credentials.test/contact');
+    expect(await contact.json()).toEqual({ login: 'octocat' });
+  });
+});
