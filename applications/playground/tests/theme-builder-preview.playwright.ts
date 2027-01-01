@@ -559,7 +559,7 @@ test.describe('responsive layout', () => {
     await expect(page.getByTestId('open-checks')).toBeFocused();
 
     const scrollBefore = await page.evaluate(() => {
-      // The site styles smooth scrolling; an instant jump makes the reading deterministic.
+      // Instant whatever the page's styles say, so the position read next is the final one.
       window.scrollTo({ top: 180, behavior: 'instant' });
       return window.scrollY;
     });

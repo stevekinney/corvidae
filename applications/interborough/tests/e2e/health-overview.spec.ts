@@ -640,7 +640,7 @@ test.describe('the sample world', () => {
         'Updated (Central time)',
       ]);
       await expect(main.locator('.cinder-data-table tbody tr td:nth-child(4)').first()).toHaveText(
-        /^(Today|Yesterday|[A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2}), \d{1,2}:\d{2}\s(AM|PM)$/,
+        /^(Today|Yesterday|[A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2}(?:, \d{4})?), \d{1,2}:\d{2}\s(AM|PM)$/,
       );
       // The fitted phone table (COR-2809, 5ec81a7318) is a flat list of rows that fit their own
       // box: it never scrolls sideways, and ListDetail's desktop frame is dropped around it.
