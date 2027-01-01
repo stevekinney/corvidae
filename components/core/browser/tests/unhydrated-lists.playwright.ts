@@ -708,14 +708,16 @@ for (const [screen, viewport] of [
             await expect(locate(id)).toBeVisible();
             const point = await locate(id).evaluate((node, bare) => {
               const box = node.getBoundingClientRect();
-              // The footer's start holds its link, so the end of a part is pressed. The scroller
-              // is pressed where no row and no heading is.
+              // The footer's start holds its link, so a part is pressed as near its end as it can
+              // be: a sheet's Close button covers the end of the title. The scroller is pressed
+              // where no row and no heading is.
               for (let y = bare ? box.top + 1 : box.top + box.height / 2; y < box.bottom; y += 1) {
-                const x = box.right - 3;
-                const under = document.elementFromPoint(x, y);
-                if (!node.contains(under)) continue;
-                if (!bare || !under!.closest('[role="option"], [class*="heading"]'))
-                  return { x, y };
+                for (let x = box.right - 3; x > box.left; x -= 3) {
+                  const under = document.elementFromPoint(x, y);
+                  if (!node.contains(under)) continue;
+                  if (!bare || !under!.closest('[role="option"], [class*="heading"]'))
+                    return { x, y };
+                }
               }
               return null;
             }, part === 'the scroller');
