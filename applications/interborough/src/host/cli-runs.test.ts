@@ -325,6 +325,36 @@ describe('CLI run control', () => {
     expect(found).toBe(line as string);
   });
 
+  // spawn-free: injected fetch replaces the management process for the task.
+  test('COR-3671: says what a run waits for its Worker for, and the Worker after the location', async () => {
+    const message = 'Waiting for its Worker to start. Nothing has been sent.';
+    const usage = { ...counts, costUsd: 0.12, runtime: 'customer-managed' };
+    const linesOf = async (extra: Record<string, unknown>) => {
+      const fetch = async (_input: unknown, init?: RequestInit) => {
+        const { method } = JSON.parse(typeof init?.body === 'string' ? init.body : '') as {
+          method: string;
+        };
+        return jsonRpc(method, { id: 'run-1', status: 'working', usage, ...extra });
+      };
+      const result = await executeCli(
+        ['runs', 'get', '--kind', 'task', 'run-1', '--output', 'text'],
+        { fetch },
+      );
+      return result.stdout.split('\n');
+    };
+
+    const everyones = await linesOf({ waiting: { reason: 'worker-offline', message } });
+    expect(everyones).toContain(`Message: ${message}`);
+    expect(everyones.filter((line) => line.startsWith('Worker'))).toEqual([]);
+
+    const owners = await linesOf({
+      worker: { installationId: 'i', label: 'Studio desktop', connection: 'c', billing: 'plan' },
+    });
+    expect(owners[owners.indexOf('Reported location: Customer-managed Worker') + 1]).toBe(
+      'Worker: Studio desktop',
+    );
+  });
+
   // spawn-free: injected fetch replaces the management process for the task's usage.
   test('AC15: says a count that was not stated as unknown, or as a floor', async () => {
     const floor = await executeCli(...runsGet({ ...counts, costUsd: null, tokensUnstated: true }));

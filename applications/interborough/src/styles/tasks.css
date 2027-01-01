@@ -73,6 +73,14 @@
   margin-block-start: var(--cinder-space-1);
 }
 
+/* What a run waits for its Worker for: a line of its own under the status while it waits, and nothing
+   otherwise. A Worker's name may be 128 characters with no space in it. */
+.ib-run__waiting:not(:empty) {
+  display: block;
+  margin-block-start: var(--cinder-space-1);
+  overflow-wrap: anywhere;
+}
+
 /* Run again, and the link to Settings beneath it while no provider is connected to run it. */
 .ib-run__again {
   display: inline-flex;

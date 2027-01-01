@@ -471,6 +471,8 @@ function taskText(task: RecordValue): string {
     billing,
   });
   const location = reportedLocation(runtime);
+  const waiting = record(task['waiting']);
+  const worker = record(task['worker']);
   const lines = [
     `Run: ${String(task['id'])}`,
     ...(typeof task['status'] === 'string' ? [`Status: ${task['status']}`] : []),
@@ -481,6 +483,9 @@ function taskText(task: RecordValue): string {
     ...(typeof task['statusMessage'] === 'string' && task['statusMessage'] !== ''
       ? [`Message: ${task['statusMessage']}`]
       : []),
+    // What the run waits for its Worker for, while it does, and the Worker's name below: both as the
+    // Bureau serves them to whoever asks (COR-3671).
+    ...(typeof waiting?.['message'] === 'string' ? [`Message: ${waiting['message']}`] : []),
     ...(typeof totalTokens === 'number' && (totalTokens > 0 || unstated)
       ? [
           `Tokens: ${tokenCountWords(totalTokens, unstated, TOKEN_COUNT.format(totalTokens), 'sentence')}`,
@@ -489,6 +494,7 @@ function taskText(task: RecordValue): string {
     ...(cost === undefined ? [] : [`${COST_COPY.label}: ${cost}`]),
     ...billingSourceWords(billing).map((source) => `${USAGE_COPY.billingSource}: ${source}`),
     ...(location === undefined ? [] : [`${USAGE_COPY.reportedLocation}: ${location}`]),
+    ...(typeof worker?.['label'] === 'string' ? [`${USAGE_COPY.worker}: ${worker['label']}`] : []),
   ];
   return lines.join('\n');
 }

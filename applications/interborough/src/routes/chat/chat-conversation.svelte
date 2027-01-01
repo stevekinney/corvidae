@@ -154,7 +154,14 @@
   import { chatSessionPath } from '~/src/lib/identifier-paths.ts';
   import { NEW_CHAT_FROM_WORKFLOWS } from '~/src/lib/new-chat-address.ts';
   import { createPendingCommandKey } from '~/src/lib/pending-command-key.ts';
-  import { isRunning, listAllTasks, listTasks, type TaskView } from '~/src/lib/bureau-tasks.ts';
+  import {
+    getLastRun,
+    isRunning,
+    listAllTasks,
+    listTasks,
+    type TaskView,
+  } from '~/src/lib/bureau-tasks.ts';
+  import { WORKER_WAIT_READ_MILLISECONDS, workerWaitOf } from '~/src/lib/worker-wait.ts';
   import { CHATGPT_RUN_FAILURE, chatgptRunFailure } from '~/src/lib/chatgpt-run-failure.ts';
   import { getChatgptConnection, openChatgptSignIn } from '~/src/lib/host-chatgpt.ts';
   import { queryKeys } from '~/src/lib/query.ts';
@@ -2994,6 +3001,33 @@
     // going to be joined, and nothing else reloads the thread it wrote.
     if (continuationRan(tasks, decidedRuns)) untrack(() => void settleContinuation());
   });
+  // What the run waits for its Worker for (COR-3671), said under the message it answers. It comes
+  // from this reader's own read of the run and is written nowhere, so it goes when the wait does.
+  // Only a run of an agent on a Worker has one. An agent that isn't listed may be on one.
+  let runsGone = $state(0);
+  $effect(() => {
+    if (!runGoing) untrack(() => (runsGone += 1));
+  });
+  const workerRun = createQuery(
+    () => ({
+      queryKey: queryKeys.bureauTasks.sessionWait(sessionId, runsGone),
+      queryFn: async ({ signal }) => (await getLastRun(sessionId, { signal })) ?? null,
+      enabled:
+        runGoing &&
+        !choosing &&
+        agents.data !== undefined &&
+        (agentSummary === undefined || agentSummary.worker === true),
+      // poll-reason: time-derived
+      refetchInterval: WORKER_WAIT_READ_MILLISECONDS,
+      retry: false,
+    }),
+    undefined,
+  );
+  // A wait that can't be read again may be over, and its request sent, so it is no longer said.
+  const workerWait = $derived(
+    runGoing && !workerRun.isError ? workerWaitOf(workerRun.data ?? undefined) : undefined,
+  );
+  const answeredMessageId = $derived(shown.ids[lastTurnStart(shown)]);
   /**
    * The tool call each pending approval of this chat was last read for, with the run it parked:
    * once the call is decided, that run is the one the decision continued.
@@ -3489,6 +3523,9 @@
       </div>
     {/snippet}
     {#snippet regenerationStatus({ message }: ChatRowContext)}
+      {#if workerWait !== undefined && message.id === answeredMessageId}
+        <span class="weft-chat-worker-wait" role="status">{workerWait}</span>
+      {/if}
       {#if codexAgent && message.role === 'user' && !session.openedTurns.has(message.id) && message.metadata['_deliveryStatus'] !== 'failed' && (message.metadata[FOLLOW_UP_METADATA_KEY] === true || typeof message.metadata['sessionInputId'] === 'string')}
         <span class="weft-chat-live-follow-up">Sent while {agentShown} was working</span>
       {/if}
@@ -4115,9 +4152,15 @@
     }
   }
 
-  .weft-chat-live-follow-up {
+  .weft-chat-live-follow-up,
+  .weft-chat-worker-wait {
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-sm);
+  }
+
+  /* A Worker's name may be 128 characters with no space in it. */
+  .weft-chat-worker-wait {
+    overflow-wrap: anywhere;
   }
 
   .weft-chat-codex-diff-label {

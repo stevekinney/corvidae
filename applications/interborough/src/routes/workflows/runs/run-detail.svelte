@@ -46,11 +46,13 @@
   import { phoneViewport } from '~/src/lib/phone-viewport.svelte.ts';
   import {
     getTask,
+    isRunning,
     isTerminalState,
     listAllTasks,
     type TaskCleanup,
     type TaskView,
   } from '~/src/lib/bureau-tasks.ts';
+  import { WORKER_WAIT_READ_MILLISECONDS, workerWaitOf } from '~/src/lib/worker-wait.ts';
   import {
     classifyFault,
     faultErrorStateAdvice,
@@ -164,14 +166,18 @@
       queryKey: detailKey,
       queryFn: ({ signal }: { signal: AbortSignal }) => getTask(initialRunId, { signal }),
       retry: false,
-      // A cancellation's cleanup moves with `task.cleanup-acknowledged` and the `run.*` events.
-      // poll-reason: fallback
-      refetchInterval: (query: { state: { data: { cleanup: TaskCleanup | null } | undefined } }) =>
-        polling && inProgress(query.state.data?.cleanup)
-          ? TASK_COPY.cleanupPollMilliseconds
-          : false,
+      // A cancellation's cleanup moves with `task.cleanup-acknowledged` and the `run.*` events. What a
+      // run waits for its Worker for (COR-3671) moves with the Worker, which nothing announces.
+      // poll-reason: time-derived
+      refetchInterval: (query: { state: { data: TaskView | undefined } }) => {
+        const read = query.state.data;
+        if (polling && inProgress(read?.cleanup)) return TASK_COPY.cleanupPollMilliseconds;
+        return read !== undefined && isRunning(read) ? WORKER_WAIT_READ_MILLISECONDS : false;
+      },
     };
   }, undefined);
+  // A wait that can't be read again may be over, and its request sent, so it is no longer said.
+  const workerWait = $derived(task.isError ? undefined : workerWaitOf(task.data));
 
   // How many elements the task's stream has reported, for the tool calls to read the thread again:
   // a call that starts or ends inside one status is a change the task's own fields do not show.
@@ -1030,6 +1036,7 @@
         runAgain={runAgainAction}
         retry={retryAction}
         {besideButtons}
+        waiting={workerWait}
         note={answerHeld ? TASK_COPY.answerSentStatus(answerUndoSeconds) : undefined}
         engineStatus={readOnlyRun ? undefined : workflow?.status}
         pendingAction={engine.pendingAction}

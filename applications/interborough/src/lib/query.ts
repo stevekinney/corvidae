@@ -318,6 +318,12 @@ export const queryKeys = {
      * session's runs invalidates this too.
      */
     sessionLatest: (contextId: string) => ['bureau-tasks', 'session', contextId, 'latest'] as const,
+    /**
+     * The run a chat is on, read while it goes on for what it waits for its Worker for (COR-3671).
+     * `turn` counts the chat's runs on this page, so a run never shows what the one before it waited for.
+     */
+    sessionWait: (contextId: string, turn: number) =>
+      ['bureau-tasks', 'session', contextId, 'wait', turn] as const,
   },
   /** What needs attention now (`bureau.health.attention`), for the sidebar's Health dot. */
   bureauAttention: {

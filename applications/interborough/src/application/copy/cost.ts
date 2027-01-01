@@ -61,6 +61,8 @@ export const USAGE_COPY = {
   reportedLocation: 'Reported location',
   /** A run in this host's own process says no location: every run today is one. */
   location: { 'customer-managed': 'Customer-managed Worker', hosted: 'Hosted service' },
+  /** The paired Worker a run used, by the name whoever paired it gave it (COR-3671). */
+  worker: 'Worker',
   /** A token count the model did not state, where none was counted. */
   unknownTokens: 'Unknown',
   /** A token count that holds only the stated part. */

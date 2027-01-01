@@ -297,6 +297,10 @@
     if (location !== undefined) {
       list.push({ id: 'location', term: USAGE_COPY.reportedLocation, definition: location });
     }
+    // Served to whoever paired the Worker alone (COR-3671).
+    if (task?.worker !== undefined) {
+      list.push({ id: 'worker', term: USAGE_COPY.worker, definition: worker });
+    }
     // When the run started and how long it took are said once, in the header's status line, and the
     // rail does not say them again (rows 54j, 54p, 55d, 55m list its facts without them).
     if (showDeadline && deadlineRemaining !== null) {
@@ -381,6 +385,10 @@
       <span class="ib-run-value">{source}</span>
     {/each}
   </Stack>
+{/snippet}
+
+{#snippet worker()}
+  <span class="ib-run-value">{task?.worker?.label}</span>
 {/snippet}
 
 {#snippet relatedExtra()}
