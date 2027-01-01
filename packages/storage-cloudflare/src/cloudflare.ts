@@ -33,6 +33,9 @@ import {
   buildSqliteDeleteKeysByPrefix,
   buildSqliteKeyRangeDelete,
   buildSqliteKeyRangeQuery,
+  buildSqliteKeyValueSelectByKeys,
+  bulkReadBlocks,
+  valuesInKeyOrder,
 } from '@lostgradient/storage/sql';
 import type { Sql, SqlStorageValue } from './cloudflare-durable-object-sql.ts';
 import {
@@ -177,6 +180,22 @@ export class CloudflareDurableObjectSQLiteStorage implements Storage {
 
   async get(key: string): Promise<Uint8Array | null> {
     return this.#getSync(key);
+  }
+
+  /**
+   * The values of `keys` in the order asked, read with one statement per 100 distinct keys: the
+   * Durable Object SQL binding accepts at most 100 bound parameters. No `await` runs between the
+   * blocks, so together they are one snapshot.
+   */
+  async getMany(keys: readonly string[]): Promise<(Uint8Array | null)[]> {
+    const found = new Map<string, Uint8Array>();
+    for (const block of bulkReadBlocks(keys)) {
+      const { parameters, sql } = buildSqliteKeyValueSelectByKeys(block, this.#table);
+      for (const row of this.#sql.exec<KeyValueRow>(sql, ...parameters)) {
+        found.set(row.key, this.#codec.decode(row.value, row.key));
+      }
+    }
+    return valuesInKeyOrder(keys, found);
   }
 
   async put(key: string, value: Uint8Array): Promise<void> {
