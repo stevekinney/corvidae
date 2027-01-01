@@ -816,7 +816,12 @@ for (const [name, fault, email] of githubEmails) {
     expect(attempt.authorization.searchParams.get('scope')).toBe('user:email');
     const response = await finish(attempt);
     expect(response.status).toBe(303);
-    expect(received).toEqual([[{ issuer: 'https://github.com', subject: '4242' }, { email }]]);
+    expect(received).toEqual([
+      [
+        { issuer: 'https://github.com', subject: '4242' },
+        { login: 'octocat', email },
+      ],
+    ]);
     expect(calls.some((call) => call.url.includes('/user/emails'))).toBe(fault.scope !== '');
     for await (const [key, value] of storage.scan(''))
       expect(key + new TextDecoder().decode(value)).not.toContain('octocat@example.test');
