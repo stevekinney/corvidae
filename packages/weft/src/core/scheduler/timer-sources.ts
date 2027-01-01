@@ -162,7 +162,38 @@ const TIMER_KEY_PREFIXES = [
  * Maximum timers read per timer source in one scan. A larger backlog stays durable and is drained
  * by later ticks, bounding per-tick memory and callback work while preserving retry semantics.
  */
-export const TIMER_SCAN_LIMIT_PER_SOURCE = 1_000;
+const TIMER_SCAN_LIMIT_PER_SOURCE = 1_000;
+
+/**
+ * Maximum entries read per timer source in one scan, those that cannot be decoded included. They
+ * stay stored and are no timers, so a scan reads on behind them, up to here.
+ */
+const ENTRY_SCAN_LIMIT_PER_SOURCE = 10_000;
+
+/** The stored timers of one source in the order of their time, and the undecodable ones among them. */
+export async function* scanTimers(
+  storage: Storage,
+  prefix: string,
+  { firstPage = TIMER_SCAN_LIMIT_PER_SOURCE, ...range }: { firstPage?: number; lt?: string } = {},
+): AsyncGenerator<[string, Uint8Array], void, undefined> {
+  let bounds: { lt?: string; gt?: string } = range;
+  let limit = firstPage;
+  let timers = 0;
+  let read = 0;
+  while (read < ENTRY_SCAN_LIMIT_PER_SOURCE) {
+    let found = 0;
+    for await (const entry of storage.scan(prefix, { ...bounds, limit })) {
+      found += 1;
+      bounds = { ...range, gt: entry[0] };
+      if (decodes(entry[1])) timers += 1;
+      yield entry;
+      if (timers === TIMER_SCAN_LIMIT_PER_SOURCE) return;
+    }
+    if (found < limit) return;
+    read += found;
+    limit = Math.min(TIMER_SCAN_LIMIT_PER_SOURCE, ENTRY_SCAN_LIMIT_PER_SOURCE - read);
+  }
+}
 
 /** How many entries one read for a source's first timer asks for. The first nearly always names it. */
 const FIRST_TIMER_PAGE = 8;
@@ -176,20 +207,12 @@ function fireAtOfTimerKey(key: string, prefix: string): number | undefined {
 }
 
 /**
- * The time of a source's first well-formed timer. Each source is ordered by time in its key, so this
- * reads a page at a time until it has one, and no further into the source than a tick's scan does.
+ * The time of a source's first well-formed timer, found as far into the source as a tick's scan goes.
  */
 async function readFirstFireAt(storage: Storage, prefix: string): Promise<number | undefined> {
-  let last: string | undefined;
-  for (let read = 0; read < TIMER_SCAN_LIMIT_PER_SOURCE; read += FIRST_TIMER_PAGE) {
-    const before = last;
-    const after = last === undefined ? {} : { gt: last };
-    for await (const [key, value] of storage.scan(prefix, { limit: FIRST_TIMER_PAGE, ...after })) {
-      last = key;
-      const fireAt = fireAtOfTimerKey(key, prefix);
-      if (fireAt !== undefined && decodes(value)) return fireAt;
-    }
-    if (last === before) return undefined;
+  for await (const [key, value] of scanTimers(storage, prefix, { firstPage: FIRST_TIMER_PAGE })) {
+    const fireAt = fireAtOfTimerKey(key, prefix);
+    if (fireAt !== undefined && decodes(value)) return fireAt;
   }
   return undefined;
 }

@@ -18,9 +18,9 @@ import {
   readNextScannedTimerEntry,
   readNextTeardownTimerEntry,
   readNextTerminalCleanupTimerEntry,
+  scanTimers,
   selectNextTimerSource,
   shouldDeleteTimerIndexWithoutLookup,
-  TIMER_SCAN_LIMIT_PER_SOURCE,
   timerOwnerOf,
 } from './timer-sources.ts';
 
@@ -316,25 +316,20 @@ export class Scheduler implements Disposable {
 
   #scanExpiredTimers(currentTime: number): TimerScanIterators {
     return {
-      deadline: this.#storage.scan('wf-deadline:', {
+      deadline: scanTimers(this.#storage, 'wf-deadline:', {
         lt: resolveNonEmptyPrefixRangeEnd(KEYS.deadline(currentTime, '')),
-        limit: TIMER_SCAN_LIMIT_PER_SOURCE,
       }),
-      delayedStart: this.#storage.scan('wf-delayed:', {
+      delayedStart: scanTimers(this.#storage, 'wf-delayed:', {
         lt: resolveNonEmptyPrefixRangeEnd(KEYS.delayedStart(currentTime, '')),
-        limit: TIMER_SCAN_LIMIT_PER_SOURCE,
       }),
-      schedule: this.#storage.scan('schedule-due:', {
+      schedule: scanTimers(this.#storage, 'schedule-due:', {
         lt: resolveNonEmptyPrefixRangeEnd(KEYS.scheduleTick(currentTime, '')),
-        limit: TIMER_SCAN_LIMIT_PER_SOURCE,
       }),
-      terminalCleanup: this.#storage.scan('wf-cleanup:', {
+      terminalCleanup: scanTimers(this.#storage, 'wf-cleanup:', {
         lt: resolveNonEmptyPrefixRangeEnd(KEYS.terminalCleanup(currentTime, '')),
-        limit: TIMER_SCAN_LIMIT_PER_SOURCE,
       }),
-      teardown: this.#storage.scan('wf-teardown:', {
+      teardown: scanTimers(this.#storage, 'wf-teardown:', {
         lt: resolveNonEmptyPrefixRangeEnd(KEYS.teardownTimer(currentTime, '')),
-        limit: TIMER_SCAN_LIMIT_PER_SOURCE,
       }),
     };
   }

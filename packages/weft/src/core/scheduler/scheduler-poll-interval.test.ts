@@ -96,6 +96,7 @@ describe('a poll that cannot read its storage', () => {
       storage.away = ends === 'fails';
       released.resolve();
       await stopped;
+      // load-proof: the poll has settled, so only the microtask that would tell of it is pending.
       await yieldToEventLoop();
       expect(warnings).toEqual(told);
     },
@@ -152,15 +153,49 @@ describe('a stored timer that cannot be decoded', () => {
 
 describe('the next timer that is due', () => {
   // A host without a poll of its own sleeps until the time this names, or for good without one.
-  it.each([8, 9, 999])('is found behind %i entries that cannot be decoded', async (count) => {
+  it.each([8, 9, 1_000, 9_999])(
+    'is found and fires behind %i entries that cannot be decoded',
+    async (count) => {
+      const storage = new MemoryStorage();
+      const garbage = new TextEncoder().encode('garbage');
+      for (let index = 0; index < count; index += 1) {
+        await storage.put(`wf-deadline:${String(index).padStart(16, '0')}:bad`, garbage);
+      }
+      const fired: string[] = [];
+      const scheduler = new Scheduler({
+        storage,
+        onTimerFired: ({ id }) => void fired.push(id),
+        onWarning: () => undefined,
+      });
+      await scheduler.schedule({ id: 'due', workflowId: 'one', fireAt: 5_000, kind: 'sleep' });
+      await scheduler.schedule({ id: 'later', workflowId: 'two', fireAt: 5_001, kind: 'sleep' });
+      expect(await scheduler.nextDueAt()).toBe(5_000);
+      await scheduler.tick(5_000);
+      expect(fired).toEqual(['due']);
+    },
+  );
+
+  it('is one of at most 1,000 that one poll fires', async () => {
     const storage = new MemoryStorage();
-    const garbage = new TextEncoder().encode('garbage');
-    for (let index = 0; index < count; index += 1) {
-      await storage.put(`wf-deadline:${String(index).padStart(16, '0')}:bad`, garbage);
+    await storage.put('wf-deadline:0000000000000001:bad', new TextEncoder().encode('garbage'));
+    let fired = 0;
+    const scheduler = new Scheduler({
+      storage,
+      onTimerFired: () => void (fired += 1),
+      onWarning: () => undefined,
+    });
+    for (let index = 0; index < 1_001; index += 1) {
+      await scheduler.schedule({
+        id: `t${index}`,
+        workflowId: 'one',
+        fireAt: 5_000,
+        kind: 'sleep',
+      });
     }
-    const scheduler = new Scheduler({ storage, onTimerFired: () => undefined });
-    await scheduler.schedule({ id: 'due', workflowId: 'one', fireAt: 5_000, kind: 'sleep' });
-    expect(await scheduler.nextDueAt()).toBe(5_000);
+    await scheduler.tick(5_000);
+    expect(fired).toBe(1_000);
+    await scheduler.tick(5_000);
+    expect(fired).toBe(1_001);
   });
 });
 
