@@ -411,7 +411,11 @@ for (const way of WAYS_TO_LEAVE) {
       // The person stayed: both changes are saved, in order, and then nothing is asked.
       await held.release();
       await expect.poll(() => held.bodies.length).toBe(2);
-      await expect.poll(async () => (await readAgent(request, id)).definition?.tools).toEqual([]);
+      const toolsSaved = async (): Promise<unknown> => {
+        const { definition } = await readAgent(request, id);
+        return definition?.tools;
+      };
+      await expect.poll(toolsSaved).toEqual([]);
       await leaveBy(page, 'a link');
       await held.close();
     } finally {

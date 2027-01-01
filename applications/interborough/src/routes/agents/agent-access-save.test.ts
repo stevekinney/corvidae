@@ -107,7 +107,7 @@ describe('a save of the Access tab', () => {
           return leaveIn === 'send' ? save.send(revision) : save.read();
         },
       };
-      expect(await rejectionOf(saves.send(leaving as typeof save))).toBe(refused);
+      expect(await rejectionOf(saves.send(leaving))).toBe(refused);
       expect(sent, leaveIn).toEqual([1]);
     }
   });

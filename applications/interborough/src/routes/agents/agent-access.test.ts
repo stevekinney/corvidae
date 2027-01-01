@@ -643,9 +643,7 @@ describe('leaving the tab while a change is on its way', () => {
    */
   async function pressesArrive(): Promise<void> {
     const pressed = () =>
-      document.body.dispatchEvent(
-        new window.Event('click', { bubbles: true, cancelable: true }) as never,
-      );
+      document.body.dispatchEvent(new window.Event('click', { bubbles: true, cancelable: true }));
     expect(pressed()).toBe(false);
     await waitFor(() => expect(pressed()).toBe(true));
   }

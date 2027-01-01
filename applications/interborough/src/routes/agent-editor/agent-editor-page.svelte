@@ -556,6 +556,12 @@
   /** The read of the agent after a document was added, which a save needs to name that document. */
   let addedReference: Promise<void> | undefined;
 
+  /** Reads the agent `name` again, and holds the document just added to it for the next save. */
+  async function takeUpAdded(name: string, path: string, content: string): Promise<void> {
+    const read = await readAgain(name);
+    if (read !== undefined) documents.add(path, content, read);
+  }
+
   function send(form: AgentEditorState, signal: AbortSignal): Promise<{ readonly id: string }> {
     const options = { signal, documentsRead: documents.read };
     if (form.mode === 'create') {
@@ -725,9 +731,7 @@
       arrivingReference = null;
       if (editor === subject) {
         subject.addReference(result.path, result.hash);
-        addedReference = readAgain(subject.identifier).then((read) => {
-          if (read !== undefined) documents.add(result.path, content, read);
-        });
+        addedReference = takeUpAdded(subject.identifier, result.path, content);
         await addedReference;
       }
       wasWritten();
