@@ -47,6 +47,8 @@
 
 - `ToolPicker` has `itemNounSingular`, for a count of one ("1 tool"). A group nothing can be chosen from shows its `note` without a count. Its title, search field and checkboxes line up with its buttons.
 
+- `@lostgradient/cinder/icons` exports `ArrowUpRight`, `Circle`, `Eye`, `LineSquiggle`, `Lock`, `Menu` and `Type`.
+
 ## 0.44.1
 
 - Breaking: a `Popover` with a `trigger` snippet and without the new `lazy` prop keeps its panel in the server HTML, in a closed native popover, and no longer portals it: the panel stays where it is written, renders its content while closed, cannot sit in a paragraph, and docks to the bottom edge on a phone instead of opening a `Drawer`. `portalScopeClass` does not apply to it. Spread the snippet's new argument on the button (`{#snippet trigger(attributes)}`) and it opens on a page that is never hydrated. Pass `lazy` for the behavior of 0.44. `Citation` does, so its sources cannot be opened without a script.

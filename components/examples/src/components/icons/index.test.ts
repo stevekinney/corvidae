@@ -183,6 +183,28 @@ describe('icons/index', () => {
     expect(exported['Map']).toBeUndefined();
   });
 
+  it('exports the lock, menu, eye and drawing tool glyphs from the icon set alone', async () => {
+    const root = (await import('@lostgradient/cinder')) as unknown as Record<string, unknown>;
+    const glyphs = [
+      ['ArrowUpRight', icons.ArrowUpRight, 'arrow-up-right'],
+      ['Circle', icons.Circle, 'circle'],
+      ['Eye', icons.Eye, 'eye'],
+      ['LineSquiggle', icons.LineSquiggle, 'line-squiggle'],
+      ['Lock', icons.Lock, 'lock'],
+      ['Menu', icons.Menu, 'menu'],
+      ['Type', icons.Type, 'type'],
+    ] as const;
+    for (const [name, Icon, glyph] of glyphs) {
+      expect(root[name], `${name} is not in the package root`).toBeUndefined();
+      const result = render(Icon);
+      try {
+        expect(result.container.querySelector('svg')?.classList).toContain(`lucide-${glyph}`);
+      } finally {
+        cleanup();
+      }
+    }
+  });
+
   it('is decorative by default and named when it is labelled', () => {
     const decorative = render(icons.House);
     try {
