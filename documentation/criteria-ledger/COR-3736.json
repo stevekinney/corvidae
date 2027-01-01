@@ -1,19 +1,19 @@
 {
   "issue": "COR-3736",
   "branch": "steve/cor-3736-file-authors",
-  "checkedAt": "49e55307f2",
+  "checkedAt": "dca8a76dfe",
   "briefVersion": "7a06f5a353ae",
   "status": "BLOCKED",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "packages/bureau/src/agent-file-worker.test.ts: 'names nobody for text a hand put there when the save doesn’t say it was shown' and 'names nobody but its author for a file somebody else saved', each for a copy, a new identifier and an added document; both read why the agent waits on a Worker. The test of a plugin agent's copy is unchanged and passes."
+      "evidence": "packages/bureau/src/agent-file-worker.test.ts: 'names nobody for text a hand put there when the save doesn’t say it was shown' and 'names nobody but its author for a file somebody else saved', each for a copy, a new identifier and an added document; both read why the agent waits on a Worker. 'is said of a new identifier while the file under it holds text to read' reads the answer. The test of a plugin agent's copy is unchanged and passes."
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "The same file: 'names whoever was shown the text a hand put there', 'shows what changed since a person last saved it, and the whole text when nobody did', 'is saved for nobody over text that came after what was shown', 'is refused when a hand changes the file between the check and the write', 'names nobody for a key that says the text was shown'. applications/interborough/src/routes/agents/worker-agent-pages.test.ts, 'the text of a file that was changed outside Interborough': Settings, Edit and a copy's page."
+      "evidence": "The same file: 'names whoever was shown the text a hand put there', 'shows what changed since a person last saved it, and the whole text when nobody did', 'is saved for nobody over text that came after what was shown', 'is refused when a hand changes the file between the check and the write', 'names nobody for a key that says the text was shown', 'is not said of a save that puts the last saved text back, which names nobody'. applications/interborough/src/routes/agents/worker-agent-pages.test.ts, 'the text of a file that was changed outside Interborough': Settings, Edit and a copy's page."
     },
     {
       "id": "AC3",
@@ -23,7 +23,7 @@
     {
       "id": "AC4",
       "status": "not-met",
-      "evidence": "The pictures for the design review are in tmp/chef/review of the worktree: five states at 320, 390 and 1280, light and dark, Chromium. The review of these pictures is the coordinator's and is still to be done."
+      "evidence": "The design review is done except for one point: on a phone, the reason of a refused save on Settings has to be in view. agent-setup-notice.spec.ts, 'the reason of a refused save on Settings is brought into view on a phone', holds it at 320 and 390 with Save in the middle and at the bottom, and its pictures, light and dark, are in tmp/chef/review of the worktree. The review of these is the coordinator's and is still to be done."
     }
   ]
 }
