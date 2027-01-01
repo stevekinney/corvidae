@@ -283,12 +283,15 @@
       endedByItself = { failed, letPressesThrough: shieldPresses() };
       if (failed) guard.stay();
       else leaveForDestination();
-      // A question that was not on the screen yet has no closing movement to wait for.
-      void tick().then(() => {
-        if (document.querySelector('dialog[open]') === null) questionGone();
-      });
+      void endUnseen();
     });
   });
+
+  /** A question that was not on the screen yet has no closing movement to wait for. */
+  async function endUnseen(): Promise<void> {
+    await tick();
+    if (document.querySelector('dialog[open]') === null) questionGone();
+  }
 
   /** The question the page ended by itself, until it is gone from the screen. */
   let endedByItself: { failed: boolean; letPressesThrough: () => void } | undefined;

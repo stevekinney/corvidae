@@ -4,11 +4,11 @@
  * run. Each is held between the browser and the host (`held-call.ts`), the page is left by a link
  * that loads a new document, a reload or a closed tab, and the host is then read for the change. A
  * change the Access tab can't send yet, or one too large to outlive the page, makes the tab ask
- * first.
+ * first. A change made over an earlier state of the agent is sent once and refused.
  */
 import type { APIRequestContext, BrowserContext, Page } from '@playwright/test';
 
-import { AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
+import { AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
 import { HOOKS_COPY } from '~/src/routes/hooks/hook-copy.ts';
 import { createAgentFile, readAgent, removeAgent } from './agent-support.ts';
 import { E2E_BASE_URL, E2E_BUREAU_URL, E2E_SHOWCASE_URL } from './e2e-constants.ts';
@@ -424,19 +424,123 @@ for (const way of WAYS_TO_LEAVE) {
   });
 }
 
+for (const kind of ['a file', 'code'] as const) {
+  for (const pages of ['the same page, loaded again', 'another page'] as const) {
+    test(`a tool allowed from an earlier state of an agent in ${kind} stays off after it was allowed and turned off in ${pages}`, async ({
+      context,
+      page,
+      request,
+    }) => {
+      const file = kind === 'a file';
+      const id = file ? `e2e-leave-earlier-${pages.replaceAll(/\W+/g, '-')}` : CODE_AGENT;
+      const operation = file ? UPDATE_AGENT : UPDATE_OVERRIDES;
+      const overrides = async (value: Record<string, unknown>): Promise<void> => {
+        const { hash } = (await bureauCall(request, 'bureau.agents.overrides.get', { id })) as {
+          hash: string;
+        };
+        await bureauCall(request, UPDATE_OVERRIDES, { id, expectedHash: hash, overrides: value });
+      };
+      if (file) await createAgentFile(request, id, { tools: [] });
+      else await overrides({ tools: [] });
+      try {
+        const held = await holdCallsTo(context, operation);
+        const address = `/agents/${encodeURIComponent(id)}/access`;
+        await page.goto(address);
+        await expect(allowBox(page)).not.toBeChecked();
+        held.hold();
+        await allowBox(page).check();
+        await held.arrived;
+
+        const later = pages === 'another page' ? await context.newPage() : page;
+        await later.goto(address);
+        for (const allow of [true, false]) {
+          await allowBox(later).setChecked(allow);
+          await expect(later.locator(`[data-tool="${TOOL}"]`)).not.toHaveAttribute('data-saving');
+        }
+        expect(held.bodies).toHaveLength(3);
+        expect(await held.release()).toBe('passed on');
+
+        if (later !== page) {
+          await expect(page.getByText(access.changedElsewhere)).toBeVisible();
+          await expect(allowBox(page)).not.toBeChecked();
+        }
+        // The change was sent once, and the host kept what was chosen last.
+        expect(held.bodies).toHaveLength(3);
+        await later.goto(address);
+        await expect(allowBox(later)).toBeEnabled();
+        await expect(allowBox(later)).not.toBeChecked();
+        await held.close();
+      } finally {
+        if (file) await removeAgent(request, id);
+        else await overrides({});
+      }
+    });
+  }
+}
+
 test.describe('the question of the Access tab ends once every change is answered', () => {
-  /** Allows two tools, with the first change held, and asks to go to Hooks. */
-  async function askOverTwoChanges(context: BrowserContext, page: Page, id: string) {
+  /** Allows two tools, with the first change held, and asks to go to another page. */
+  async function askOverTwoChanges(
+    context: BrowserContext,
+    page: Page,
+    id: string,
+    away = page.getByRole('link', { name: 'Hooks', exact: true }).first(),
+  ) {
     const held = await holdCallsTo(context, UPDATE_AGENT);
     await page.goto(`/agents/${id}/access`);
     held.hold();
     await allowBox(page).check();
     await held.arrived;
     await allowBox(page, OTHER_TOOL).check();
-    await page.getByRole('link', { name: 'Hooks', exact: true }).first().click();
+    await away.click();
     const question = page.getByRole('dialog', { name: access.leave.title });
     await expect(question).toBeVisible();
     return { held, question };
+  }
+
+  /**
+   * Presses what lies at the button's place in every frame from now until 200 milliseconds after
+   * the question is gone from the page, as a person does who was about to press it. Answers how
+   * often, before and after it was gone.
+   */
+  async function pressWhileItGoes(
+    page: Page,
+    button: ReturnType<Page['getByRole']>,
+  ): Promise<() => Promise<{ before: number; after: number }>> {
+    const box = await button.boundingBox();
+    if (box === null) throw new Error('The button is not on the page.');
+    const pressing = await page.evaluateHandle(
+      ({ x, y }) => {
+        const pressed = { before: 0, after: 0 };
+        let goneAt: number | undefined;
+        const isGone = () => document.querySelector('dialog[open]') === null;
+        new MutationObserver(() => {
+          if (isGone()) goneAt ??= performance.now();
+        }).observe(document, { attributes: true, childList: true, subtree: true });
+        const asked = document.querySelector('dialog[open]');
+        const done = new Promise<typeof pressed>((resolve) => {
+          const press = () => {
+            if (goneAt !== undefined && performance.now() - goneAt > 200) {
+              resolve(pressed);
+              return;
+            }
+            // While the question still stands, its own button is not the one to press.
+            const target = document.elementFromPoint(x, y);
+            const standing =
+              asked?.contains(target) === true && target?.closest('[inert]') === null;
+            if (!standing && target instanceof HTMLElement) {
+              pressed[goneAt === undefined ? 'before' : 'after'] += 1;
+              (target.closest<HTMLElement>('a, button') ?? target).click();
+            }
+            requestAnimationFrame(press);
+          };
+          requestAnimationFrame(press);
+        });
+        return { done };
+      },
+      { x: box.x + box.width / 2, y: box.y + box.height / 2 },
+    );
+    return () => pressing.evaluate(({ done }) => done);
   }
 
   test('and the page goes on to where the person was going when they are saved', async ({
@@ -460,33 +564,145 @@ test.describe('the question of the Access tab ends once every change is answered
     }
   });
 
-  test('and the page stays, and says so, when one is refused', async ({
-    context,
-    page,
-    request,
-  }) => {
-    const id = 'e2e-leave-question-refused';
-    await createAgentFile(request, id, { tools: [] });
-    try {
-      const { held, question } = await askOverTwoChanges(context, page, id);
-      // Somebody else saves the agent, so the change on its way is made over an earlier revision.
-      const { definition, hash } = await readAgent(request, id);
-      await bureauCall(request, UPDATE_AGENT, {
-        id,
-        expectedHash: hash,
-        definition: { ...definition, description: 'Saved somewhere else.' },
+  for (const { width, motion } of [
+    { width: 1280, motion: 'no-preference' },
+    { width: 390, motion: 'no-preference' },
+    { width: 390, motion: 'reduce' },
+    { width: 320, motion: 'no-preference' },
+  ] as const) {
+    const named = `at ${String(width)} pixels${motion === 'reduce' ? ' with reduced motion' : ''}`;
+
+    test(`and the page stays, and says so at the change, when they are refused, ${named}`, async ({
+      context,
+      page,
+      request,
+    }) => {
+      const id = `e2e-leave-refused-${String(width)}-${motion}`;
+      await page.setViewportSize({ width, height: 800 });
+      await page.emulateMedia({ reducedMotion: motion });
+      await createAgentFile(request, id, { tools: [] });
+      try {
+        const { held, question } = await askOverTwoChanges(
+          context,
+          page,
+          id,
+          page.getByRole('tab', { name: /^Instructions/ }),
+        );
+        // Somebody else saves the agent, so the change on its way is made over an earlier revision.
+        const { definition, hash } = await readAgent(request, id);
+        await bureauCall(request, UPDATE_AGENT, {
+          id,
+          expectedHash: hash,
+          definition: { ...definition, description: 'Saved somewhere else.' },
+        });
+        const pressed = await pressWhileItGoes(
+          page,
+          question.getByRole('button', { name: access.leave.stay }),
+        );
+        await held.release();
+        await expect(question).toHaveCount(0);
+        const { after } = await pressed();
+        expect(after).toBeGreaterThan(0);
+        await expect(page).toHaveURL(new RegExp(`/agents/${id}/access$`));
+
+        const reason = page.locator(`[data-failed="${OTHER_TOOL}"] [role="alert"]`);
+        await expect(reason).toHaveText(access.changesElsewhere);
+        await expect(reason).toBeInViewport({ ratio: 1 });
+        await expect(reason).toBeFocused();
+        await page.keyboard.press('Space');
+        await page.keyboard.press('Enter');
+        await expect(allowBox(page)).not.toBeChecked();
+        await expect(allowBox(page, OTHER_TOOL)).not.toBeChecked();
+        // Each change was sent once.
+        expect(held.bodies).toHaveLength(2);
+
+        // Made again, the change is saved over the agent as it is now, and the line goes.
+        await expect(async () => {
+          await allowBox(page, OTHER_TOOL).check({ timeout: 1000 });
+        }).toPass();
+        await expect(reason).toHaveCount(0);
+        const saved = async (): Promise<unknown> => {
+          const now = await readAgent(request, id);
+          return now.definition?.tools;
+        };
+        await expect.poll(saved).toEqual([OTHER_TOOL]);
+        await held.close();
+      } finally {
+        await removeAgent(request, id);
+      }
+    });
+
+    test(`and a press meant for the question opens nothing else when they are saved, ${named}`, async ({
+      context,
+      page,
+      request,
+    }) => {
+      const id = `e2e-leave-saved-${String(width)}-${motion}`;
+      await page.setViewportSize({ width, height: 800 });
+      await page.emulateMedia({ reducedMotion: motion });
+      await createAgentFile(request, id, { tools: [] });
+      try {
+        const { held, question } = await askOverTwoChanges(
+          context,
+          page,
+          id,
+          page.getByRole('tab', { name: /^Instructions/ }),
+        );
+        const pressed = await pressWhileItGoes(
+          page,
+          question.getByRole('button', { name: access.leave.confirm }),
+        );
+        await held.release();
+        await expect(page).toHaveURL(new RegExp(`/agents/${id}/instructions$`));
+        const { after } = await pressed();
+        expect(after).toBeGreaterThan(0);
+        await expect(page).toHaveURL(new RegExp(`/agents/${id}/instructions$`));
+        await held.close();
+      } finally {
+        await removeAgent(request, id);
+      }
+    });
+  }
+});
+
+test('Save in the agent editor waits for a reference document on its way in', async ({
+  context,
+  page,
+  request,
+}) => {
+  const words = AGENT_EDITOR_COPY;
+  const id = 'e2e-leave-upload';
+  await createAgentFile(request, id, {});
+  try {
+    const held = await holdCallsTo(context, 'bureau.agents.definitions.addreference');
+    await page.goto(`/agents/${id}/edit`);
+    await page
+      .getByRole('textbox', { name: 'Description', exact: true })
+      .fill('Changed meanwhile.');
+    held.hold();
+    await page
+      .locator('#agent-reference-documents')
+      .getByLabel('Add a document')
+      .setInputFiles({
+        name: 'zones.txt',
+        mimeType: 'text/plain',
+        buffer: Buffer.from('Shipping zones.\n'),
       });
-      await held.release();
-      await expect(question).toHaveCount(0);
-      await expect(page).toHaveURL(new RegExp(`/agents/${id}/access$`));
-      await expect(page.getByText(access.changedElsewhere)).toBeVisible();
-      await expect(allowBox(page)).not.toBeChecked();
-      await expect(allowBox(page, OTHER_TOOL)).not.toBeChecked();
-      await held.close();
-    } finally {
-      await removeAgent(request, id);
-    }
-  });
+    await held.arrived;
+    await page.getByRole('button', { name: words.saveAction }).click();
+    await expect(page.getByTestId('agent-save-status')).toHaveText(words.edit.references.saveWaits);
+    const before = await readAgent(request, id);
+    expect(before.definition?.description).not.toBe('Changed meanwhile.');
+
+    await held.release();
+    await expect(page).toHaveURL(new RegExp(`/agents/${id}$`));
+    const { definition } = await readAgent(request, id);
+    expect(definition?.description).toBe('Changed meanwhile.');
+    expect(definition?.references).toEqual(['references/zones.txt']);
+    await held.close();
+  } finally {
+    await removeAgent(request, id);
+  }
 });
 
 test('the Access tab says what leaving does while a change waits', async ({

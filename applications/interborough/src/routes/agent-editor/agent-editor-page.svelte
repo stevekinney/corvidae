@@ -697,15 +697,20 @@
     uploadAbort?.abort();
     uploadAbort = new AbortController();
     arrivingReference = file;
-    const { signal } = uploadAbort;
-    const added = referenceUpload.mutateAsync({ file, signal }).then(
-      () => true,
-      () => signal.aborted,
-    );
-    arrival = added;
-    void added.then(() => {
-      if (arrival === added) arrival = undefined;
-    });
+    arrival = upload(file, uploadAbort.signal);
+  }
+
+  /** Uploads `file`, and answers whether a save may follow ({@link arrival}). */
+  async function upload(file: File, signal: AbortSignal): Promise<boolean> {
+    try {
+      await referenceUpload.mutateAsync({ file, signal });
+      return true;
+    } catch {
+      return signal.aborted;
+    } finally {
+      // A newer upload holds its own.
+      if (uploadAbort === null || uploadAbort.signal === signal) arrival = undefined;
+    }
   }
 
   /** Stops the upload: the request is aborted and no document is added. */
