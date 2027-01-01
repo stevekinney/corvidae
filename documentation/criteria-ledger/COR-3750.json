@@ -1,7 +1,7 @@
 {
   "issue": "COR-3750",
   "branch": "steve/cor-3750-harness-hang",
-  "checkedAt": "95b5028c702ed861548cee22bf17498b5b848c73",
+  "checkedAt": "849fc64179a5b93674a3ca83ab9849145e4ec679",
   "briefVersion": "ba5fc4eed686",
   "status": "READY",
   "criteria": [
