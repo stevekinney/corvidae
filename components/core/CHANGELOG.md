@@ -22,7 +22,7 @@
 
 - An image without a title no longer stops a `MarkdownField`, `MarkdownEditor` or Chat's composer from reading its Markdown, as it did with `prosemirror-model` 1.25.12 or newer and `@milkdown/kit` older than 7.22.3.
 
-- Loading a value in a `MarkdownField` or `MarkdownEditor` leaves nothing to undo, and `MarkdownEditor` reports no change for it, where a list with blank lines between its items did both, and with `@milkdown/kit` 7.24.0 or newer any list written with `*` or `+`. The caret starts at the beginning of such a value too.
+- Loading a value in a `MarkdownField` or `MarkdownEditor` leaves nothing to undo, and `MarkdownEditor` reports no change for it, where a list with blank lines between its items did both, and with `@milkdown/kit` 7.24.0 or newer any list written with `*` or `+`. The caret starts at the beginning of such a value too. So does a value set while the editor loads.
 
 - A `SettingRow`'s error is as large as its description, where it was smaller. `--cinder-setting-row-message-font-size`, on the row or an ancestor, sizes its description, note, warning and error.
 
