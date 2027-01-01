@@ -46,6 +46,7 @@ import {
   parseAgUiFrames,
   type ReceivedFrame,
 } from './ag-ui-stream.test-support.ts';
+import { AFTER_RUN_FORWARDED_PROP } from './ag-ui-vocabulary.ts';
 import { listHeldTasks } from '../test';
 
 // ---------------------------------------------------------------------------
@@ -425,6 +426,13 @@ describe('error', () => {
         codes['RUN_CONFLICT'] = codeOf(
           await post({ messages: [{ id: 'user-3', role: 'user', content: 'a changed request' }] }),
         );
+        codes['THREAD_ADVANCED'] = codeOf(
+          await post({
+            runId: 'client-run-4',
+            messages: [{ id: 'user-4', role: 'user', content: 'again' }],
+            forwardedProps: { [AFTER_RUN_FORWARDED_PROP]: 'an-earlier-run' },
+          }),
+        );
         const startTask = spyOn(harness.bureau.tasks, 'start').mockRejectedValueOnce(
           new Error('storage fell over'),
         );
@@ -444,6 +452,7 @@ describe('error', () => {
           INTERRUPT_NOT_FOUND: 'INTERRUPT_NOT_FOUND',
           THREAD_BUSY: 'THREAD_BUSY',
           RUN_CONFLICT: 'RUN_CONFLICT',
+          THREAD_ADVANCED: 'THREAD_ADVANCED',
           RUN_FAILED: 'RUN_FAILED',
         });
       },

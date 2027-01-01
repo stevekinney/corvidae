@@ -6,11 +6,23 @@
  */
 import type { Mailbox } from '@lostgradient/weft';
 import type { AgentDefinitions } from '../agent-catalog';
-import { isExternalSession } from '../external-runner-agent';
+import { externalRunnerOf, isExternalSession } from '../external-runner-agent';
 import type { BureauCore } from './core';
 import type { CreateRunRequest } from '../bureau-types/runs';
 import type { CreatedRunSummary } from '../command-ledger';
-import { BureauError, BureauShuttingDownError, ContextArchivedError } from '../bureau-errors';
+import { THREAD_LEASE_RETRY_MILLISECONDS } from '../bureau-construction-support';
+import {
+  BureauError,
+  BureauShuttingDownError,
+  ContextArchivedError,
+  isStoreUnavailable,
+} from '../bureau-errors';
+import {
+  contextTombstoneKey,
+  deletedContextRefusal,
+  readContextTombstone,
+} from '../context-tombstone';
+import { type AgUiLease, createAgUiLeases, releaseQuietly } from '../http/ag-ui-lease';
 import type { SessionPendingReview } from '../bureau-types/reviews';
 import type { SessionTaskFields } from '../run-request-validation';
 import { type RunStarter, startedByField } from '../run-starter';
@@ -52,6 +64,8 @@ export interface SessionResumePeers {
     incarnation: string,
     namedRunId?: string,
   ) => Promise<string[]>;
+  /** Resolves once the session holds the run's end, when this process is the one to save it. */
+  readonly whenRunRecorded: (runId: string) => Promise<void>;
   /** The follow-up queue of one incarnation of a session, when this Bureau keeps one. */
   readonly tryGetSessionInputMailbox: (
     sessionId: string,
@@ -79,8 +93,8 @@ export function createSessionResume<D extends AgentDefinitions>(
 
   /**
    * Lets the context's last stopped turn go on (COR-2437). See {@link BureauContexts.resumeTurn}.
-   * A concurrent duplicate in this process shares the one attempt; one in another process loses
-   * the start's atomic judgment and is answered the run the first one started.
+   * A concurrent duplicate in this process shares the one attempt; one in another process waits for
+   * the thread's lease and is answered the run the first one started.
    */
   async function resumeSessionTurn(
     sessionId: string,
@@ -124,15 +138,135 @@ export function createSessionResume<D extends AgentDefinitions>(
     if (sessions === undefined) {
       throw new BureauError('This Bureau keeps no sessions to resume a turn of.', 'BAD_REQUEST');
     }
-    let session = await loadVisible(sessions, sessionId);
+    await endSaved(runId);
+    // COR-3702 — a message sent through the AG-UI mount decides under the thread's lease, and so
+    // does this, so neither starts a run from what the other is changing. A held lease is waited for
+    // as a deletion waits for it, while its holder renews it or until it expires: whoever holds it is
+    // starting a run on this thread, or deleting it, and that settles what this one answers.
+    const leases =
+      runtime.kv === undefined
+        ? undefined
+        : createAgUiLeases({ kv: runtime.kv, runtime: runtimeServices });
+    for (;;) {
+      if (core.runAdmissionClosed) {
+        throw new BureauShuttingDownError(
+          'Cannot resume a turn: Bureau is shutting down.',
+          runtimeServices.clock.nowISO(),
+        );
+      }
+      const session = await loadResumable(sessions, sessionId, runId);
+      const answered = await answeredAlready(sessions, session, runId, owner, commandId);
+      if (answered !== undefined) return answered;
+      const lease = await leases?.acquire('thread', sessionId);
+      if (leases === undefined || lease !== undefined) {
+        try {
+          const result = await startContinuation(
+            sessions,
+            sessionId,
+            runId,
+            owner,
+            commandId,
+            startedBy,
+            lease,
+          );
+          if (result !== 'lease-lost') return result;
+        } finally {
+          if (lease !== undefined) await releaseQuietly(lease);
+        }
+        continue;
+      }
+      await new Promise<void>((resolve) => {
+        runtimeServices.timers.setTimeout(resolve, THREAD_LEASE_RETRY_MILLISECONDS);
+      });
+    }
+  }
+
+  /**
+   * Resolves once this process has saved the end of `runId`, in the chat and in its task, when the
+   * run has ended here (COR-3702). A person is told of a failure before either save lands, or has
+   * begun, and a retry pressed then is not told that the turn is still going. A run that has not
+   * ended is not waited for.
+   */
+  async function endSaved(runId: string): Promise<void> {
+    // A write already under way comes first: until it lands the task may read as neither.
+    await core.tasks.settlementWritten(runId);
+    const task = await core.tasks.get(runId);
+    if (task?.status !== 'failed' && task?.status !== 'canceled') return;
+    await peers.whenRunRecorded(runId).catch(() => undefined);
+    await core.tasks.settlementWritten(runId);
+  }
+
+  /**
+   * {@link loadVisible}, refusing a chat whose agent Bureau does not run itself: the one that ran
+   * its last turn, or the one the chat's name stands for now.
+   */
+  async function loadResumable(
+    sessions: SessionStore,
+    sessionId: string,
+    runId: string,
+  ): Promise<AgentSession> {
+    const session = await loadVisible(sessions, sessionId);
     // COR-3134 — a stopped turn of an external agent cannot go on: its runner resumes from the
-    // state it saved, on the next turn, and never from a transcript Bureau replays.
-    if (await isExternalSession(core, session)) {
+    // state it saved, on the next turn, and never from a transcript Bureau replays. An agent that
+    // became external since is given no turn either: the continuation has no message for its runner.
+    if (
+      (await isExternalSession(core, session)) ||
+      externalRunnerOf(core.agentCatalog.find(session.agentName)) !== undefined
+    ) {
+      // COR-3702 — after the refusal below a caller may send the message again. One that names an
+      // earlier run has not seen the turn that did, so it is told that first.
+      if (session.metadata['lastRunId'] !== runId) {
+        return refuse('not-latest-turn', 'A later run is the last of this context.');
+      }
       throw new BureauError(
         `Session "${sessionId}" runs an agent outside Bureau, and its turn cannot be resumed.`,
         'UNSUPPORTED_CAPABILITY',
       );
     }
+    return session;
+  }
+
+  /**
+   * What a turn that already went on answers without the thread's lease: the run it went on as, or
+   * that it went on under another command. `undefined` when it has not, and while the continuation
+   * is still being prepared, which its holder may yet take back.
+   */
+  async function answeredAlready(
+    sessions: SessionStore,
+    read: AgentSession,
+    runId: string,
+    owner: string,
+    commandId: string,
+  ): Promise<ResumeTurnResult | undefined> {
+    let session = read;
+    if (await retireOrphanedContinuation(sessions, session, runId, owner, commandId)) {
+      session = await loadVisible(sessions, session.id);
+    }
+    const marker = continuationMarker(session, runId);
+    if (marker === undefined) return undefined;
+    try {
+      await assertContinuationStarted(marker.continuationRunId);
+    } catch (error) {
+      if (error instanceof SessionResumeRefusedError) return undefined;
+      throw error;
+    }
+    return replayOf(session, runId, owner, commandId);
+  }
+
+  /**
+   * Judges the turn and starts its continuation, while this caller holds the thread's lease. A
+   * lease that was lost before the start answers `lease-lost`, and nothing was started.
+   */
+  async function startContinuation(
+    sessions: SessionStore,
+    sessionId: string,
+    runId: string,
+    owner: string,
+    commandId: string,
+    startedBy: ResumeTurnRequest['startedBy'],
+    lease: AgUiLease | undefined,
+  ): Promise<ResumeTurnResult | 'lease-lost'> {
+    let session = await loadResumable(sessions, sessionId, runId);
     if (await retireOrphanedContinuation(sessions, session, runId, owner, commandId)) {
       session = await loadVisible(sessions, sessionId);
     }
@@ -141,11 +275,27 @@ export function createSessionResume<D extends AgentDefinitions>(
     const replay = await replayOf(session, runId, owner, commandId);
     if (replay !== undefined) return replay;
     if (sessionArchivedAtOf(session.metadata) !== null) throw new ContextArchivedError(sessionId);
+    if (await retireUnlaunched(sessions, session, runId)) {
+      return refuse('nothing-to-resume', 'The start of the run failed and was taken back.');
+    }
     await assertLastResumableRun(session, runId);
     const judged = judgeResumableTurn(session, runId);
-    if (!judged.ok) return refuse(judged.reason, judged.message);
+    if (!judged.ok) {
+      // COR-3702 — as above, for a run whose record does not say which one it went on from: its
+      // start was taken back when it is the newest, has ended, and the chat names an earlier one.
+      const recorded = session.metadata['lastRunStatus'];
+      if (
+        session.metadata['lastRunId'] !== runId &&
+        (recorded === 'error' || recorded === 'aborted')
+      ) {
+        return refuse('nothing-to-resume', 'The start of the run failed and was taken back.');
+      }
+      return refuse(judged.reason, judged.message);
+    }
     await assertNothingQueued(session);
-    let savedContinuation: { readonly runId: string; readonly incarnation: string } | undefined;
+    if (lease !== undefined && !(await lease.renew())) return 'lease-lost';
+    // Kept from before the save: one that landed and lost its answer is taken back like any other.
+    let allocatedRunId: string | undefined;
     let started: CreatedRunSummary;
     try {
       started = await peers.createRunFromRequest({
@@ -156,17 +306,20 @@ export function createSessionResume<D extends AgentDefinitions>(
         ...startedByField(startedBy ?? (await peers.runStarter(runId))),
         continuesRunId: runId,
         origin: { kind: 'chat' },
-        appendMessagesForRun: (continuationRunId) => [
-          continuationRow(
-            runId,
-            commandId,
-            owner,
-            continuationRunId,
-            runtimeServices.clock.nowISO(),
-            core.processLease.processId,
-            JSON.stringify(stoppedProjection(session.metadata)),
-          ),
-        ],
+        appendMessagesForRun: (continuationRunId) => {
+          allocatedRunId = continuationRunId;
+          return [
+            continuationRow(
+              runId,
+              commandId,
+              owner,
+              continuationRunId,
+              runtimeServices.clock.nowISO(),
+              core.processLease.processId,
+              JSON.stringify(stoppedProjection(session.metadata)),
+            ),
+          ];
+        },
         taskAdmissionFence: continuationAdmissionFenceKey,
         authorizeTaskAdmission: async (continuationRunId, kind) => {
           if (runtime.kv === undefined) return;
@@ -175,8 +328,13 @@ export function createSessionResume<D extends AgentDefinitions>(
             kind === 'durable' ? 'durable-authorized' : 'local-authorized',
             continuationRunId,
           );
+          // COR-3729 — a deletion records itself before it removes anything, so in one write with
+          // that record's absence, a run launches only in a chat that is not deleted.
           const authorized = await runtime.kv.conditionalBatch(
-            [{ key, expectedValue: null }],
+            [
+              { key, expectedValue: null },
+              { key: contextTombstoneKey(sessionId), expectedValue: null },
+            ],
             [{ type: 'set', key, value: authorizedReceipt }],
           );
           if (!authorized)
@@ -222,37 +380,40 @@ export function createSessionResume<D extends AgentDefinitions>(
         // Judged again inside the save that starts the run: whatever landed since wins.
         startGuard: (current: AgentSession | undefined) => {
           if (current === undefined || current.incarnation !== session.incarnation) {
-            refuse('nothing-to-resume', 'The context was deleted after it was read.');
+            throw new BureauError(`Session "${sessionId}" not found`, 'NOT_FOUND');
           }
           const again = judgeResumableTurn(current, runId);
           if (!again.ok) refuse(again.reason, again.message);
         },
-        onSessionSaved: (continuationRunId, saved) => {
-          savedContinuation = { runId: continuationRunId, incarnation: saved.incarnation };
-        },
       });
     } catch (error) {
-      if (savedContinuation !== undefined) {
-        if (
-          runtime.kv !== undefined &&
-          continuationReceipt(
-            await runtime.kv.get(continuationAdmissionFenceKey(savedContinuation.runId)),
-            savedContinuation.runId,
-          ) === 'launched'
-        ) {
-          const latest = await sessions.load(sessionId);
-          const raced =
-            latest === undefined ? undefined : await replayOf(latest, runId, owner, commandId);
-          if (raced !== undefined) return raced;
+      if (allocatedRunId !== undefined) {
+        try {
+          if (
+            runtime.kv !== undefined &&
+            continuationReceipt(
+              await runtime.kv.get(continuationAdmissionFenceKey(allocatedRunId)),
+              allocatedRunId,
+            ) === 'launched'
+          ) {
+            const latest = await sessions.load(sessionId);
+            const raced =
+              latest === undefined ? undefined : await replayOf(latest, runId, owner, commandId);
+            if (raced !== undefined) return raced;
+          }
+          // A start that failed late has registered its run, which saves its own end into the chat:
+          // after the take-back, that save would put the row back.
+          await peers.whenRunRecorded(allocatedRunId).catch(() => undefined);
+          // The save refuses another incarnation, so what it wrote is in this one.
+          await rollbackFailedContinuation(sessions, session, runId, owner, commandId, {
+            runId: allocatedRunId,
+            incarnation: session.incarnation,
+          });
+          await refuseDeleted(sessionId, owner, allocatedRunId);
+        } catch (undoing) {
+          // A store that is still away is told as the start was.
+          throw isStoreUnavailable(undoing) ? error : undoing;
         }
-        await rollbackFailedContinuation(
-          sessions,
-          session,
-          runId,
-          owner,
-          commandId,
-          savedContinuation,
-        );
       }
       // A duplicate in another process may have started the continuation first: its row answers.
       if (error instanceof SessionResumeRefusedError) {
@@ -264,6 +425,19 @@ export function createSessionResume<D extends AgentDefinitions>(
       throw error;
     }
     return { contextId: sessionId, runId: started.id, resumedRunId: runId };
+  }
+
+  /**
+   * COR-3729 — refuses the start of `runId`, which failed, as one in a deleted chat when the chat was
+   * deleted meanwhile. The deletion has read the chat's tasks by then, so the one this start may have
+   * written since is removed here.
+   */
+  async function refuseDeleted(sessionId: string, owner: string, runId: string): Promise<void> {
+    if (runtime.kv === undefined) return;
+    const tombstone = await readContextTombstone(runtime.kv, sessionId);
+    if (tombstone === undefined) return;
+    await core.tasks.remove(runId);
+    throw deletedContextRefusal(sessionId, owner, tombstone);
   }
 
   /** The session, or the not-found every caller sees for one this Bureau does not show. */
@@ -309,7 +483,7 @@ export function createSessionResume<D extends AgentDefinitions>(
   ): Promise<boolean> {
     const marker = continuationMarker(session, resumedRunId);
     if (marker === undefined || marker.owner !== owner || runtime.kv === undefined) return false;
-    const { commandId: storedCommandId, continuationRunId, processId } = marker;
+    const { continuationRunId, processId } = marker;
     if (processId === undefined || processId === '') return false;
     const lease = await readProcessLease(runtime.kv, processId, runtimeServices.clock.now());
     if (lease.state !== 'absent' && lease.state !== 'expired') return false;
@@ -358,16 +532,65 @@ export function createSessionResume<D extends AgentDefinitions>(
     // The fence makes a late prepared holder abandon before any lifecycle work. Its task record
     // is now a pre-launch admission only, so remove it before the replacement continuation starts.
     if (observedTask !== null) await core.tasks.remove(continuationRunId);
+    return removeContinuation(sessions, session, resumedRunId, continuationRunId);
+  }
+
+  /**
+   * Whether `runId` was started to go on with an earlier turn and never launches (COR-3702). A start
+   * that lost its store, or whose host died, leaves its run on record in one of many states, and
+   * none of them says whether it still goes on. Its admission receipt does: a run launches only over
+   * an empty one, so a caller that turns the empty receipt into `retired` has settled that it never
+   * will, also for a host that is only slow. The chat is then put back to the run before, when it
+   * still names this one. Only that and the receipt decide, so a caller that dies between the two is
+   * repeated by the next. The caller holds the thread's lease.
+   */
+  async function retireUnlaunched(
+    sessions: SessionStore,
+    session: AgentSession,
+    runId: string,
+  ): Promise<boolean> {
+    if (runtime.kv === undefined) return false;
+    const record = await core.tasks.record(runId);
+    const before = record?.continuesRunId;
+    // A run that goes on from no other has no receipt, and an empty one says nothing of it.
+    if (
+      before === undefined ||
+      record?.contextId !== session.id ||
+      record.incarnation !== session.incarnation
+    ) {
+      return false;
+    }
+    // The chat went on, so the run is not its last turn's any more.
+    const named = session.metadata['lastRunId'];
+    if (named !== runId && named !== before) return false;
+    const key = continuationAdmissionFenceKey(runId);
+    const retired =
+      (await runtime.kv.get(key)) === null &&
+      (await runtime.kv.conditionalBatch(
+        [{ key, expectedValue: null }],
+        [{ type: 'set', key, value: continuationReceiptValue('retired', runId) }],
+      ));
+    const state = retired ? 'retired' : continuationReceipt(await runtime.kv.get(key), runId);
+    if (state !== 'retired' && state !== 'rejected') return false;
+    await removeContinuation(sessions, session, before, runId);
+    return true;
+  }
+
+  /**
+   * Takes the row of the continuation `continuationRunId` out of the chat, which then names the run
+   * it went on from again. Changes nothing once the chat holds another continuation, or none.
+   */
+  async function removeContinuation(
+    sessions: SessionStore,
+    session: AgentSession,
+    resumedRunId: string,
+    continuationRunId: string,
+  ): Promise<boolean> {
     let removed = false;
     await sessions.update(session.id, (current) => {
       if (current === undefined || current.incarnation !== session.incarnation) return undefined;
       const recorded = continuationMarker(current, resumedRunId);
-      if (
-        recorded?.commandId !== storedCommandId ||
-        recorded.owner !== owner ||
-        recorded.continuationRunId !== continuationRunId
-      )
-        return undefined;
+      if (recorded?.continuationRunId !== continuationRunId) return undefined;
       const projection = projectionOf(
         getOwn(current.conversationHistory.messages, `${resumedRunId}:continuation`)?.metadata?.[
           CONTINUATION_PREVIOUS_PROJECTION_METADATA_KEY

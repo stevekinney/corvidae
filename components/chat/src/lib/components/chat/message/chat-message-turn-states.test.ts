@@ -191,6 +191,8 @@ describe('R5: failed partway', () => {
     expect(
       getByRole('button', { name: 'Retry' }).classList.contains('button-variant-secondary'),
     ).toBe(true);
+    // Marked for a host that holds what changes something while its server is away (COR-3702).
+    expect(getByRole('button', { name: 'Retry' }).hasAttribute('data-changes')).toBe(true);
     expect(alert?.textContent).toContain('This answer is incomplete.');
     expect(
       block?.querySelector('.chat-turn-failure-body')?.textContent?.replace(/\s+/gu, ' ').trim(),
