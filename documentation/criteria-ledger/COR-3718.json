@@ -1,0 +1,34 @@
+{
+  "issue": "COR-3718",
+  "branch": "steve/cor-3718-sheet-search-dial",
+  "checkedAt": "7422c83ab2429c6a29b93c950f66c1449a63356c",
+  "briefVersion": "57ebaac92d87",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "components/core/browser/tests/sheet-resize.playwright.ts: \"opened wide, every control can be reached after the window narrows, and back\". Cause: Popover chose between the sheet and the anchored panel once for each opening. Chromium on the base source: 8 failed, 36 passed."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "components/core/browser/tests/sheet-resize.playwright.ts: \"opened on a phone, every control can be reached after the window grows\". A popover that opened in a Drawer stays in it. These cases passed on the base as well."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "components/core/browser/tests/sheet-resize.playwright.ts: \"focus, typed text and a scrolled list survive 1280 to 320\" and \"320 to 1280\", \"a served panel that scrolls itself keeps its place when it docks and returns\"; components/examples/src/components/popover/popover-sheet.test.ts."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "components/core/browser/tests/sheet-resize.playwright.ts runs Select, Combobox, MultiSelect, Dropdown, ColorField, DatePicker, DateRangeField, Citation and a ColorPicker in a Popover. The pull request lists each component with its repair or the reason it has none."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "components/core/browser/tests/sheet-resize.playwright.ts on a Sprite: 144 passed in Chromium, Firefox and WebKit."
+    }
+  ]
+}

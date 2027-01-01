@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3741",
+  "branch": "steve/cor-3718-sheet-search-dial",
+  "checkedAt": "7422c83ab2429c6a29b93c950f66c1449a63356c",
+  "briefVersion": "ee84b42cd4a7",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "status": "met-on-branch",
+      "evidence": "components/examples/src/components/speed-dial/speed-dial.test.ts: with the positioning delayed by 30 ms, 33 of 72 tests fail on the base and none after the repair."
+    },
+    {
+      "id": "AC-2",
+      "status": "met-on-branch",
+      "evidence": "components/examples/src/components/speed-dial/speed-dial.test.ts: flushQueuedFocus waits until no open toolbar is aria-hidden, with no deadline of its own. With a dial that closes itself on that click, the glyph test fails."
+    },
+    {
+      "id": "AC-3",
+      "status": "not-met",
+      "evidence": "Cause proven: the page scrolls smoothly to the field just filled, and a press during that scroll is lost. components/json-schema-editor/browser/tests/editors-json-schema-state.playwright.ts with its last press held loses it on this branch and passes with the foundation stylesheet of pull request 2200, which carries the repair. Nothing on this branch repairs it."
+    }
+  ]
+}
