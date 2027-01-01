@@ -32,8 +32,8 @@ const SOURCE = 'health-storage.spec.ts';
 // The pane's line: the day is a word for today and yesterday, and the date for any other. The
 // browser's clock is the sample world's in a capture and the real one otherwise.
 const UPDATED_SUMMARY =
-  /^Chat sessions, [\d.]+\u00a0(B|KB), updated (today, \d{1,2}:\d{2}\s(AM|PM)|yesterday|[A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d{2}\s(AM|PM))$/;
-const WHEN = /^(Today|Yesterday|[A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2}), \d{1,2}:\d{2}\s(AM|PM)$/;
+  /^Chat sessions, [\d.]+\u00a0(B|KB), updated (today, \d{1,2}:\d{2}\s(AM|PM)|yesterday|[A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2}(?:, \d{4})?, \d{1,2}:\d{2}\s(AM|PM))$/;
+const WHEN = /^(Today|Yesterday|[A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2}(?:, \d{4})?), \d{1,2}:\d{2}\s(AM|PM)$/;
 
 /** The first rows of the table, as the key, the group, the size and the time each one says. */
 async function firstRows(page: Page, count: number): Promise<string[][]> {
@@ -894,7 +894,7 @@ const BANNER = 'app:welcome-banner';
 // 96 bytes, which the board's pane header says (row 80w): the text is padded with spaces, which JSON ignores.
 const BANNER_VALUE = '{"dismissed":true,"dismissedOn":"2026-11-01T22:12:00Z"}'.padEnd(96, ' ');
 const BANNER_SUMMARY =
-  /^App data and memory, \d+\u00a0B, updated (today, \d{1,2}:\d{2}\s(AM|PM)|yesterday|[A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d{2}\s(AM|PM))$/;
+  /^App data and memory, \d+\u00a0B, updated (today, \d{1,2}:\d{2}\s(AM|PM)|yesterday|[A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2}(?:, \d{4})?, \d{1,2}:\d{2}\s(AM|PM))$/;
 
 /** The address of one key's value, which the pane reads when a row is opened. */
 const valueAddress = (key: string): string => `/v1/storage/${encodeURIComponent(key)}`;
