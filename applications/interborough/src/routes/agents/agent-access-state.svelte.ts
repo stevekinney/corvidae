@@ -155,13 +155,15 @@ export type SaveOutcome =
 /**
  * Sends one write: the definition, over the hash of the file as last read or written, and the
  * definition the table was filled with or last wrote (`filled`), which a code agent's writer
- * compares the definition with to find what the person changed.
+ * compares the definition with to find what the person changed. `revision` is the number beside that
+ * hash, as last read or returned, and the write answers the one it made.
  */
 export type AccessWriter = (
   expectedHash: string,
   definition: AgentDefinitionInput,
   filled: AgentDefinitionInput,
-) => Promise<{ readonly hash: string }>;
+  revision: number | null | undefined,
+) => Promise<{ readonly hash: string; readonly savedRevision?: number | null | undefined }>;
 
 /** One change a row makes: which row it is, what to call it if it fails, and how to apply and undo it. */
 export interface AccessChange {
@@ -233,6 +235,11 @@ export class AgentAccessState {
   readonly #ownNames: ReadonlyMap<string, string>;
   /** The definition last on disk, as text, so a change a write already carried is not written again. */
   #committed = '';
+  /**
+   * The revision beside {@link hash}, as last read or written, which the next write names too
+   * (COR-3748): `null` for an agent without one, and `undefined` where the host states none.
+   */
+  #revision: number | null | undefined;
   /** The hashes this state's own writes returned, so a refetch that reads one is not a change. */
   readonly #written = new Set<string>();
   /** The writes in flight or waiting, which run one at a time. */
@@ -245,6 +252,8 @@ export class AgentAccessState {
    */
   readonly #superseded = new Map<string, AccessChange[]>();
   #pending = $state(0);
+  /** The rows changed since no change was in flight. */
+  readonly #lastKeys = new Set<string>();
 
   /** The tools the agent may call, in the order the file lists them and then the order they were allowed. */
   tools = $state<string[]>([]);
@@ -278,6 +287,7 @@ export class AgentAccessState {
     options: AccessStateOptions = {},
   ) {
     this.hash = detail.hash ?? '';
+    this.#revision = detail.savedRevision;
     this.#definition = definition;
     this.#writer = writer;
     this.editable = writer !== undefined && definition !== null && detail.hash !== null;
@@ -500,6 +510,38 @@ export class AgentAccessState {
   }
 
   /**
+   * Whether the agent as `loaded` was saved by somebody else since this state was filled or last
+   * wrote, so the table is filled again. Its revision says so where both have one: a later one is a
+   * newer state, also when its content is one this state once wrote, and an earlier one is an older
+   * read. Without them the hashes do. A newer revision of the same content is taken over here, as
+   * there is nothing to fill again.
+   */
+  isBehind(loaded: Pick<AgentDetail, 'hash' | 'savedRevision'>): boolean {
+    const { savedRevision: revision } = loaded;
+    const hash = loaded.hash ?? '';
+    const newer =
+      typeof revision === 'number' && typeof this.#revision === 'number'
+        ? revision > this.#revision
+        : undefined;
+    if (hash !== this.hash) return newer ?? !this.wrote(hash);
+    if (newer !== false) this.#revision = revision;
+    return false;
+  }
+
+  /** Resolves once no change is in flight or waiting, those made meanwhile included. */
+  async idle(): Promise<void> {
+    while (this.busy) await this.#queue;
+  }
+
+  /**
+   * Whether a change failed, and still says so, among those made since none was in flight: what the
+   * page was waiting for didn't all arrive.
+   */
+  get lastChangesFailed(): boolean {
+    return [...this.#lastKeys].some((key) => this.saves.get(key)?.kind === 'failed');
+  }
+
+  /**
    * Applies one change and saves it at once, after any write already waiting. The row reads
    * `saving` until its write answers, and `failed`, with its change undone, when it fails and no
    * later change of the row waits. The promise never rejects: it resolves with what the write came
@@ -508,6 +550,8 @@ export class AgentAccessState {
   change(change: AccessChange): Promise<SaveOutcome> {
     change.apply();
     if (!this.editable) return Promise.resolve({ kind: 'unchanged' });
+    if (!this.busy) this.#lastKeys.clear();
+    this.#lastKeys.add(change.key);
     this.saves.set(change.key, { kind: 'saving' });
     this.#waiting.set(change.key, (this.#waiting.get(change.key) ?? 0) + 1);
     this.#pending += 1;
@@ -528,8 +572,9 @@ export class AgentAccessState {
       try {
         // `#committed` is the definition last on disk as text, so it is a copy no later change reaches.
         const filled: AgentDefinitionInput = JSON.parse(this.#committed);
-        const result = await writer(this.hash, definition, filled);
+        const result = await writer(this.hash, definition, filled, this.#revision);
         this.hash = result.hash;
+        this.#revision = result.savedRevision;
         this.#written.add(result.hash);
         this.#committed = text;
         this.#settle(change.key);

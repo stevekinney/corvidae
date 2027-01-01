@@ -166,6 +166,28 @@ describe('writing overrides', () => {
     });
   });
 
+  test('names the version the tab holds beside the hash, and answers the one it made (COR-3748)', async () => {
+    bureau();
+    const { detail, state } = code();
+    expect(overridableDetail(detail, { ...state, version: 4 }).savedRevision).toBe(4);
+    const binding = new AgentOverridesBinding('demo:echo');
+    binding.sync(state);
+    const base = overridesDefinition(detail, state);
+    const write = binding.writerFor('settings');
+
+    const result = await write('hash-0', written(base, { instructions: 'x' }), filledWith(base), {
+      fetch,
+      revision: null,
+    });
+
+    expect(bodies[0]).toMatchObject({ expectedHash: 'hash-0', expectedVersion: null });
+    expect(result).toEqual({ id: 'demo:echo', hash: 'hash-1', savedRevision: 1 });
+    // A read from before the version it holds is not taken up.
+    await write('hash-1', written(base, { instructions: 'y' }), filledWith(base));
+    binding.sync({ ...state, hash: 'hash-other', version: 1 });
+    expect(binding.overrides?.instructions).toBe('y');
+  });
+
   test('sends back the overrides of the other tab and the ones no tab edits, as last read', async () => {
     bureau();
     const { detail, state } = code({

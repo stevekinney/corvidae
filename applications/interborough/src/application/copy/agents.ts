@@ -933,6 +933,9 @@ export const AGENT_PAGE_COPY = {
     loadFailed: 'The access settings could not be loaded.',
     invalid: 'This agent’s file has a problem, so its access cannot be changed until it is fixed.',
     forbidden: 'You may not change this agent.',
+    /** Above the table, which shows the agent as it is now, after a change it refused (COR-3748). */
+    changedElsewhere:
+      'This agent was saved somewhere else, so your last change was not saved. The table shows its access as it is now.',
     /** The toolbar over the table (row 38l): the search, the source segments, and the allowed count. */
     toolbarLabel: 'Filter tools',
     searchLabel: 'Search tools by name',

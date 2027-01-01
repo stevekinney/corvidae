@@ -59,6 +59,8 @@
     connectionBannerPreset,
     getConnection,
   } from '~/src/application/connection.svelte.ts';
+  import { shieldPresses } from '~/src/lib/press-shield.ts';
+  import { AccessSaves } from './agent-access-save.svelte.ts';
   import { AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
   import { CONNECTION_COPY, RETRY_LABEL } from '~/src/application/copy/views.ts';
   import { restartActivity } from '~/src/application/restart/host-restart-flow.svelte.ts';
@@ -66,6 +68,8 @@
   import {
     agentFaultOf,
     getAgentCatalog,
+    getAgentDefinition,
+    getAgentOverrides,
     listAgentVersions,
     updateAgent,
     type AgentDetail,
@@ -173,7 +177,9 @@
   function refuse(fault: AgentFault): void {
     switch (fault.kind) {
       case 'stale':
-        // The row went back; the file is read again, and the table rebuilt once no write waits.
+        // The row went back; the file is read again, and the table rebuilt once no write waits. That
+        // takes the row's own line away, so the page says it above the table.
+        problem = copy.changedElsewhere;
         void queryClient.invalidateQueries({ queryKey: queryKeys.agents.definition(id) });
         void queryClient.invalidateQueries({ queryKey: queryKeys.agents.overrides(id) });
         return;
@@ -220,20 +226,34 @@
   }
 
   const requests = new OutlivingRequests();
+  const saves = new AccessSaves();
 
-  /** One row's write: the whole definition over the hash the tab holds, and what follows it. */
-  const write: AccessWriter = async (expectedHash, definition, filled) => {
+  /** One row's write: the whole definition over the state the tab holds, and what follows it. */
+  const write: AccessWriter = async (expectedHash, definition, filled, held) => {
     problem = null;
     try {
       // A code agent's change is a version of its overrides; an agent file's is a write to the file.
       const writer = overrides?.write;
-      const result =
-        writer === undefined
-          ? await updateAgent(id, expectedHash, definition, {
-              documentsRead: documents?.read,
-              fetch: requests.fetch,
-            })
-          : await writer(expectedHash, definition, filled, { fetch: requests.fetch });
+      const result = await saves.send({
+        expectedHash,
+        revision: held,
+        send: (revision) =>
+          writer === undefined
+            ? updateAgent(id, expectedHash, definition, {
+                documentsRead: documents?.read,
+                fetch: requests.fetch,
+                revision,
+              })
+            : writer(expectedHash, definition, filled, { fetch: requests.fetch, revision }),
+        read: async () => {
+          if (writer !== undefined) {
+            const { hash, version } = await getAgentOverrides(id);
+            return { hash, revision: version };
+          }
+          const { hash, savedRevision: revision } = await getAgentDefinition(id);
+          return { hash, revision };
+        },
+      });
       void queryClient.invalidateQueries({ queryKey: queryKeys.agents.overrides(id) });
       void queryClient.invalidateQueries({ queryKey: queryKeys.agents.definition(id) });
       void queryClient.invalidateQueries({ queryKey: queryKeys.agents.definitions() });
@@ -248,9 +268,54 @@
   };
 
   let form = $state<AgentAccessState | undefined>();
-  // The table is filled from the file, and filled again when the file's hash moves to one this
-  // tab did not write, once no write of its own is waiting. A refetch that answers with a hash
-  // the tab wrote, or the one it was filled from, keeps the table as it is.
+
+  // Asked only while leaving could lose a change: one write alone arrives though the page is gone.
+  const canLoseAChange = (): boolean =>
+    form?.waitsToSend === true || saves.waitsToSend || requests.canBeLost;
+  const guard = new LeaveGuard(canLoseAChange);
+  $effect(() => {
+    const stop = guard.attach();
+    return () => {
+      stop();
+      void askUntilSent(form);
+    };
+  });
+
+  /**
+   * The changes go on being sent when the tab is gone and the application isn't, as after Back to
+   * another tab of the agent. Until the last one is sent, the browser still asks before the document
+   * goes, which would end them.
+   */
+  async function askUntilSent(left: AgentAccessState | undefined): Promise<void> {
+    if (left === undefined || !left.busy) return;
+    const ask = (event: BeforeUnloadEvent): void => {
+      if (left.waitsToSend || saves.waitsToSend || requests.canBeLost) event.preventDefault();
+    };
+    window.addEventListener('beforeunload', ask);
+    await left.idle();
+    window.removeEventListener('beforeunload', ask);
+  }
+
+  // An open question ends with its cause: once every change is answered there is nothing to lose, so
+  // the page goes on to where the person was going, or stays for the line of a change that failed.
+  // This runs before the table is filled again below, which would take the failed changes with it.
+  $effect(() => {
+    if (!guard.asking || form === undefined || form.busy || guard.guarding) return;
+    const failed = form.lastChangesFailed;
+    untrack(() => {
+      shieldPresses();
+      if (failed) guard.stay();
+      else leaveForDestination();
+    });
+  });
+
+  function leaveForDestination(): void {
+    guard.leave({ keep: isAgentTabPath(id, guard.destination) });
+  }
+
+  // The table is filled from the file, and filled again when the file moves to a state this tab did
+  // not write last, once no write of its own is waiting. A refetch that answers with what the tab
+  // wrote or was filled from, or with an older read of the file, keeps the table as it is.
   $effect(() => {
     const loaded = detail;
     const offered = catalog.data;
@@ -258,10 +323,7 @@
     const waiting = form?.busy ?? false;
     if (loaded === undefined || offered === undefined || waiting) return;
     untrack(() => {
-      if (form !== undefined) {
-        if (form.hash === (loaded.hash ?? '')) return;
-        if (loaded.hash !== null && form.wrote(loaded.hash)) return;
-      }
+      if (form?.isBehind(loaded) === false) return;
       // A code agent's overrides carry no skills, so its skills stay as they are; its own tools
       // are offered again once taken away.
       spendInputText.clear();
@@ -283,10 +345,6 @@
       );
     });
   });
-
-  // Asked only while leaving could lose a change: one write alone arrives though the page is gone.
-  const guard = new LeaveGuard(() => form?.waitsToSend === true || requests.canBeLost);
-  $effect(() => guard.attach());
 
   // The toolbar: the search, the source segment, and which groups are folded.
   let typed = $state('');
@@ -732,5 +790,5 @@
   cancelLabel={copy.leave.stay}
   destructive
   onCancel={() => guard.stay()}
-  onConfirm={() => guard.leave({ keep: isAgentTabPath(id, guard.destination) })}
+  onConfirm={leaveForDestination}
 />

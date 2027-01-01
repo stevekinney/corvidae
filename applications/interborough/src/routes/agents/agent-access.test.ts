@@ -636,6 +636,163 @@ describe('leaving the tab while a change is on its way', () => {
     answer();
     await waitFor(() => expect(asksBeforeUnload()).toBe(false));
   });
+
+  /**
+   * Resolves once a press reaches the page again. For a moment after the question ends by itself
+   * none does, so that a press meant for the question hits nothing else.
+   */
+  async function pressesArrive(): Promise<void> {
+    const pressed = () =>
+      document.body.dispatchEvent(
+        new window.Event('click', { bubbles: true, cancelable: true }) as never,
+      );
+    expect(pressed()).toBe(false);
+    await waitFor(() => expect(pressed()).toBe(true));
+  }
+
+  /** The tab with one change sent and a second waiting behind it. */
+  async function withOneWaiting() {
+    landAt('/agents/researcher/access');
+    const held = holdingSaves();
+    const view = mount();
+    const box = await view.findByRole('checkbox', { name: 'Allow Triage refunds' });
+    await fireEvent.click(box);
+    await waitFor(() => expect(updatesOf(held.served)).toHaveLength(1));
+    await fireEvent.click(box);
+    return { ...held, ...view };
+  }
+
+  test('goes on asking after Back to another tab, until the last change is sent', async () => {
+    const { served, answer, unmount } = await withOneWaiting();
+    // Back shows the other tab without a question, and this one is gone while its changes wait.
+    unmount();
+    expect(asksBeforeUnload()).toBe(true);
+
+    answer();
+    await waitFor(() => expect(updatesOf(served)).toHaveLength(2));
+    expect(asksBeforeUnload()).toBe(false);
+    answer();
+  });
+
+  test('ends the question and goes on once every change is saved', async () => {
+    const { served, answer, findByRole, queryByRole } = await withOneWaiting();
+    await fireEvent.click(await findByRole('tab', { name: /^Instructions/ }));
+    await findByRole('dialog', { name: copy.leave.title });
+
+    answer();
+    await waitFor(() => expect(updatesOf(served)).toHaveLength(2));
+    // The last change is on its way, and the question waits for its answer.
+    expect(queryByRole('dialog', { name: copy.leave.title })).not.toBeNull();
+    answer();
+
+    await waitFor(() => expect(router.pathname).toBe('/agents/researcher/instructions'));
+    expect(queryByRole('dialog', { name: copy.leave.title })).toBeNull();
+    await pressesArrive();
+  });
+
+  test('ends the question and stays, with the failed change’s line, once one is not saved', async () => {
+    landAt('/agents/researcher/access');
+    const answers: PromiseWithResolvers<unknown>[] = [];
+    const served = serve({
+      [UPDATE]: () => {
+        const held = Promise.withResolvers<unknown>();
+        answers.push(held);
+        return held.promise;
+      },
+    });
+    const { findByRole, findByText, queryByRole } = mount();
+    await fireEvent.click(await findByRole('checkbox', { name: 'Allow Triage refunds' }));
+    await waitFor(() => expect(updatesOf(served)).toHaveLength(1));
+    await fireEvent.click(await findByRole('checkbox', { name: 'Allow Issue refund' }));
+    await fireEvent.click(await findByRole('tab', { name: /^Instructions/ }));
+    await findByRole('dialog', { name: copy.leave.title });
+
+    answers[0]?.resolve({ id: 'researcher', hash: 'hash-2' });
+    await waitFor(() => expect(updatesOf(served)).toHaveLength(2));
+    answers[1]?.reject(new Error('down'));
+
+    await waitFor(() =>
+      expect(queryByRole('dialog', { name: copy.leave.title }) === null).toBe(true),
+    );
+    await pressesArrive();
+    await findByText(copy.failed('Issue refund', copy.restoredAllowed), { exact: false });
+    expect(router.pathname).toBe('/agents/researcher/access');
+  });
+});
+
+describe('a change over the revision the tab holds (COR-3748)', () => {
+  const withRevision = (savedRevision: number, hash = 'hash-1', tools = ['lookup-order']) => ({
+    ...detailWith({ tools }),
+    hash,
+    savedRevision,
+  });
+
+  test('names it beside the hash, and the next change names the one the save returned', async () => {
+    landAt('/agents/researcher/access');
+    const served = serve(
+      { [UPDATE]: () => ({ id: 'researcher', hash: 'hash-2', savedRevision: 8 }) },
+      withRevision(7),
+    );
+    const { findByRole } = mount();
+    await fireEvent.click(await findByRole('checkbox', { name: 'Allow Triage refunds' }));
+    await waitFor(() => expect(updatesOf(served)).toHaveLength(1));
+    await fireEvent.click(await findByRole('checkbox', { name: 'Allow Issue refund' }));
+    await waitFor(() => expect(updatesOf(served)).toHaveLength(2));
+    expect(
+      updatesOf(served).map(({ params }) => [params['expectedHash'], params['expectedRevision']]),
+    ).toEqual([
+      ['hash-1', 7],
+      ['hash-2', 8],
+    ]);
+  });
+
+  test('is sent again over the revision as it is now when the content is the same, and shows no refusal', async () => {
+    landAt('/agents/researcher/access');
+    let revision = 7;
+    const served = serve({
+      'bureau.agents.definitions.get': () => withRevision(revision),
+      [UPDATE]: (params) => {
+        if (params['expectedRevision'] === revision) {
+          return { id: 'researcher', hash: 'hash-2', savedRevision: revision + 1 };
+        }
+        throw faults.stale('hash-1');
+      },
+    });
+    const { findByRole, queryByText, getByRole } = mount();
+    const box = await findByRole('checkbox', { name: 'Allow Triage refunds' });
+    // A reference document of the agent was edited, which gives the same content a new revision.
+    revision = 9;
+    await fireEvent.click(box);
+
+    await waitFor(() => expect(updatesOf(served)).toHaveLength(2));
+    expect(updatesOf(served).map(({ params }) => params['expectedRevision'])).toEqual([7, 9]);
+    await waitFor(() =>
+      expect(
+        getByRole('checkbox', { name: 'Allow Triage refunds' }) as HTMLInputElement,
+      ).toBeChecked(),
+    );
+    expect(queryByText(copy.changedElsewhere)).toBeNull();
+  });
+
+  test('that is refused over other content is not sent again, and the page says so', async () => {
+    landAt('/agents/researcher/access');
+    let current = withRevision(7);
+    const served = serve({
+      'bureau.agents.definitions.get': () => current,
+      [UPDATE]: () => {
+        current = withRevision(8, 'hash-9', []);
+        throw faults.stale('hash-9');
+      },
+    });
+    const { findByRole, findByText, getByRole } = mount();
+    await fireEvent.click(await findByRole('checkbox', { name: 'Allow Triage refunds' }));
+
+    await findByText(copy.changedElsewhere);
+    await waitFor(() =>
+      expect(getByRole('checkbox', { name: 'Allow Lookup order' })).not.toBeChecked(),
+    );
+    expect(updatesOf(served)).toHaveLength(1);
+  });
 });
 
 describe('guardrails and spend', () => {
@@ -1113,6 +1270,7 @@ describe('the states', () => {
     expect(call?.params).toEqual({
       id: 'assistant',
       expectedHash: 'hash-0',
+      expectedVersion: null,
       // The withdrawn tool's Asks are left out of the write: the Bureau refuses one for a tool the agent may not use.
       overrides: { tools: [] },
     });
@@ -1283,6 +1441,38 @@ describe('the state', () => {
     expect(state.wrote('hash-3')).toBe(false);
     expect(state.saves.size).toBe(0);
     expect(state.busy).toBe(false);
+  });
+
+  test('is behind a later revision, also of content it once wrote, and not behind an earlier one (COR-3748)', async () => {
+    const detail = { ...detailWith(), savedRevision: 1 };
+    const named: (number | null | undefined)[] = [];
+    const answers = [
+      { hash: 'hash-2', savedRevision: 2 },
+      { hash: 'hash-1', savedRevision: 3 },
+      { hash: 'hash-2', savedRevision: 6 },
+    ];
+    const state = AgentAccessState.from(
+      detail,
+      catalog,
+      async (_hash, _definition, _, revision) => {
+        named.push(revision);
+        return answers.shift()!;
+      },
+    );
+    if (state === undefined) throw new Error('expected a state');
+    await allow(state, 'triage-refunds', true);
+    await allow(state, 'triage-refunds', false);
+
+    expect(state.isBehind({ hash: 'hash-2', savedRevision: 2 })).toBe(false);
+    expect(state.isBehind({ hash: 'hash-2', savedRevision: 4 })).toBe(true);
+    // Without a revision the hashes decide.
+    expect(state.isBehind({ hash: 'hash-2' })).toBe(false);
+    expect(state.isBehind({ hash: 'hash-5' })).toBe(true);
+    // The same content at a later revision is taken over, and an older read of it is not.
+    expect(state.isBehind({ hash: 'hash-1', savedRevision: 5 })).toBe(false);
+    expect(state.isBehind({ hash: 'hash-1', savedRevision: 1 })).toBe(false);
+    await allow(state, 'triage-refunds', true);
+    expect(named).toEqual([1, 2, 5]);
   });
 
   test('writes a later change over the hash the earlier write returned', async () => {
