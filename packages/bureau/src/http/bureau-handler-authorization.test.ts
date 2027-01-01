@@ -1333,6 +1333,7 @@ describe('the AG-UI routes owner predicate', () => {
           mayAccess: counting,
           ownerOf: (resource) => harness.bureau.ownerOf(resource),
           hiddenModels: async () => undefined,
+          tasks: {},
         },
         { includes: async (agentName) => agentName === 'assistant' },
         {},

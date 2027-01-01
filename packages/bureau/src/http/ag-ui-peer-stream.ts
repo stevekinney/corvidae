@@ -97,6 +97,8 @@ export type PeerStreamContext = {
   readonly owner: string;
   /** Whether the caller may be told now that the run billed a plan (COR-3643). */
   readonly readsPlan: () => Promise<boolean>;
+  /** A failed run's message as the caller may read it now (COR-3671). */
+  readonly messageAsRead: (message: string) => Promise<string>;
   /** The interrupts a resume just answered, which a peer may still read as pending. */
   readonly answered: ReadonlySet<string>;
   readonly answerRows: ReadonlyArray<AnswerRow>;
@@ -639,7 +641,13 @@ async function finishPeer(
     { heldElsewhere: true },
   );
   if (context.isEnded()) return;
-  context.finish(terminalEvent(context, terminal, session, label, recordedUsage), terminal.cursor);
+  const error = errorOf(terminal.detail);
+  const failure = { ...error, message: await context.messageAsRead(error.message) };
+  if (context.isEnded()) return;
+  context.finish(
+    terminalEvent(context, terminal, session, label, recordedUsage, failure),
+    terminal.cursor,
+  );
 }
 
 function terminalEvent(
@@ -648,10 +656,10 @@ function terminalEvent(
   session: AgentSession,
   label: { readonly durable: boolean; readonly cursor?: string; readonly tripwire?: true },
   recordedUsage: TaskUsage | null,
+  { code, message }: ReturnType<typeof errorOf>,
 ): Event {
   const { threadId, runId, stampContext } = context;
   if (terminal.outcome === 'error') {
-    const { code, message } = errorOf(terminal.detail);
     return stamp({ type: EventType.RUN_ERROR, code, message }, stampContext, label);
   }
   if (terminal.outcome === 'aborted') {

@@ -1085,6 +1085,7 @@ describe('resuming a human wait', () => {
               liveBufferSize: 100,
               keepAliveMs: 1000,
               readsPlan: async () => true,
+              failureAsRead: async (_principal, _runId, message) => message,
             },
             {
               threadId,

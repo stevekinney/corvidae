@@ -6254,6 +6254,7 @@ async function constructBureau<const D extends AgentDefinitions>(
     contributorsOf: (runId) => runContributors.contributorsOf(runId),
     contributorsOfContext,
     recordRunRefusal: (runId, refusal) => tasks.noteRefusal(runId, refusal),
+    recordRunWorker: (runId, worker) => tasks.recordWorker(runId, worker),
     editorOf: async (reference) => {
       switch (reference.kind) {
         case 'agent':

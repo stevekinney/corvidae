@@ -391,6 +391,7 @@ export function createResume(context: ResumeContext) {
       // The caller's own owner is `request.owner`; `readableAs` is the owner of the thread it reads.
       viewerIsOwner: request.owner === readableAs,
       readsPlan: () => environment.readsPlan(request.principal),
+      reader: request.principal,
       replay: started ? 'beginning' : 'open-step',
       messagesSnapshot: !started,
       ...(!granted && fresh?.prelude === undefined

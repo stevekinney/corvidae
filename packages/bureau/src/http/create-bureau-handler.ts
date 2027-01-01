@@ -93,6 +93,7 @@ import { isReservedOwnerSubject } from '../owner-of-record.ts';
 import { runFailureStateOf } from '../run-failure-read.ts';
 import { readRunVerdicts } from '../run-failure-verdicts.ts';
 import type { SaysHowRunsBegin } from '../run-starter.ts';
+import type { RunWorker, RunWorkerDescription } from '../run-worker.ts';
 import { isChatOrigin } from '../task-origin.ts';
 import { type AgUiOptions, createAgUiMount } from './ag-ui-mount.ts';
 import { forA2ACallers } from './a2a-caller-view.ts';
@@ -661,6 +662,18 @@ export type BureauHandlerOptions = {
    * are not the plan's (an agent on somebody else's Worker, COR-3670) says it here.
    */
   readonly readsPlanBilling?: (principal: Principal) => Promise<boolean>;
+  /**
+   * What a caller is told of the paired Worker a run uses (COR-3671), asked at each read of the run
+   * after its own access check: the Worker by name for somebody who may know which it is, what the
+   * run waits for now, and the failure in the caller's words. `worker` is what
+   * `Bureau.recordRunWorker` stored, and `undefined` for a run on none. Omitted, or when it fails,
+   * nothing is told of the Worker, and a failure reads as it is stored.
+   */
+  readonly describeRunWorker?: (
+    principal: Principal,
+    runId: string,
+    worker: RunWorker | undefined,
+  ) => Promise<RunWorkerDescription | undefined>;
   /** Server-supplied current membership for this runtime's workspace, resolved after authentication. */
   readonly workspace?: WorkspaceMembershipOptions;
   /**
@@ -749,6 +762,7 @@ const OPTION_NAMES: ReadonlySet<string> = new Set([
   'hiddenModels',
   'readsRunRefusals',
   'readsPlanBilling',
+  'describeRunWorker',
   'workspace',
   'unauthenticatedAccess',
   'mounts',
@@ -1487,6 +1501,7 @@ export function buildBureauHandlerHost(
   hiddenModels?: BureauHandlerOptions['hiddenModels'],
   readsRunRefusals?: BureauHandlerOptions['readsRunRefusals'],
   readsPlanBilling?: BureauHandlerOptions['readsPlanBilling'],
+  describeRunWorker?: BureauHandlerOptions['describeRunWorker'],
 ): BureauHandlerHost {
   const operations = describeOperations(composeBureauOperations(contributions, effects));
   return {
@@ -1597,6 +1612,7 @@ export function buildBureauHandlerHost(
     },
     hiddenModels: async (principal) => hiddenModels?.(principal),
     ...(readsPlanBilling === undefined ? {} : { readsPlanBilling }),
+    ...(describeRunWorker === undefined ? {} : { describeRunWorker }),
     readsRunRefusals: async (principal) => {
       try {
         return (await readsRunRefusals?.(principal)) === true;
@@ -1799,6 +1815,7 @@ export function createBureauHandler(
     options.hiddenModels,
     options.readsRunRefusals,
     options.readsPlanBilling,
+    options.describeRunWorker,
   );
   const authenticate =
     options.authenticateRequest ??
@@ -1823,6 +1840,8 @@ export function createBureauHandler(
                 ownerOf: (resource) => bureau.ownerOf(resource),
                 hiddenModels: host.hiddenModels,
                 readsPlanBilling: options.readsPlanBilling,
+                tasks: bureau.internals.taskRegistry,
+                describeRunWorker: options.describeRunWorker,
               },
               createStartable(bureau, options.a2aAgents ?? [], options.hiddenModels),
               options.agUi,

@@ -3046,11 +3046,62 @@
                       }
                     ]
                   },
+                  "waiting": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "message": {
+                        "type": "string"
+                      },
+                      "reason": {
+                        "enum": [
+                          "worker-offline",
+                          "worker-busy"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "reason",
+                      "message"
+                    ],
+                    "type": "object"
+                  },
                   "wakeAt": {
                     "type": [
                       "string",
                       "null"
                     ]
+                  },
+                  "worker": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "billing": {
+                        "enum": [
+                          "api-key",
+                          "plan",
+                          "platform",
+                          "none",
+                          "unknown"
+                        ],
+                        "type": "string"
+                      },
+                      "connection": {
+                        "type": "string"
+                      },
+                      "installationId": {
+                        "type": "string"
+                      },
+                      "label": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "installationId",
+                      "label",
+                      "connection",
+                      "billing"
+                    ],
+                    "type": "object"
                   },
                   "workflow": {
                     "additionalProperties": false,
@@ -3900,11 +3951,62 @@
                 }
               ]
             },
+            "waiting": {
+              "additionalProperties": false,
+              "properties": {
+                "message": {
+                  "type": "string"
+                },
+                "reason": {
+                  "enum": [
+                    "worker-offline",
+                    "worker-busy"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "reason",
+                "message"
+              ],
+              "type": "object"
+            },
             "wakeAt": {
               "type": [
                 "string",
                 "null"
               ]
+            },
+            "worker": {
+              "additionalProperties": false,
+              "properties": {
+                "billing": {
+                  "enum": [
+                    "api-key",
+                    "plan",
+                    "platform",
+                    "none",
+                    "unknown"
+                  ],
+                  "type": "string"
+                },
+                "connection": {
+                  "type": "string"
+                },
+                "installationId": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "installationId",
+                "label",
+                "connection",
+                "billing"
+              ],
+              "type": "object"
             },
             "workflow": {
               "additionalProperties": false,
@@ -5152,11 +5254,62 @@
                     }
                   ]
                 },
+                "waiting": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "reason": {
+                      "enum": [
+                        "worker-offline",
+                        "worker-busy"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "reason",
+                    "message"
+                  ],
+                  "type": "object"
+                },
                 "wakeAt": {
                   "type": [
                     "string",
                     "null"
                   ]
+                },
+                "worker": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "billing": {
+                      "enum": [
+                        "api-key",
+                        "plan",
+                        "platform",
+                        "none",
+                        "unknown"
+                      ],
+                      "type": "string"
+                    },
+                    "connection": {
+                      "type": "string"
+                    },
+                    "installationId": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "installationId",
+                    "label",
+                    "connection",
+                    "billing"
+                  ],
+                  "type": "object"
                 },
                 "workflow": {
                   "additionalProperties": false,
@@ -6917,11 +7070,62 @@
                         }
                       ]
                     },
+                    "waiting": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "enum": [
+                            "worker-offline",
+                            "worker-busy"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "reason",
+                        "message"
+                      ],
+                      "type": "object"
+                    },
                     "wakeAt": {
                       "type": [
                         "string",
                         "null"
                       ]
+                    },
+                    "worker": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "billing": {
+                          "enum": [
+                            "api-key",
+                            "plan",
+                            "platform",
+                            "none",
+                            "unknown"
+                          ],
+                          "type": "string"
+                        },
+                        "connection": {
+                          "type": "string"
+                        },
+                        "installationId": {
+                          "type": "string"
+                        },
+                        "label": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "installationId",
+                        "label",
+                        "connection",
+                        "billing"
+                      ],
+                      "type": "object"
                     },
                     "workflow": {
                       "additionalProperties": false,

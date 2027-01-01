@@ -15,6 +15,7 @@ import { z } from 'zod';
 
 import { BILLING_SOURCES } from '@lostgradient/operative';
 import { TASK_PERSON_SURFACES } from '../../task-origin.ts';
+import { RUN_WAIT_REASONS } from '../../run-worker.ts';
 import { TASK_COST_BASES, TASK_RUNTIMES } from '../../task-usage.ts';
 
 /** Unary management operations are served over JSON-RPC HTTP only. */
@@ -227,6 +228,25 @@ export const taskViewSchema = z.object({
    * later. `null` when no step is retrying, and for a task that has ended.
    */
   retrying: z.object({ label: z.string(), attempt: z.number().int().min(2) }).nullable(),
+  /**
+   * The paired Worker the run's model steps go to (COR-3671), by the name it has now. Present only
+   * for the person who paired it: everybody else who may read the run reads only that its runtime is
+   * the customer's.
+   */
+  worker: z
+    .object({
+      installationId: z.string(),
+      label: z.string(),
+      connection: z.string(),
+      billing: z.enum(BILLING_SOURCES),
+    })
+    .optional(),
+  /**
+   * What a working run waits for its Worker for, at the time of the read (COR-3671): the Worker is
+   * away, or is there and has other work. `message` says it in the reader's words, and whether
+   * anything may have been sent. Absent when the run isn't waiting, and never stored.
+   */
+  waiting: z.object({ reason: z.enum(RUN_WAIT_REASONS), message: z.string() }).optional(),
 });
 
 /** The paging fields the list operations share. */

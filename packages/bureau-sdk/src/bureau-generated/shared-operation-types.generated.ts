@@ -158,7 +158,7 @@ export type SharedActionTypeAttemptsCreate_94e70c6b = {
     readonly workflowId: string | null;
   } | null;
 };
-export type SharedActorAgentNameAttention_e0c6ef9e = {
+export type SharedActorAgentNameAttention_3be0cdc8 = {
   readonly actor: string | null;
   readonly agentName: string | null;
   readonly attention: ReadonlyArray<'stalled' | 'looping' | 'overspending'>;
@@ -199,7 +199,9 @@ export type SharedActorAgentNameAttention_e0c6ef9e = {
   readonly statusMessage: string | null;
   readonly updatedAt: string;
   readonly usage: SharedBillingCompletionTokensC_8d1ca05d | null;
+  readonly waiting?: SharedMessageReason_616d98e7;
   readonly wakeAt: string | null;
+  readonly worker?: SharedBillingConnectionInstall_3821abd8;
   readonly workflow: SharedAwaitingSignalScheduleId_0d425163;
 };
 export type SharedAdmissionSequenceAdmitte_e74023ec = {
@@ -529,6 +531,12 @@ export type SharedBillingCompletionTokensC_8d1ca05d = {
   readonly runtime?: 'local' | 'hosted' | 'customer-managed';
   readonly tokensUnstated?: true;
   readonly totalTokens: number;
+};
+export type SharedBillingConnectionInstall_3821abd8 = {
+  readonly billing: 'api-key' | 'plan' | 'platform' | 'none' | 'unknown';
+  readonly connection: string;
+  readonly installationId: string;
+  readonly label: string;
 };
 type SharedBillingInstallation_92625e10 = {
   readonly billing: 'api-key' | 'plan';
@@ -938,6 +946,10 @@ export type SharedMaximumAttemptsMaximumTo_703052e7 = {
   readonly maximumTotalTokens: number | null;
 };
 export type SharedMessagePath_da49cd77 = { readonly message: string; readonly path: string };
+export type SharedMessageReason_616d98e7 = {
+  readonly message: string;
+  readonly reason: 'worker-offline' | 'worker-busy';
+};
 export type SharedNameVersion_ad3a242e = { readonly name: string; readonly version: string };
 export type SharedOutcomeReason_1cc511c4 = {
   readonly outcome: 'unsupported-capability';

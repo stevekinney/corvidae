@@ -42,6 +42,7 @@ import {
 import { z } from 'zod';
 
 import { DURABLE_HISTORY_GAP_KIND } from '../../durable-event-history.ts';
+import { failureAsRead, type RunWorkerReaderHost } from '../../run-worker.ts';
 import { SCHEDULE_FIRE_SETTLED_EVENT_KIND } from '../../schedule-fire-settled-event.ts';
 import {
   bearsSettlement,
@@ -390,10 +391,27 @@ export type BureauTaskEventsOperationHost = BureauOwnershipHost & {
   readonly reviewedRunState?: (
     runId: string,
   ) => Promise<import('../../reviewed-provenance').ReviewedProvenanceState>;
-  readonly tasks: Pick<TaskRegistry, 'get' | 'ownerOf' | 'record' | 'onSettled' | 'onChanged'>;
+  readonly tasks: Pick<TaskRegistry, 'get' | 'ownerOf' | 'record' | 'onSettled' | 'onChanged'> &
+    Partial<Pick<TaskRegistry, 'workerOf'>>;
+  readonly describeRunWorker?: RunWorkerReaderHost['describeRunWorker'];
   readonly taskHistory: Pick<BureauTasks, 'events' | 'subscribeEvents'>;
   readonly runtime?: Pick<RuntimeServices, 'identifiers' | 'clock'>;
 };
+
+/** What is left of `queue`, each element with its message as the subscriber reads it. */
+async function* elementsAsRead(
+  queue: { next(): Promise<{ done: true } | { done: false; value: TaskEvent }> },
+  messageAsRead: (message: string | null) => Promise<string | null>,
+): AsyncGenerator<TaskEvent> {
+  for (;;) {
+    const next = await queue.next();
+    if (next.done) return;
+    const element = next.value;
+    yield 'message' in element && element.status === 'failed'
+      ? { ...element, message: await messageAsRead(element.message) }
+      : element;
+  }
+}
 
 const tasksEventsInput = z.object({
   taskId: z.string().min(1).describe('The identifier of the task whose lifecycle to follow.'),
@@ -437,6 +455,7 @@ function followScheduleFire(
   record: TaskRecord | undefined,
   fromCursor: string | undefined,
   runtime: Pick<RuntimeServices, 'identifiers' | 'clock'>,
+  messageAsRead: (message: string | null) => Promise<string | null>,
 ) {
   const queue = createQueue<TaskEvent>();
   const artifactOf = (settled: TaskRecord['settled']) =>
@@ -580,15 +599,7 @@ function followScheduleFire(
         );
         await readAgain();
       })().catch((error: unknown) => queue.fail(error));
-      return {
-        async *[Symbol.asyncIterator]() {
-          for (;;) {
-            const next = await queue.next();
-            if (next.done) return;
-            yield next.value;
-          }
-        },
-      };
+      return elementsAsRead(queue, messageAsRead);
     },
     {
       close: () => {
@@ -720,6 +731,9 @@ export const tasksEventsOperation = defineOperation<
     }
     const task = await host.tasks.get(taskId);
     if (task === undefined) throw resourceNotFound('task', taskId);
+    // Asked as each failure is told, because what the caller may read can change while they follow.
+    const messageAsRead = (message: string | null) =>
+      failureAsRead(host, principal, taskId, message);
     const stored = await host.tasks.record(taskId);
     // A schedule fire is not a catalog task, though it may have no incarnation yet, and it is not
     // a session run, though it may have one: it has its own stream.
@@ -731,6 +745,7 @@ export const tasksEventsOperation = defineOperation<
         stored,
         input.fromCursor,
         host.runtime ?? createDefaultRuntimeServices(),
+        messageAsRead,
       );
     }
     const catalog = stored?.incarnation === '';
@@ -869,15 +884,7 @@ export const tasksEventsOperation = defineOperation<
         void pump(() => queue.afterDelivered(replayComplete)).catch((error: unknown) =>
           queue.fail(error),
         );
-        return {
-          async *[Symbol.asyncIterator]() {
-            for (;;) {
-              const next = await queue.next();
-              if (next.done) return;
-              yield next.value;
-            }
-          },
-        };
+        return elementsAsRead(queue, messageAsRead);
       },
       {
         close: () => {
