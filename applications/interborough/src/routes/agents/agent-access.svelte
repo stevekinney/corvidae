@@ -49,7 +49,7 @@
   } from '@lostgradient/cinder';
   import { Check } from '@lucide/svelte';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import { tick, untrack } from 'svelte';
+  import { untrack } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 
@@ -280,18 +280,14 @@
     if (!guard.asking || form === undefined || form.busy || guard.guarding) return;
     const failed = form.lastChangesFailed;
     untrack(() => {
+      const seen = document.querySelector('dialog[open]') !== null;
       endedByItself = { failed, letPressesThrough: shieldPresses() };
       if (failed) guard.stay();
       else leaveForDestination();
-      void endUnseen();
+      // A question that was not on the screen yet has no closing movement to wait for.
+      if (!seen) questionGone();
     });
   });
-
-  /** A question that was not on the screen yet has no closing movement to wait for. */
-  async function endUnseen(): Promise<void> {
-    await tick();
-    if (document.querySelector('dialog[open]') === null) questionGone();
-  }
 
   /** The question the page ended by itself, until it is gone from the screen. */
   let endedByItself: { failed: boolean; letPressesThrough: () => void } | undefined;

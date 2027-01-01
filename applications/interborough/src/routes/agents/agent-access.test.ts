@@ -776,7 +776,7 @@ describe('a change over the revision the tab holds (COR-3748)', () => {
     await fireEvent.click(getByRole('checkbox', { name: 'Allow Triage refunds' }));
     await waitFor(() => expect(updatesOf(served)).toHaveLength(2));
     expect(updatesOf(served).map(({ params }) => params['expectedRevision'])).toEqual([7, 9]);
-    await waitFor(() => expect(queryByText(copy.changedElsewhere)).toBeNull());
+    await waitFor(() => expect(queryByText(copy.changedElsewhere) === null).toBe(true));
     expect(getByRole('checkbox', { name: 'Allow Triage refunds' })).toBeChecked();
   });
 
@@ -831,14 +831,16 @@ describe('a change over the revision the tab holds (COR-3748)', () => {
     expect(reason.closest('[data-failed]')?.getAttribute('data-failed')).toBe('issue-refund');
     await waitFor(() => expect(container.querySelectorAll('[data-failed]')).toHaveLength(1));
     await fireEvent.click(await findByRole('checkbox', { name: 'Allow Lookup order' }));
-    await waitFor(() => expect(queryByText(copy.changesElsewhere)).toBeNull());
+    await waitFor(() => expect(queryByText(copy.changesElsewhere) === null).toBe(true));
   });
 
   test('says above the table why a change went back while its row is not shown', async () => {
     const { container, answer, findByRole, findByText } = await withTwoRefused();
     const search = await findByRole('searchbox');
     await fireEvent.input(search, { target: { value: 'lookup' } });
-    await waitFor(() => expect(container.querySelector('[data-tool="issue-refund"]')).toBeNull());
+    await waitFor(() =>
+      expect(container.querySelector('[data-tool="issue-refund"]') === null).toBe(true),
+    );
     answer.resolve();
 
     const reason = await findByText(copy.changesElsewhere);

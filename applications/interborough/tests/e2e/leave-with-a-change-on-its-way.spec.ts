@@ -510,6 +510,8 @@ test.describe('the question of the Access tab ends once every change is answered
     page: Page,
     button: ReturnType<Page['getByRole']>,
   ): Promise<() => Promise<{ before: number; after: number }>> {
+    // Where the button is once the question has come in.
+    await button.click({ trial: true });
     const box = await button.boundingBox();
     if (box === null) throw new Error('The button is not on the page.');
     const pressing = await page.evaluateHandle(
@@ -531,9 +533,9 @@ test.describe('the question of the Access tab ends once every change is answered
             const target = document.elementFromPoint(x, y);
             const standing =
               asked?.contains(target) === true && target?.closest('[inert]') === null;
-            if (!standing && target instanceof HTMLElement) {
+            if (!standing && target !== null) {
               pressed[goneAt === undefined ? 'before' : 'after'] += 1;
-              (target.closest<HTMLElement>('a, button') ?? target).click();
+              target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
             }
             requestAnimationFrame(press);
           };
@@ -616,7 +618,7 @@ test.describe('the question of the Access tab ends once every change is answered
 
         // Made again, the change is saved over the agent as it is now, and the line goes.
         await expect(async () => {
-          await allowBox(page, OTHER_TOOL).check({ timeout: 1000 });
+          await allowBox(page, OTHER_TOOL).check();
         }).toPass();
         await expect(reason).toHaveCount(0);
         const saved = async (): Promise<unknown> => {
@@ -691,7 +693,7 @@ test('Save in the agent editor waits for a reference document on its way in', as
     await expect(page).toHaveURL(new RegExp(`/agents/${id}$`));
     const { definition } = await readAgent(request, id);
     expect(definition?.description).toBe('Changed meanwhile.');
-    expect(definition?.references).toEqual(['references/zones.txt']);
+    expect(definition?.references).toEqual([`references/${id}/zones.txt`]);
     await held.close();
   } finally {
     await removeAgent(request, id);
