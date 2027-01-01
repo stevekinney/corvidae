@@ -18,6 +18,7 @@ export function shieldPresses(): void {
   };
   const types = [...POINTER_EVENTS, 'keydown', 'keyup'];
   for (const type of types) window.addEventListener(type, swallow, { capture: true });
+  // poll-reason: timer
   setTimeout(() => {
     for (const type of types) window.removeEventListener(type, swallow, { capture: true });
   }, PRESS_SHIELD_MILLISECONDS);

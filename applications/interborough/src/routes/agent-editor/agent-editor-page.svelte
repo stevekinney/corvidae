@@ -553,24 +553,32 @@
     saveRequest?.abort();
   }
 
+  /** The read of the agent after a document was added, which a save needs to name that document. */
+  let addedReference: Promise<void> | undefined;
+
+  function send(form: AgentEditorState, signal: AbortSignal): Promise<{ readonly id: string }> {
+    const options = { signal, documentsRead: documents.read };
+    if (form.mode === 'create') {
+      return createAgent(form.identifier, form.toDefinition(), options, form.copyOf);
+    }
+    if (stagedIdentifier !== null && stagedIdentifier !== form.identifier) {
+      return renameAgent(
+        form.identifier,
+        stagedIdentifier,
+        form.hash ?? '',
+        options,
+        form.toDefinition(),
+      ).then((result) => ({ id: result.to }));
+    }
+    return updateAgent(form.identifier, form.hash ?? '', form.toDefinition(), options);
+  }
+
   const save = createMutation(() => ({
     mutationFn: (form: AgentEditorState) => {
-      const request = new AbortController();
-      saveRequest = request;
-      const options = { signal: request.signal, documentsRead: documents.read };
-      if (form.mode === 'create') {
-        return createAgent(form.identifier, form.toDefinition(), options, form.copyOf);
-      }
-      if (stagedIdentifier !== null && stagedIdentifier !== form.identifier) {
-        return renameAgent(
-          form.identifier,
-          stagedIdentifier,
-          form.hash ?? '',
-          options,
-          form.toDefinition(),
-        ).then((result) => ({ id: result.to }));
-      }
-      return updateAgent(form.identifier, form.hash ?? '', form.toDefinition(), options);
+      const { signal } = (saveRequest = new AbortController());
+      return addedReference === undefined
+        ? send(form, signal)
+        : addedReference.then(() => send(form, signal));
     },
     onMutate: () => {
       failure = null;
@@ -717,8 +725,11 @@
       arrivingReference = null;
       if (editor === subject) {
         subject.addReference(result.path, result.hash);
-        const read = await readAgain(subject.identifier);
-        if (read !== undefined) documents.add(result.path, content, read);
+        addedReference = readAgain(subject.identifier).then((read) => {
+          if (read !== undefined) documents.add(result.path, content, read);
+        });
+        await addedReference;
+        addedReference = undefined;
       }
       wasWritten();
     },
