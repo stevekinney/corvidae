@@ -2,7 +2,8 @@
  * The suite fails a test whose page reports an error (COR-1643): a console error, an uncaught
  * exception, or a request that dies. Each case here makes the page report one, and expects the
  * fixture in `fixtures.ts` to fail the test for it (`test.fail`), so a change that stops the fixture
- * collecting turns a passing test into a failing one. The last two show what it lets through.
+ * collecting turns a passing test into a failing one. The last two show what it lets through. One
+ * case is of the fixture that keeps a request from being lost when a test removes a route.
  */
 import { EventEmitter } from 'node:events';
 
@@ -103,6 +104,38 @@ async function openInertDocument(page: Page): Promise<void> {
   );
   await page.goto('/__inert-document__');
 }
+
+/**
+ * Without `keepInterception` Chromium holds some of these requests for ever, in nearly every round
+ * (COR-3742): the page sends them while the test removes the last route, which matches none of them.
+ */
+test('a request the page sends while the test removes its last route is answered', async ({
+  page,
+}) => {
+  await openInertDocument(page);
+  await page.unroute('**/__inert-document__');
+  for (let round = 0; round < 10; round += 1) {
+    await page.route('**/never-requested', (route) => route.fallback());
+    await page.evaluate(() => {
+      const requests = { sent: 0, answered: 0 };
+      Object.assign(window, { requests });
+      const send = (): void => {
+        for (let index = 0; index < 3; index += 1) {
+          requests.sent += 1;
+          void fetch('/bureau/v1/health').then(() => (requests.answered += 1));
+        }
+        if (requests.sent < 90) setTimeout(send, 0);
+      };
+      send();
+    });
+    await page.unroute('**/never-requested');
+    await expect
+      .poll(() => page.evaluate(() => Reflect.get(window, 'requests')), {
+        message: `round ${String(round)}: every request the page sent is answered`,
+      })
+      .toEqual({ sent: 90, answered: 90 });
+  }
+});
 
 test.describe('an offline window the test opens on purpose', () => {
   test('covers every request that lands in it, however many', async ({
