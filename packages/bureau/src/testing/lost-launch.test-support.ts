@@ -193,7 +193,7 @@ export function describeLostLaunch(
       /** The host is gone: it writes nothing any more. */
       async stop() {
         stopping.leave();
-        await store.comeBack();
+        if (store.away()) await store.comeBack();
       },
       /** The host is gone once it has made the write `after` names. */
       stopAfter: (after: (written: string) => boolean) => stopping.leaveAfter(after),
