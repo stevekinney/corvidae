@@ -41,6 +41,45 @@
     overflow-y: auto;
   }
 
+  /* Several slides asked for do not all fit a narrow row, where each stays 16rem wide. The nth is
+     out of view up to n - 1 slides and their gaps, 16.75rem each with the gap a row has by itself,
+     and then has no say in the height either. The pixel is the one the script allows a slide before
+     it counts as in view. */
+  @container (inline-size <= calc(33.5rem + 1px)) {
+    .cinder-carousel__slide[data-cinder-served-place='3'] {
+      contain: size;
+      overflow-y: auto;
+    }
+  }
+
+  @container (inline-size <= calc(50.25rem + 1px)) {
+    .cinder-carousel__slide[data-cinder-served-place='4'] {
+      contain: size;
+      overflow-y: auto;
+    }
+  }
+
+  @container (inline-size <= calc(67rem + 1px)) {
+    .cinder-carousel__slide[data-cinder-served-place='5'] {
+      contain: size;
+      overflow-y: auto;
+    }
+  }
+
+  @container (inline-size <= calc(83.75rem + 1px)) {
+    .cinder-carousel__slide[data-cinder-served-place='6'] {
+      contain: size;
+      overflow-y: auto;
+    }
+  }
+
+  @container (inline-size <= calc(100.5rem + 1px)) {
+    .cinder-carousel__slide[data-cinder-served-place='7'] {
+      contain: size;
+      overflow-y: auto;
+    }
+  }
+
   /* A slide that scrolls can take the focus. Its ring sits inside its edge, which the row clips
      to. */
   .cinder-carousel__slide:focus-visible {
@@ -62,7 +101,8 @@
       cursor: grab;
     }
 
-    .cinder-carousel__viewport[data-cinder-dragging] {
+    /* Not through the glide after a drag, when nothing is held. */
+    .cinder-carousel__viewport[data-cinder-dragging]:not([data-cinder-gliding]) {
       cursor: grabbing;
     }
   }
@@ -74,7 +114,7 @@
     }
 
     :root:is([data-cinder-reduced-motion='false'], [data-reduced-motion='off'])
-      .cinder-carousel__viewport[data-cinder-dragging] {
+      .cinder-carousel__viewport[data-cinder-dragging]:not([data-cinder-gliding]) {
       cursor: grabbing;
     }
   }
@@ -92,15 +132,12 @@
     scroll-snap-align: center;
   }
 
-  /* One pixel, not none: Firefox leaves a box with no area out of the scrollable width, and a
-     drag would then have nowhere to go. */
+  /* A slide out of view keeps its place and is as tall as the row, but has no say in that height. It
+     is still painted, so a scroll that brings it into view before the script hears of it shows no
+     blank box. */
   .cinder-carousel__slide[data-cinder-collapsed] {
-    block-size: 1px;
-    min-block-size: 0;
-    padding-block: 0;
-    overflow: hidden;
-    /* The pixel would show the top edge of bordered content as a line. */
-    visibility: hidden;
+    contain: size;
+    overflow: clip;
   }
 
   .cinder-carousel__link {

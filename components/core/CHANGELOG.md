@@ -18,6 +18,16 @@
 
 - A `SignInForm`'s `wait` error without a `retryAt` says "Wait a while, then try again.", with no claim of too many tries, because a server also sends it for other reasons. With a time the message is unchanged.
 
+- The children of a `Modal`'s or `Drawer`'s body sit 16px apart, where they touched, so a row of buttons no longer sits against the copy above it. A chromeless `Modal` keeps no spacing, and a margin the page sets on a child wins.
+
+- In development, an open `Modal` whose body ends in a row of two or more buttons, with no `footer`, says in the console to use `footer` or `ConfirmDialog`.
+
+- The buttons of a centered `Modal` are 20px from its bottom edge, as they are from its side, where they were 12px. A docked phone sheet is unchanged.
+
+- A `GroupedList` directly in a `Drawer` with `modal={false}` has equal room at both sides.
+
+- `ToolPicker` has `itemNounSingular`, for a count of one ("1 tool"). A group nothing can be chosen from shows its `note` without a count. Its title, search field and checkboxes line up with its buttons.
+
 ## 0.44.1
 
 - Breaking: a `Popover` with a `trigger` snippet and without the new `lazy` prop keeps its panel in the server HTML, in a closed native popover, and no longer portals it: the panel stays where it is written, renders its content while closed, cannot sit in a paragraph, and docks to the bottom edge on a phone instead of opening a `Drawer`. `portalScopeClass` does not apply to it. Spread the snippet's new argument on the button (`{#snippet trigger(attributes)}`) and it opens on a page that is never hydrated. Pass `lazy` for the behavior of 0.44. `Citation` does, so its sources cannot be opened without a script.
@@ -44,7 +54,7 @@
 - Breaking: a running `Carousel` with `slidesPerView="auto"` no longer collapses or makes `inert` the slides beyond the current one, so the slides in view stay in view and the row keeps the height of its tallest slide.
 - A `SchemaForm` shows and sends what was answered before its script arrived (text, numbers, durations, checkboxes, switches, menus, tags and JSON), leaves the text and cursor of a field still being typed in alone, and its Submit stays disabled after a reload until it is ready. A validator that cannot load says to reload the page, not "Invalid JSON Schema".
 - Breaking: `name` has no effect on a single-choice `SegmentedControl` whose `variant` is `navigation` or `tablist`. A named `tablist` no longer renders a hidden input or submits.
-- A mouse click on a link, button or disclosure works inside a `Carousel` slide and a `ScrollArea` with `dragToScroll`, where the scroller took every click. A press is captured only once it has moved far enough to drag, and a drag no longer depends on `movementX`. A collapsed `Carousel` slide is one pixel tall, so Firefox keeps it in the scrollable width.
+- A mouse click on a link, button or disclosure works inside a `Carousel` slide and a `ScrollArea` with `dragToScroll`, where the scroller took every click. A press is captured only once it has moved far enough to drag, and a drag no longer depends on `movementX`.
 - Inside a `SchemaForm`, `NumberInput` and `DurationField` call `onValueChange` with an answer given before mount. On their own they still do not.
 - A press on anything `draggable="true"`, a range input, audio or video stays with it inside a `Carousel` or a `ScrollArea` with `dragToScroll`.
 - Inside a `Carousel` or a dragging `ScrollArea`, a widget that takes the pointer keeps the drag (`ImageCompare`, `ColorPicker`, `ZoomPanViewer`, a `DataGrid` column resize, a page's own slider). A press that stops a flicked row lets it finish. Right to left, Next, Previous and the page buttons of a `Carousel` line slides up by their right edges, so Next moves one slide with several in view, and a centered slide is centered. A slide far out of view no longer changes the row's height during a drag.
@@ -52,6 +62,9 @@
 - A blank date `Input` is served with no `value` attribute, so a date half typed before hydration keeps its segments, in a `SchemaForm` and outside one. After Back a `SchemaForm` sends a duration whose unit was changed.
 - A `TagInput` that has focus as it hydrates keeps what was typed as a draft, where it made a tag of a half-typed word.
 - Focus shows on a `SegmentedControl`'s chosen disabled option and, in forced colors, on an unchosen one.
+- A mouse drag in a `Carousel` goes to the slide nearest to where it is let go, and at least one on, where a drag was thrown on by its speed, often to the end of the row and back again. A drag of under 10 pixels goes back. The slide it goes to is current, and can be used, from the release on, and a second drag counts from there. A press on the row while it moves by itself, after Next or a page button, holds it there until it is let go. `ScrollArea` is thrown as before.
+- Breaking: every `Carousel` slide in view is drawn, also beside a centered or the last slide and through a drag, and a slide fully in view beside the last can be used: with `slidesPerView` above 1 the `slide` snippet's `active` is true for it. A slide out of view no longer changes the row's height at rest. A slide with `data-cinder-collapsed` is as tall as the row and painted, where it was hidden and one pixel tall.
+- The current page button of a `Carousel` names the slide at rest after a scroll by arrow key or script, and in a centered `Carousel` still on its first slide.
 - A `SignInForm` that mounts with an error puts focus on the field the error belongs to, the recovery code included, or on its alert when no field takes the error, at the code step too. A served form, with an error or without, takes focus as it hydrates only when nothing else on the page has it, the code step's field included. A form the running page adds always takes it, and an error given to a mounted form moves no focus. The alert has `tabindex="-1"`, in server HTML too.
 - A `SignInForm` given an error name outside its types draws no message, and one given such a purpose uses the words for signing in.
 - The READMEs of `SignInForm`, `PasskeyList` and `SessionList` name what the server checks: who an `id` belongs to, what a code was sent for, and which site and browser started a request.

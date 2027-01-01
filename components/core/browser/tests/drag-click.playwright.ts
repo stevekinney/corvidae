@@ -335,14 +335,13 @@ test("a slide's own button takes the first click after a drag has settled", asyn
   await expect(page.getByTestId('clicked')).toContainText('one ');
 });
 
-test('a collapsed slide beside a centered one is not seen', async ({ page }) => {
+test('a slide partly in view beside a centered one is drawn', async ({ page }) => {
   const carousel = page.getByTestId('centred-pair');
   await carousel.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(carousel.locator('[aria-current="true"]')).toHaveAccessibleName('Go to Slide 2');
-  // Its content has a border, which one pixel of height would show as a line.
   const before = carousel.locator('.cinder-carousel__slide').nth(0);
-  await expect(before).toHaveAttribute('data-cinder-collapsed', '');
-  await expect(before).toBeHidden();
+  await expect(before).not.toHaveAttribute('data-cinder-collapsed');
+  await expect(before).toBeVisible();
 });
 
 test('a tall slide far away leaves the height alone through a drag', async ({ page }) => {
