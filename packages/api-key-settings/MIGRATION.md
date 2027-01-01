@@ -1,5 +1,21 @@
 # Migration
 
+## 0.4.0
+
+Give each target a name people can read. `targets` may now return a `label` beside `subject` and `scopes`, such as `{ subject: 'svc_7f3a', label: 'Repair shop', scopes: ['equipment:read'] }`. The page shows the label in the form and the list. A target without a label still shows its subject.
+
+Handle `Forbidden`. A call the caller may not make now answers with the `Forbidden` fault (`error.data.weftCode` is `Forbidden`, JSON-RPC code `-32011`), where it used to answer `EngineFailure`. Change any client that looked for the old code. Your policies and your key service can keep throwing `new Error('Forbidden')`. A key that doesn't exist and a key of a target the caller may not manage get the same answer. A write your `guardWrite` refuses is still a plain HTTP 403.
+
+Send at least one scope to `api.keys.issue`. An empty `scopes` list is now refused with `InvalidParams`. Keys issued earlier without a scope stay listed, and can still be rotated and revoked.
+
+Update tests that read the page:
+
+- "Dismiss" is now "Close and discard the secret".
+- The new secret's region is named "New API key: " and the key's label.
+- The row buttons are named for their key, such as "Rotate sync" and "Revoke sync".
+- A row no longer shows the full key ID. It's under "Key ID" in the row.
+- The list has a visible "Issued keys" heading, and a key that was never used says "Never" beside "Last used".
+
 ## 0.3.0
 
 Update `@lostgradient/api-key-settings` to 0.3.0 and `@lostgradient/credentials` to 0.8.0 or later together, in the application that creates the key service. Revoke and rotate call `find` on the service your host passes as `keys`, and Credentials has it from 0.8.0.
