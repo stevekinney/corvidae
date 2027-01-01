@@ -138,6 +138,73 @@ describe('native scrollend (Tier 2 progressive enhancement)', () => {
     }
   });
 
+  // While a finger is on the row nothing settles it, so nothing scrolls it to a slide under the
+  // finger, and nothing is left unsettled once the finger is gone.
+  test.each([
+    ['that the browser took', ['pointercancel'], 'touchend'],
+    ['under which a scroll ended', ['scroll', 'scrollend'], 'pointerup'],
+  ] as const)('a finger %s settles the row when it lifts', async (_name, meanwhile, lift) => {
+    jest.useFakeTimers();
+    const restoreScrollEndSupport = installScrollEndSupport();
+    try {
+      const { container } = render(Carousel, { slides });
+      const viewport = requiredInstance(
+        container.querySelector('.cinder-carousel__viewport'),
+        HTMLElement,
+      );
+      const touched = requiredInstance(viewport.children[0], HTMLElement);
+      const neighbor = requiredInstance(viewport.children[1], HTMLElement);
+      const send = (type: string) =>
+        type.startsWith('pointer')
+          ? touched.dispatchEvent(
+              new PointerEvent(type, { pointerId: 64, pointerType: 'touch', bubbles: true }),
+            )
+          : (type === 'touchend' ? touched : viewport).dispatchEvent(
+              new window.Event(type, { bubbles: type === 'touchend' }),
+            );
+
+      send('pointerdown');
+      for (const type of meanwhile) send(type);
+      jest.advanceTimersByTime(1000);
+      await tick();
+      expect(neighbor.hasAttribute('data-cinder-collapsed')).toBe(false);
+
+      send(lift);
+      jest.advanceTimersByTime(100);
+      await tick();
+      expect(neighbor.hasAttribute('data-cinder-collapsed')).toBe(true);
+    } finally {
+      restoreScrollEndSupport();
+    }
+  });
+
+  test('a cancelled gesture that does scroll settles as the scroll ends, and not before', async () => {
+    jest.useFakeTimers();
+    const restoreScrollEndSupport = installScrollEndSupport();
+    try {
+      const { container } = render(Carousel, { slides });
+      const viewport = requiredInstance(
+        container.querySelector('.cinder-carousel__viewport'),
+        HTMLElement,
+      );
+      const neighbor = requiredInstance(viewport.children[1], HTMLElement);
+      const pen = { pointerId: 65, pointerType: 'pen', bubbles: true };
+      viewport.dispatchEvent(new PointerEvent('pointerdown', pen));
+      viewport.dispatchEvent(new PointerEvent('pointercancel', pen));
+      jest.advanceTimersByTime(50);
+      viewport.dispatchEvent(new window.Event('scroll'));
+      jest.advanceTimersByTime(1000);
+      await tick();
+      expect(neighbor.hasAttribute('data-cinder-collapsed')).toBe(false);
+
+      viewport.dispatchEvent(new window.Event('scrollend'));
+      await tick();
+      expect(neighbor.hasAttribute('data-cinder-collapsed')).toBe(true);
+    } finally {
+      restoreScrollEndSupport();
+    }
+  });
+
   test('a cancelled gesture with no resulting scroll still settles when scrollend is supported', async () => {
     // A `pointercancel` with zero scroll delta never produces a `scroll`
     // event, so `scrollend` can never fire for it either — deferring
