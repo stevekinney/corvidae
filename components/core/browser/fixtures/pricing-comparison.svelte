@@ -17,6 +17,12 @@
   ];
 </script>
 
-<div style="padding: var(--cinder-space-4);">
+<div class="fixture">
   <PricingComparison caption="Feature comparison of the Starter and Team plans" {tiers} {groups} />
 </div>
+
+<style>
+  .fixture {
+    padding: var(--cinder-space-4);
+  }
+</style>
