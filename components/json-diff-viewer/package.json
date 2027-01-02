@@ -30,6 +30,7 @@
   },
   "dependencies": {
     "@lostgradient/button": "workspace:*",
+    "@lostgradient/disclosure-trigger": "workspace:*",
     "@lostgradient/empty-state": "workspace:*",
     "@lostgradient/foundation": "workspace:*",
     "@lucide/svelte": "catalog:",

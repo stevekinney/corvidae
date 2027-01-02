@@ -38,6 +38,7 @@
     "@lostgradient/button": "workspace:*",
     "@lostgradient/code-editor": "workspace:*",
     "@lostgradient/foundation": "workspace:*",
+    "@lostgradient/tooltip": "workspace:*",
     "@lucide/svelte": "catalog:",
     "svelte": "catalog:"
   },

@@ -8,7 +8,7 @@ Complete this record before merge. Automated checks can detect malformed APIs, m
 - Review outcome: Pending. The design-reviewer verdict has not been recorded yet.
 - Nearest neighbours: JsonViewer, SourceDiffViewer.
 - Why this component exists: JsonViewer shows one value and SourceDiffViewer diffs text, so neither answers which key or index of two JSON values changed. Run comparison needs that answer, and the panel and the page share one component.
-- Findings and resolutions: Each row leads with a symbol (`+`, `-`, `~`, `=`) beside its tint, and a changed entry reads `before → after` on one line. A value that changes type is a removed row and an added row, never a change.
+- Findings and resolutions: Each row leads with a symbol (`+`, `-`, `~`, `=`) beside its tint, and a changed entry labels its old and new values in reading order. A value that changes type is a removed row and an added row, never a change.
 
 ## Novel interaction accessibility review
 

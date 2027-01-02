@@ -304,7 +304,7 @@
     style={['cinder-code-editor', ...(host ? [host.classPrefix] : [])]
       .map(
         (prefix) =>
-          `--_${prefix}-rows: ${rows}; --_${prefix}-gutter-digits: ${Math.max(2, String(lineCount).length)};`,
+          `--_${prefix}-rows: ${rows}; --_${prefix}-gutter-digits: ${String(lineCount).length};`,
       )
       .join(' ')}
   >

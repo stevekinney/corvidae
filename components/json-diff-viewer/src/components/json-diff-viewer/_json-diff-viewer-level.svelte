@@ -13,6 +13,7 @@
   import ChevronUp from '@lucide/svelte/icons/chevron-up';
   import Self from './_json-diff-viewer-level.svelte';
   import Button from '@lostgradient/button/components/button/button.svelte';
+  import DisclosureTrigger from '@lostgradient/disclosure-trigger/components/disclosure-trigger/disclosure-trigger.svelte';
   import { formatNumber } from '@lostgradient/foundation/utilities/format-number.ts';
   import {
     JSON_DIFF_PAGE_SIZE,
@@ -54,7 +55,6 @@
 
   function valueText(entry: JsonDiffEntry): string {
     if (entry.kind === 'added') return entry.after ?? '';
-    if (entry.kind === 'changed') return `${entry.before ?? ''} → ${entry.after ?? ''}`;
     return entry.before ?? '';
   }
 
@@ -127,21 +127,13 @@
   {/if}
   {#if level.unchanged.length > 0}
     <li class="cinder-json-diff-viewer__control">
-      <Button
-        variant="link"
-        size="xs"
+      <DisclosureTrigger
         class="cinder-json-diff-viewer__button"
-        aria-expanded={unchangedOpen}
+        open={unchangedOpen}
         onclick={() => (unchangedOpen = !unchangedOpen)}
       >
         {unchangedControlLabel}
-        {#snippet trailingIcon()}
-          {#if unchangedOpen}<ChevronUp size={12} strokeWidth={2} />{:else}<ChevronDown
-              size={12}
-              strokeWidth={2}
-            />{/if}
-        {/snippet}
-      </Button>
+      </DisclosureTrigger>
     </li>
     {#if unchangedOpen}
       {#each visibleUnchanged as entry (entry.id)}
@@ -200,6 +192,11 @@
       {/if}
     {:else if entry.children}
       <Self level={entry.children} />
+    {:else if entry.kind === 'changed'}
+      <span class="cinder-json-diff-viewer__value cinder-json-diff-viewer__comparison">
+        <span class="cinder-json-diff-viewer__before">Old: {entry.before ?? ''}</span>{' '}
+        <span class="cinder-json-diff-viewer__after">New: {entry.after ?? ''}</span>
+      </span>
     {:else}
       <span class="cinder-json-diff-viewer__value">{valueText(entry)}</span>
     {/if}

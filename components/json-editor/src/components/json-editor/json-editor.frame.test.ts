@@ -24,3 +24,13 @@ test('a line the caller marks turns the frame red, wherever in the document it i
 
   expect(view.container.querySelector('.cinder-json-editor__input--invalid')).not.toBeNull();
 });
+
+test('a valid status and the format action stay named while their labels are compact', () => {
+  const view = render(JsonEditor, { id: 'payload', label: 'Payload', value: '{"ok":true}' });
+  const status = view.getByRole('status');
+  expect(status.textContent).toContain('Valid JSON');
+  expect(status.querySelector('.cinder-sr-only')?.textContent).toBe('Valid JSON');
+  const format = view.getByRole('button', { name: 'Format' });
+  expect(format.querySelector('svg')).not.toBeNull();
+  expect(format.querySelector('.cinder-sr-only')?.textContent).toBe('Format');
+});

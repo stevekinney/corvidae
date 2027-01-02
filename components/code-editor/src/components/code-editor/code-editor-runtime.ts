@@ -230,19 +230,18 @@ function createTheme(classPrefix: string): Extension {
     '.cm-gutters': {
       // A disabled editor sets the gutter variable so the gutter takes the same surface as the
       // frame instead of a lighter strip beside it.
-      backgroundColor: `var(--_${classPrefix}-gutter, var(--cinder-surface-raised))`,
+      backgroundColor: `var(--_${classPrefix}-gutter, var(--cinder-surface-inset))`,
       color: 'var(--cinder-text-muted)',
       border: 'none',
-      borderRight: '1px solid var(--cinder-control-border)',
     },
-    '.cm-gutterElement': { padding: '0 var(--cinder-space-2) 0 var(--cinder-space-3)' },
+    '.cm-gutterElement': { padding: '0 var(--cinder-space-1)' },
     // A single line has nothing to number, so its gutter is not drawn.
     [`&.${classPrefix}__cm--single-line .cm-gutters`]: { display: 'none' },
     // Both gutters have set widths, so the textarea can reserve the same room before they exist
     // (`code-editor.css`).
     '.cm-lineNumbers .cm-gutterElement': {
       boxSizing: 'border-box',
-      minInlineSize: `calc(var(--_${classPrefix}-gutter-digits, 2) * 1ch + var(--cinder-space-3) + var(--cinder-space-2))`,
+      minInlineSize: `calc(var(--_${classPrefix}-gutter-digits, 1) * 1ch + 2 * var(--cinder-space-1))`,
     },
     '.cm-foldGutter': { inlineSize: 'calc(1.5ch + 2 * var(--cinder-space-1))' },
     // Fold markers appear while the pointer is over the gutter or the editor has focus.

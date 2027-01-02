@@ -127,8 +127,8 @@
     border-radius: 0;
     padding: var(--cinder-space-1) var(--cinder-space-2) 0;
     padding-inline-start: calc(
-      var(--_cinder-code-editor-gutter-digits, 2) * 1ch + 1.5ch + 2 * var(--cinder-space-1) +
-        var(--cinder-space-3) + 2 * var(--cinder-space-2) + 1px
+      var(--_cinder-code-editor-gutter-digits, 1) * 1ch + 1.5ch + 4 * var(--cinder-space-1) +
+        var(--cinder-space-2)
     );
     background: transparent;
     color: var(--cinder-text-default);

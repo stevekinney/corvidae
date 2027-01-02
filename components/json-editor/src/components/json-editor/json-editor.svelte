@@ -11,6 +11,7 @@
   import CircleAlert from '@lucide/svelte/icons/circle-alert';
   import Check from '@lucide/svelte/icons/check';
   import Lock from '@lucide/svelte/icons/lock';
+  import Braces from '@lucide/svelte/icons/braces';
   import { untrack } from 'svelte';
   import CodeEditor from '@lostgradient/code-editor/components/code-editor/code-editor.svelte';
   import { setCodeEditorHost } from '@lostgradient/code-editor/components/code-editor/code-editor-host.ts';
@@ -18,6 +19,7 @@
   import { composeDescribedBy } from '@lostgradient/foundation/_internal/field-control.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import Button from '@lostgradient/button/components/button/button.svelte';
+  import Tooltip from '@lostgradient/tooltip/components/tooltip/tooltip.svelte';
   import { formatJson, isBlankJson } from './json-editor-format.ts';
   import { locateJsonProblem } from './json-editor-problem.ts';
   import type { JsonEditorProps } from './json-editor.types.ts';
@@ -280,7 +282,13 @@
       role="status"
     >
       {#if status}
-        {@render statusIcon(status.tone)}
+        {#if status.tone === 'success'}
+          <Tooltip text={status.text} describe={false}>
+            <span>{@render statusIcon(status.tone)}</span>
+          </Tooltip>
+        {:else}
+          {@render statusIcon(status.tone)}
+        {/if}
         {#if status.line !== undefined}
           {const problemLine = $derived(status.line)}
           <button
@@ -292,19 +300,29 @@
             {status.text}
           </button>
         {:else}
-          <span class="cinder-json-editor__status-text">{status.text}</span>
+          <span
+            class={classNames(
+              'cinder-json-editor__status-text',
+              status.tone === 'success' && 'cinder-sr-only',
+            )}>{status.text}</span
+          >
         {/if}
       {/if}
     </div>
     {#if !readonly}
-      <Button
-        type="button"
-        variant="ghost-accent"
-        size="sm"
-        label="Format"
-        disabled={!canFormat}
-        onclick={formatDraft}
-      />
+      <Tooltip text="Format JSON" describe={false}>
+        <Button
+          type="button"
+          variant="ghost-accent"
+          size="sm"
+          label="Format"
+          iconOnly
+          disabled={!canFormat}
+          onclick={formatDraft}
+        >
+          {#snippet leadingIcon()}<Braces />{/snippet}
+        </Button>
+      </Tooltip>
     {/if}
   </div>
 {/snippet}

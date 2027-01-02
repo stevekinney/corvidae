@@ -138,7 +138,9 @@ describe('JsonDiffViewer', () => {
     expect(keyOf(requiredInstance(removed ?? null, HTMLElement))).toBe('verbose');
     expect(valueOf(requiredInstance(removed ?? null, HTMLElement))).toBe('true');
     expect(keyOf(requiredInstance(changed ?? null, HTMLElement))).toBe('timeout');
-    expect(valueOf(requiredInstance(changed ?? null, HTMLElement))).toBe('30 → 60');
+    expect(valueOf(requiredInstance(changed ?? null, HTMLElement))).toBe('Old: 30 New: 60');
+    expect(changed?.querySelector('.cinder-json-diff-viewer__before')?.textContent).toBe('Old: 30');
+    expect(changed?.querySelector('.cinder-json-diff-viewer__after')?.textContent).toBe('New: 60');
 
     // The leaf sits under run > settings: two list levels below the root list.
     const nested = requiredInstance(changed ?? null, HTMLElement).closest(
@@ -179,6 +181,7 @@ describe('JsonDiffViewer', () => {
     }
 
     const settingsButton = requiredInstance(buttons(container)[0] ?? null, HTMLButtonElement);
+    expect(settingsButton.classList.contains('cinder-disclosure-trigger')).toBe(true);
     await fireEvent.click(settingsButton);
     expect(settingsButton.getAttribute('aria-expanded')).toBe('true');
     expect(settingsButton.textContent?.replace(/\s+/g, ' ').trim()).toBe(
@@ -255,7 +258,7 @@ describe('JsonDiffViewer markers and accessibility', () => {
     expect(container.querySelector('.cinder-json-diff-viewer.custom-class')).not.toBeNull();
   });
 
-  test('every control is a link-variant xs Button carrying the 44px hit target, with a chevron', () => {
+  test('paging and disclosure controls keep a touch target and a chevron', () => {
     const many = Array.from({ length: 250 }, (_, index) => index);
     const { container } = render(JsonDiffViewer, {
       before: { kept: 1, many, runs: [0, 1].map((run) => ({ run, values: many.slice(0, 150) })) },
@@ -272,12 +275,14 @@ describe('JsonDiffViewer markers and accessibility', () => {
     expect(names).toContain('Show 1 unchanged entry');
     expect(names).toContain('Show 150 changes');
     for (const button of controls) {
-      expect(button.classList.contains('cinder-button')).toBe(true);
-      // The viewer's own class reaches the Button, so the stylesheet's selectors match the markup.
       expect(button.classList.contains('cinder-json-diff-viewer__button')).toBe(true);
-      expect(button.classList.contains('button-variant-link')).toBe(true);
-      expect(button.classList.contains('button-size-extra-small')).toBe(true);
-      expect(button.getAttribute('data-cinder-hit-target')).toBe('44');
+      if (button.classList.contains('cinder-disclosure-trigger')) {
+        expect(button.getAttribute('data-cinder-hit-target')).toBe('overlay');
+      } else {
+        expect(button.classList.contains('button-variant-link')).toBe(true);
+        expect(button.classList.contains('button-size-extra-small')).toBe(true);
+        expect(button.getAttribute('data-cinder-hit-target')).toBe('44');
+      }
       expect(button.querySelector('svg')).not.toBeNull();
     }
   });
@@ -485,7 +490,7 @@ describe('JsonDiffViewer arrays and type changes', () => {
     });
     const changed = leafRowsOfKind(container, 'changed');
     expect(changed.map(keyOf)).toEqual(['1']);
-    expect(valueOf(requiredInstance(changed[0] ?? null, HTMLElement))).toBe('2 → 9');
+    expect(valueOf(requiredInstance(changed[0] ?? null, HTMLElement))).toBe('Old: 2 New: 9');
     expect(rowsOfKind(container, 'removed').map(keyOf)).toEqual(['2']);
     expect(rowsOfKind(container, 'added')).toHaveLength(0);
   });

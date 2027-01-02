@@ -2807,6 +2807,7 @@
       "name": "@lostgradient/json-diff-viewer",
       "dependencies": {
         "@lostgradient/button": "workspace:*",
+        "@lostgradient/disclosure-trigger": "workspace:*",
         "@lostgradient/empty-state": "workspace:*",
         "@lostgradient/foundation": "workspace:*",
         "@lucide/svelte": "catalog:",
@@ -2835,6 +2836,7 @@
         "@lostgradient/button": "workspace:*",
         "@lostgradient/code-editor": "workspace:*",
         "@lostgradient/foundation": "workspace:*",
+        "@lostgradient/tooltip": "workspace:*",
         "@lucide/svelte": "catalog:",
         "svelte": "catalog:",
       },

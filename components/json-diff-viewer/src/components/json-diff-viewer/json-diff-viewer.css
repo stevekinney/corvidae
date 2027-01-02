@@ -119,6 +119,27 @@
     overflow-wrap: anywhere;
   }
 
+  .cinder-json-diff-viewer__comparison {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--cinder-space-1) var(--cinder-space-3);
+  }
+
+  .cinder-json-diff-viewer__before {
+    color: var(--cinder-status-danger-text);
+    text-decoration: line-through;
+  }
+
+  .cinder-json-diff-viewer__comparison > span {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .cinder-json-diff-viewer__after {
+    color: var(--cinder-status-success-text);
+    font-weight: var(--cinder-font-semibold);
+  }
+
   .cinder-json-diff-viewer__row[data-cinder-diff-kind='added'] {
     background: var(--cinder-status-success-background);
     color: var(--cinder-status-success-text);
