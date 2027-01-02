@@ -129,6 +129,7 @@
     flex: 1 1 0;
     min-block-size: 0;
     inline-size: 100%;
+    overflow: clip;
     padding: 0;
     background: transparent;
     border: none;
@@ -142,8 +143,11 @@
   }
 
   .cinder-number-input__stepper svg {
-    inline-size: 0.75rem;
-    block-size: 0.75rem;
+    inline-size: var(--cinder-space-3);
+    block-size: var(--cinder-space-3);
+    max-inline-size: 100%;
+    max-block-size: 100%;
+    pointer-events: none;
   }
 
   .cinder-number-input__adornment {
