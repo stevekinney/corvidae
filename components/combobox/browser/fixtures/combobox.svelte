@@ -208,7 +208,7 @@
   .width-cases {
     display: grid;
     gap: var(--cinder-space-4);
-    inline-size: 6rem;
+    inline-size: calc(var(--cinder-space-4) * 6);
     margin-inline-start: auto;
   }
   .combobox-cases {
