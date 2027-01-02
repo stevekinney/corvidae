@@ -12,7 +12,7 @@ import { openTypedInput } from '@lostgradient/terminal-prompt';
 
 import { runCommandLine } from './command-line.ts';
 import { createCredentialInput, startDeadline } from './credential-input.ts';
-import { personalMachine } from './worker.test-support.ts';
+import { noServiceManager, personalMachine } from './worker.test-support.ts';
 
 const [server, dieAfter, ...argumentList] = Bun.argv.slice(2);
 let writes = 0;
@@ -53,6 +53,7 @@ process.exitCode = await runCommandLine(argumentList, {
       if (writes === Number(dieAfter)) process.kill(process.pid, 'SIGKILL');
     },
   },
+  service: noServiceManager,
   writeOutput: (text) => void process.stdout.write(text),
   writeError: (text) => process.stderr.write(text),
 });

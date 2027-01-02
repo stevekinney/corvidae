@@ -28,6 +28,7 @@ import {
 import { acquireGuard, inspectGuard, type GuardOptions } from './instance-guard.ts';
 import type { PairingPorts } from './pairing-commands.ts';
 import type { SignalSource } from './run.ts';
+import type { ServiceCommandName, ServiceManager } from './service.ts';
 
 /**
  * A command added to the foundation. It runs against an existing installation and takes no arguments beyond `--home`.
@@ -62,6 +63,8 @@ export type CommandLineDependencies = {
   readonly startDeadline: StartDeadline;
   /** The network, browser and host facts the connection commands use. */
   readonly connections: ConnectionPorts;
+  /** The service manager `service` drives. Required, so nothing reaches the real one by default. */
+  readonly service: ServiceManager;
   /** Stands in for the durable storage, the credential maker and the clock. For tests. */
   readonly pairing?: Pick<PairingPorts, 'openStorage' | 'createCredential' | 'now'>;
   /** Stands in for this process's signals and timers while `run` serves. For tests. */
@@ -101,6 +104,11 @@ const builtInCommands = [
   { name: 'disconnect', summary: 'Remove a model connection and its credential.' },
   { name: 'capability', summary: 'Print the capability summary, off until --share.' },
   { name: 'run', summary: 'Start the paired Worker here and serve one approved model.' },
+  { name: 'service install', summary: 'Have macOS keep the Worker running for one model.' },
+  { name: 'service status', summary: 'Report the service and whether the home is held.' },
+  { name: 'service stop', summary: 'Stop the service until your next sign-in.' },
+  { name: 'service restart', summary: 'Stop the service and start it again.' },
+  { name: 'service remove', summary: 'Stop the service and delete what it installed.' },
 ] as const;
 
 const connectionCommands: ReadonlySet<string> = new Set<ConnectionCommandName>([
@@ -114,7 +122,7 @@ const connectionCommands: ReadonlySet<string> = new Set<ConnectionCommandName>([
 
 function helpText(extensions: readonly CommandExtension[]): string {
   const commands = [...builtInCommands, ...extensions]
-    .map(({ name, summary }) => `  ${name.padEnd(16)}${summary}`)
+    .map(({ name, summary }) => `  ${name.padEnd(17)}${summary}`)
     .join('\n');
   return `Usage: corvidae-worker <command> [flags]
 
@@ -128,14 +136,17 @@ Flags:
                      models, disconnect). capability always prints JSON.
   --check-controller Also ask the paired controller, once, whether the pairing still stands
                      (doctor).
-  --provider <name>  chatgpt or openai (connect, models, refresh, disconnect, run).
-  --key-stdin        Read the OpenAI API key (connect) or the engine key (run --engine) from
-                     standard input.
-  --key-fd <n>       Read that key from inherited descriptor n (connect, run --engine).
+  --provider <name>  chatgpt or openai (connect, models, refresh, disconnect, run,
+                     service install).
+  --key-stdin        Read the OpenAI API key (connect) or the engine key (run or service
+                     install, with --engine) from standard input.
+  --key-fd <n>       Read that key from inherited descriptor n (the same commands).
   --engine <address> Serve this engine, not the Interborough this Worker is paired with. Its
-                     worker stream: wss://<host>/v1/tasks/<queue>/stream (run).
-  --model <id>       The one model this process may call. Naming it approves it until the
-                     Worker stops (run).
+                     worker stream: wss://<host>/v1/tasks/<queue>/stream (run, service install).
+  --model <id>       The one model the Worker may call. Naming it approves it until the
+                     Worker stops (run), or until service remove (service install).
+  --dry-run          Print the service's file and the launchctl calls, and do neither
+                     (service install, stop, restart, remove).
   --share            Opt in to exporting the capability summary (capability).
   --withdraw         Turn the capability summary off (capability).
   --origin <origin>  The controller's exact origin (pair).
@@ -144,7 +155,8 @@ Flags:
   --code-fd <n>      Read the one-use code from inherited descriptor n (pair, unpair).
   --yes              Approve the printed pairing without asking (pair).
   --timeout <secs>   How long to wait for the code, confirmation, key or browser sign-in,
-                     default 120 (pair, unpair, connect, run --engine).
+                     default 120 (pair, unpair, connect, run --engine, service install
+                     --engine).
   --forget-unrevoked Pair elsewhere though the last controller never confirmed revocation, and may
                      still accept this installation (pair).
   -h, --help        Show this help.
@@ -297,6 +309,30 @@ async function runForeground(
   }
 }
 
+/** `service` takes its own lock, and never the instance guard, which the agent it loads takes. */
+async function runService(
+  command: ServiceCommandName,
+  parsed: ParsedArguments,
+  selection: HomeSelection,
+  dependencies: CommandLineDependencies,
+): Promise<number> {
+  // Loaded only when needed: it brings what `run` checks its arguments with.
+  const { runServiceCommand } = await import('./service.ts');
+  return runServiceCommand({
+    command,
+    parsed,
+    manager: dependencies.service,
+    installed: () => installedAt(selection),
+    userHomeDirectory: dependencies.userHomeDirectory,
+    input: dependencies.input,
+    startDeadline: dependencies.startDeadline,
+    connections: dependencies.connections,
+    pairing: pairingPorts(dependencies),
+    guard: dependencies.guard,
+    writeOutput: dependencies.writeOutput,
+  });
+}
+
 async function runExtension(
   extension: CommandExtension,
   selection: HomeSelection,
@@ -362,13 +398,15 @@ async function dispatch(
   if (parsed.command !== undefined && connectionCommands.has(parsed.command))
     return runConnection(parsed.command as ConnectionCommandName, parsed, selection, dependencies);
   if (parsed.command === 'run') return runForeground(parsed, selection, dependencies);
+  if (parsed.command?.startsWith('service ') === true)
+    return runService(parsed.command as ServiceCommandName, parsed, selection, dependencies);
   const extension = extensions.find(({ name }) => name === parsed.command)!;
   return runExtension(extension, selection, dependencies);
 }
 
 /**
- * Runs the command and returns its exit code. Only `pair`, `unpair`, `connect` and `run` prompt
- * or read standard input.
+ * Runs the command and returns its exit code. Only `pair`, `unpair`, `connect`, `run` and
+ * `service install` prompt or read standard input.
  */
 export async function runCommandLine(
   argumentList: readonly string[],

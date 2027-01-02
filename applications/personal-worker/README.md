@@ -1,6 +1,6 @@
 # Personal Worker
 
-`@lostgradient/personal-worker` provides the `corvidae-worker` command. It creates an isolated installation home, reports its status, pairs the installation with one controller, connects a model account the provider permits on a person's own machine, and runs the paired Worker in the foreground for one approved model. It does not install a service. `pair`, `unpair` and `doctor --check-controller` reach the controller; `connect`, `models`, `refresh` and `disconnect` reach the provider and its sign-in issuer; `run` reaches the controller, the engine `--engine` names if there is one, the provider and the issuer; nothing else uses the network. It runs on macOS and Linux.
+`@lostgradient/personal-worker` provides the `corvidae-worker` command. It creates an isolated installation home, reports its status, pairs the installation with one controller, connects a model account the provider permits on a person's own machine, and runs the paired Worker in the foreground for one approved model, or on macOS has launchd [keep it running](#running-as-a-service). `pair`, `unpair` and `doctor --check-controller` reach the controller; `connect`, `models`, `refresh` and `disconnect` reach the provider and its sign-in issuer; `run` reaches the controller, the engine `--engine` names if there is one, the provider and the issuer; nothing else uses the network. It runs on macOS and Linux.
 
 From the corvidae root, after `bun install --frozen-lockfile`:
 
@@ -47,8 +47,9 @@ It needs [Bun](https://bun.sh) on `PATH`, at least the version its `engines.bun`
 | `disconnect`     | Removes a connection and its credential.                      | Yes           |
 | `capability`     | Prints the capability summary, once the owner has opted in.   | With a flag   |
 | `run`            | Starts the paired Worker here and serves one approved model.  | Yes           |
+| `service`        | [Installs, inspects and removes](#running-as-a-service) it.   | Except status |
 
-`--home <path>` (or `--home=<path>`) chooses the installation home. `--json` applies to `status`, `doctor`, `pairing status`, `unpair`, `connections`, `models` and `disconnect`. Only `pair`, `unpair`, `connect` and `run` prompt or read standard input. Prompts, confirmations and error messages go to standard error. Errors may name the home path, including one given by `--home` or `CORVIDAE_WORKER_HOME`, and the paired controller's origin. An unrecognized flag is named back when it is a single letter (`-x`) or a long flag of lowercase letters and hyphens (`--like-this`). A flag's value, a positional argument, a code and a file's contents are never repeated.
+`--home <path>` (or `--home=<path>`) chooses the installation home. `--json` applies to `status`, `doctor`, `pairing status`, `unpair`, `connections`, `models` and `disconnect`. Only `pair`, `unpair`, `connect`, `run` and `service install` prompt or read standard input. Prompts, confirmations and error messages go to standard error. Errors may name the home path, including one given by `--home` or `CORVIDAE_WORKER_HOME`, and the paired controller's origin. An unrecognized flag is named back when it is a single letter (`-x`) or a long flag of lowercase letters and hyphens (`--like-this`). A flag's value, a positional argument, a code and a file's contents are never repeated.
 
 ## Diagnosing
 
@@ -366,6 +367,58 @@ A credential the provider refused is left out until it is renewed or replaced. `
 ### Connection files
 
 They are in `model-connections/` in the home, a Bungalow home of its own. The records are sealed with a key kept beside them in its `secrets/`, both readable only by the owner, and bound to this installation, so a copy of the directory gives another installation nothing. Sealing protects a record copied without the key, not against someone who can read the whole home.
+
+## Running as a service
+
+On macOS, `service` has launchd keep the Worker running for one home: it starts when you sign in and comes back after a crash. It runs `run` as it is, so everything under [Running the Worker](#running-the-worker) holds. It needs an installed candidate, a paired installation and a connected provider, and no elevation.
+
+```sh
+corvidae-worker service install --provider openai --model <model-id>
+corvidae-worker service status
+corvidae-worker service stop
+corvidae-worker service restart
+corvidae-worker service remove
+```
+
+| Command | What it does |
+| --- | --- |
+| `service install` | Writes the launch agent and loads it. With the same values it changes nothing; with new ones it stops the old Worker, then writes and loads. |
+| `service status` | Says whether the agent is absent, installed, loaded or changed by someone else, whether the home is held, and where the error log is. |
+| `service stop` | Unloads the agent until your next sign-in. |
+| `service restart` | Unloads it if it is loaded, and loads it again. |
+| `service remove` | Unloads it and deletes what `install` wrote. The pairing, the connections and the receipts stay. |
+
+`--dry-run` on `install`, `stop`, `restart` and `remove` prints the file and the `launchctl` calls and does neither. Each command is safe to repeat, and finishes what an interrupted one left. Run `service remove` before `unpair` or before deleting the home. A home deleted first leaves an agent that fails once at each sign-in.
+
+Installing is an approval that lasts: the one provider and model you name may be used whenever you are signed in, until `service remove`. With `--engine <address>`, `install` also asks for the engine key at the terminal, or reads it from `--key-stdin` or `--key-fd <n>`, and keeps it in a file. Anything running as you, and any backup or copy of the home, can read that file, as with the pairing secret already there. Without `--engine` no key is asked for or stored.
+
+A crash is restarted and a refusal is not. When the Worker exits, for example because its pairing was revoked or its connection needs `connect`, it stays off until you fix the cause and run `service restart`, or sign in again. While a foreground `run` holds the home the agent exits 3, and while the agent holds it `run` exits 3.
+
+The agent gets one environment variable, a `PATH` of Bun's folder, `/usr/bin` and `/bin`. Nothing else from your shell reaches it, so a proxy or certificate setting in a shell profile does not apply. Off macOS every `service` command exits 9 (`service_manager_unsupported`).
+
+### What is stored where
+
+| Path | What it is |
+| --- | --- |
+| `~/Library/LaunchAgents/com.lostgradient.corvidae-worker.<installation-id>.plist` | The launch agent. The identifier is the one in [`installation.json`](#installationjson). |
+| `<home>/service/agent.plist` | A copy of it. A file under `LaunchAgents` that differs from the copy is someone else's: `install`, `stop`, `restart` and `remove` name it and touch nothing. |
+| `<home>/service/engine-key` | The engine key, mode `0600`, with `--engine` only. The agent reads it as standard input. |
+| `<home>/service/error.log` | The Worker's standard error. Its standard output is discarded: see `status` and `receipts.jsonl`. It grows without bound. |
+| `<home>/service.lock` | Held while a `service` command changes something. |
+
+To stay in the foreground instead, run `service remove` and then [`run`](#running-the-worker) with the same `--provider`, `--model` and `--engine`.
+
+### Removing it by hand
+
+If the command cannot run, unload the agent, delete its file, then delete what the home keeps for it:
+
+```sh
+launchctl bootout gui/$(id -u)/com.lostgradient.corvidae-worker.<installation-id>
+rm ~/Library/LaunchAgents/com.lostgradient.corvidae-worker.<installation-id>.plist
+rm -rf <home>/service <home>/service.lock
+```
+
+A `service install` that was killed can also leave `~/Library/com.lostgradient.corvidae-worker.<installation-id>.plist.staged`, which is safe to delete.
 
 ## Exit codes
 

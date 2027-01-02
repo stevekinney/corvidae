@@ -17,6 +17,7 @@ import {
   readHomeEnvironment,
 } from './environment-configuration.ts';
 import { inspectPath } from './host-profile.ts';
+import { accountHomeFrom } from './launch-agent.ts';
 
 bypassProxyForLoopback();
 
@@ -55,6 +56,23 @@ const exitCode = await runCommandLine(Bun.argv.slice(2), {
       environment: readContainerEnvironment(),
       inspect: inspectPath,
     },
+  },
+  // The only place the real `launchctl` is named. Every other caller supplies its own.
+  service: {
+    platform: process.platform,
+    userId: process.getuid?.() ?? -1,
+    // From the password database. Bun's `userInfo().homedir` is `HOME`, which would match itself.
+    accountHomeDirectory: () =>
+      accountHomeFrom(() => Bun.spawnSync(['/usr/bin/id', '-P']).stdout.toString()),
+    program: Bun.main,
+    findBun: () => Bun.which('bun'),
+    launchctl: (argumentList) =>
+      Bun.spawn(['/bin/launchctl', ...argumentList], {
+        stdin: 'ignore',
+        stdout: 'ignore',
+        stderr: 'ignore',
+      }).exited,
+    wait: (milliseconds) => Bun.sleep(milliseconds),
   },
   writeOutput: (text) => {
     const written = new Promise<void>((resolve, reject) => {

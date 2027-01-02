@@ -1,0 +1,59 @@
+{
+  "issue": "COR-3287",
+  "branch": "steve/cor-3287-worker-service",
+  "checkedAt": "094bb896753a4d938f78647f008d5009bb1e7dbf",
+  "briefVersion": "f67a8e59ef73",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "applications/personal-worker/src/service.test.ts, exit 0; the plutil round trip is in applications/personal-worker/src/worker-service.integration.test.ts (macOS only), exit 0"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "applications/personal-worker/src/service.test.ts, exit 0; applications/personal-worker/src/worker-service.integration.test.ts, exit 0"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "applications/personal-worker/src/service.test.ts, exit 0"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "applications/personal-worker/src/service.test.ts, exit 0"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "applications/personal-worker/src/worker-service.integration.test.ts, exit 0"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "applications/personal-worker/src/service.test.ts, exit 0"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "applications/personal-worker/src/service.test.ts, exit 0"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "applications/personal-worker/src/service.test.ts, exit 0"
+    },
+    {
+      "id": "AC9",
+      "status": "not-met",
+      "evidence": "Waiting for the supervised run. Steps are in the pull request; only the steps that touch neither launchd nor LaunchAgents have been rehearsed."
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "applications/personal-worker/README.md, section Running as a service, to be read at review"
+    }
+  ]
+}

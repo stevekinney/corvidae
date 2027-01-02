@@ -39,6 +39,20 @@ const commandFlags = new Map<string, readonly string[]>([
   ['disconnect', ['--provider', '--json']],
   ['capability', ['--share', '--withdraw']],
   ['run', ['--engine', '--provider', '--model', '--key-stdin', '--key-fd', '--timeout']],
+  [
+    'service install',
+    ['--engine', '--provider', '--model', '--key-stdin', '--key-fd', '--timeout', '--dry-run'],
+  ],
+  ['service status', []],
+  ['service stop', ['--dry-run']],
+  ['service restart', ['--dry-run']],
+  ['service remove', ['--dry-run']],
+]);
+
+/** The words that name a command together. */
+const commandPairs = new Map<string, ReadonlySet<string>>([
+  ['pairing', new Set(['status'])],
+  ['service', new Set(['install', 'status', 'stop', 'restart', 'remove'])],
 ]);
 
 export type ParsedArguments = {
@@ -62,6 +76,7 @@ export type ParsedArguments = {
   readonly withdraw: boolean;
   readonly engine: string | undefined;
   readonly model: string | undefined;
+  readonly dryRun: boolean;
 };
 
 /** The flags that are on or off. */
@@ -74,6 +89,7 @@ const switchFlags = new Set([
   '--key-stdin',
   '--share',
   '--withdraw',
+  '--dry-run',
 ]);
 
 function usage(message: string): CommandFailure {
@@ -133,8 +149,9 @@ export function parseArguments(
       );
     } else if (token.startsWith('-')) throw usage(`Unknown flag${flagName(token)}.`);
     else if (command === undefined) {
-      if (token === 'pairing' && argumentList[index + 1] === 'status') {
-        command = 'pairing status';
+      const second = argumentList[index + 1];
+      if (second !== undefined && commandPairs.get(token)?.has(second) === true) {
+        command = `${token} ${second}`;
         index += 1;
       } else command = token;
       if (!commands.has(command)) throw usage('Unknown command.');
@@ -178,5 +195,6 @@ export function parseArguments(
     withdraw: switches.has('--withdraw'),
     engine: values.get('--engine'),
     model: values.get('--model'),
+    dryRun: switches.has('--dry-run'),
   };
 }
