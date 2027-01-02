@@ -6,6 +6,38 @@ import {
 } from '../../../../testing/testing/src/playwright/editors-json-schema-support.ts';
 
 test.describe('JSON schema editor form and view contracts', () => {
+  test('compact field summaries use the available width', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 900 });
+    const editor = await openFirstEditor(page);
+    await editor.getByRole('tab', { name: 'JSON', exact: true }).click();
+    await fillJson(
+      editor,
+      JSON.stringify({
+        type: 'object',
+        properties: { currency: { $ref: '#/$defs/Currency', description: 'ISO currency code' } },
+        $defs: { Currency: { type: 'string' } },
+      }),
+    );
+    await editor.getByRole('button', { name: 'Apply' }).click();
+    await editor.getByRole('tab', { name: 'Fields' }).click();
+    const table = editor.getByRole('table', { name: 'Schema properties' });
+    const summary = table.locator('.cinder-jse-property-row__key-meta');
+    const type = summary.locator('.cinder-jse-property-row__key-type');
+    const geometry = await summary.evaluate((element) => {
+      const table = element.closest('table')!;
+      return {
+        summary: element.getBoundingClientRect().width,
+        table: table.getBoundingClientRect().width,
+      };
+    });
+    expect(geometry.summary).toBeGreaterThan(geometry.table * 0.6);
+    const lines = await type.evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return range.getClientRects().length;
+    });
+    expect(lines).toBe(1);
+  });
   test('fields first with one selected nested editor and local references', async ({ page }) => {
     const editor = await openFirstEditor(page);
     const properties = Object.fromEntries(

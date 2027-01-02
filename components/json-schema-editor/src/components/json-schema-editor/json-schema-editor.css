@@ -386,6 +386,13 @@
       inline-size: 5rem;
     }
 
+    /* Document mode uses a marker, not a checkbox, so its required column needs only the marker's
+       control-width track. Keep the full heading available to assistive technology. */
+    .cinder-jse:not([data-cinder-variant]) .cinder-jse-property-table__required-heading {
+      inline-size: var(--cinder-control-height-sm);
+      overflow: hidden;
+    }
+
     .cinder-jse-property-row__key {
       white-space: normal;
       overflow-wrap: break-word;
