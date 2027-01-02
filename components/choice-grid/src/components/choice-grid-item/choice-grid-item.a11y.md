@@ -18,6 +18,8 @@ Purpose: Selectable answer tile used inside a ChoiceGrid; carries selected, disa
 
 Keyboard behavior should follow the native control or documented ARIA pattern. Do not add extra key handlers that conflict with text entry, selection, or assistive-technology shortcuts.
 
+Use `keyboardShortcut` to expose a shortcut the caller already handles. It sets `aria-keyshortcuts` on the item. The caller implements the shortcut and decides when it is available.
+
 Keep focus indicators visible. If you wrap or restyle ChoiceGridItem, verify the focused element remains visually apparent in default and forced-colors modes.
 
 ## Names, roles, and state

@@ -76,7 +76,7 @@
   let served = $state(true);
   // The browser reports a served trigger's state itself; a written one would contradict it.
   const scripted = typeof document !== 'undefined';
-  let wasOpen = open;
+  let wasOpen = untrack(() => open);
   let hasFocusedCurrentOpenSession = false;
   const actionButtons: HTMLButtonElement[] = [];
   const queuedTriggerFocusRestoration = createQueuedFocusRestoration();

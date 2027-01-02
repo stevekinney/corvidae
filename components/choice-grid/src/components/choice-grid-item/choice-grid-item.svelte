@@ -25,6 +25,7 @@
     // the `$state` rune; the public prop name is still `state`.
     state: stateProp = 'neutral',
     disabled = false,
+    keyboardShortcut,
     description,
     icon,
     class: className,
@@ -124,6 +125,7 @@
   role={context.explicitActivation ? undefined : context.multiple ? 'checkbox' : 'radio'}
   aria-checked={context.explicitActivation ? undefined : isSelected}
   aria-disabled={isDisabled || undefined}
+  aria-keyshortcuts={keyboardShortcut}
   aria-describedby={isCard && description ? descriptionId : undefined}
   tabindex={tabIndex}
   class={classNames('cinder-choice-grid-item', className)}

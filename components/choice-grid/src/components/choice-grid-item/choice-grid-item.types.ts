@@ -22,6 +22,9 @@ export type ChoiceGridItemProps = {
   /** When true this item cannot be selected or focused. */
   disabled?: boolean;
 
+  /** Caller-handled keyboard shortcut exposed as aria-keyshortcuts, such as `1` or `Alt+K`. */
+  keyboardShortcut?: string;
+
   /**
    * One sentence under the title that says what choosing this does. Drawn only when the grid is
    * `variant="card"`, and linked to the item with `aria-describedby`.

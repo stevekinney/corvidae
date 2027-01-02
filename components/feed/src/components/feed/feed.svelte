@@ -10,7 +10,7 @@
 </script>
 
 <script lang="ts">
-  import { tick } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import type { HTMLAttributes } from 'svelte/elements';
 
   import type { FeedProps } from './feed.types.ts';
@@ -159,7 +159,7 @@
   // content growth, which may never come on a quiet stream. Explicit
   // previous-value comparison, not a naive effect, so this runs only on the
   // false→true transition and never re-scrolls on unrelated re-renders.
-  let wasFollowing = following;
+  let wasFollowing = untrack(() => following);
   $effect(() => {
     const isFollowing = following;
     if (kind === 'log' && isFollowing && !wasFollowing && viewportElement) {

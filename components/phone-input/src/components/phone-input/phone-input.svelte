@@ -65,8 +65,8 @@
     onValueChange,
   }: PhoneInputProps = $props();
 
-  const initialCountry = country;
-  const initialValue = value;
+  const initialCountry = untrack(() => country);
+  const initialValue = untrack(() => value);
 
   const context = getFormFieldContext();
   const localeContext = getLocaleContext();

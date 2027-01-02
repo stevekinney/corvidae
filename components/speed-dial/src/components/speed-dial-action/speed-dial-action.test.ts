@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import { afterEach, describe, expect, mock, test } from 'bun:test';
 
-import { setupHappyDom } from '@lostgradient/testing';
+import { setupHappyDom, waitUntil } from '@lostgradient/testing';
 
 setupHappyDom();
 
@@ -15,9 +15,12 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-// load-proof: Svelte effects, event handlers and promise continuations settle in the microtask queue, so this turn only drains them and awaits no timer or IO
-async function flushQueuedFocus(): Promise<void> {
-  await new Promise((resolve) => setTimeout(resolve, 0));
+async function openAction(): Promise<HTMLElement> {
+  await fireEvent.click(screen.getByRole('button', { name: 'Quick actions' }));
+  await waitUntil(() => screen.queryByRole('button', { name: 'Create' }) !== null, {
+    message: 'the positioned Create action to become available',
+  });
+  return screen.getByRole('button', { name: 'Create' });
 }
 
 describe('SpeedDialAction', () => {
@@ -42,16 +45,17 @@ describe('SpeedDialAction', () => {
       props: { labelPlacement: 'start', onAction },
     });
 
-    await fireEvent.click(screen.getByRole('button', { name: 'Quick actions' }));
-    await flushQueuedFocus();
-    await fireEvent.click(screen.getByRole('button', { name: 'Create' }));
-    await flushQueuedFocus();
+    const trigger = screen.getByRole('button', { name: 'Quick actions' });
+    await fireEvent.click(await openAction());
+    await waitUntil(() => document.activeElement === trigger, {
+      message: 'focus to return to Quick actions',
+    });
 
     const action = container.querySelector('.cinder-speed-dial-action');
     expect(action?.getAttribute('data-cinder-label-placement')).toBe('start');
     expect(action?.hasAttribute('data-cinder-open')).toBe(false);
     expect(onAction).toHaveBeenCalledTimes(1);
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Quick actions' }));
+    expect(document.activeElement).toBe(trigger);
   });
 
   test('visible label activates the underlying action button', async () => {
@@ -60,10 +64,8 @@ describe('SpeedDialAction', () => {
       props: { labelPlacement: 'start', onAction },
     });
 
-    await fireEvent.click(screen.getByRole('button', { name: 'Quick actions' }));
-    await flushQueuedFocus();
+    await openAction();
     await fireEvent.click(screen.getByText('Create'));
-    await flushQueuedFocus();
 
     expect(onAction).toHaveBeenCalledTimes(1);
     expect(
@@ -77,12 +79,8 @@ describe('SpeedDialAction', () => {
       props: { labelPlacement: 'start', onAction, disabled: true },
     });
 
-    await fireEvent.click(screen.getByRole('button', { name: 'Quick actions' }));
-    await flushQueuedFocus();
-
-    const actionButton = screen.getByRole('button', { name: 'Create' });
+    const actionButton = await openAction();
     await fireEvent.click(actionButton);
-    await flushQueuedFocus();
 
     expect(onAction).not.toHaveBeenCalled();
     expect(
@@ -100,14 +98,12 @@ describe('SpeedDialAction', () => {
 
   test('an action with no visible label names itself with a title, and a labelled one does not', async () => {
     render(SpeedDialActionFixture, { props: { labelPlacement: 'none' } });
-    await fireEvent.click(screen.getByRole('button', { name: 'Quick actions' }));
-    await flushQueuedFocus();
-    expect(screen.getByRole('button', { name: 'Create' }).getAttribute('title')).toBe('Create');
+    const unlabelledAction = await openAction();
+    expect(unlabelledAction.getAttribute('title')).toBe('Create');
     cleanup();
     render(SpeedDialActionFixture, { props: { labelPlacement: 'start' } });
-    await fireEvent.click(screen.getByRole('button', { name: 'Quick actions' }));
-    await flushQueuedFocus();
-    expect(screen.getByRole('button', { name: 'Create' }).hasAttribute('title')).toBe(false);
+    const labelledAction = await openAction();
+    expect(labelledAction.hasAttribute('title')).toBe(false);
   });
 
   test('flat index import is SSR-safe', async () => {
@@ -120,17 +116,15 @@ describe('SpeedDialAction', () => {
 describe('SpeedDialAction disabled row', () => {
   test('marks a disabled action row so its label chip dims with the circle, and only that row', async () => {
     render(SpeedDialActionFixture, { props: { disabled: true } });
-    await fireEvent.click(screen.getByRole('button', { name: 'Quick actions' }));
-    await flushQueuedFocus();
-    const row = screen.getByRole('button', { name: 'Create' }).closest('.cinder-speed-dial-action');
+    const action = await openAction();
+    const row = action.closest('.cinder-speed-dial-action');
     expect(row?.hasAttribute('data-cinder-disabled')).toBe(true);
   });
 
   test('an enabled action row carries no disabled marker', async () => {
     render(SpeedDialActionFixture, { props: {} });
-    await fireEvent.click(screen.getByRole('button', { name: 'Quick actions' }));
-    await flushQueuedFocus();
-    const row = screen.getByRole('button', { name: 'Create' }).closest('.cinder-speed-dial-action');
+    const action = await openAction();
+    const row = action.closest('.cinder-speed-dial-action');
     expect(row?.hasAttribute('data-cinder-disabled')).toBe(false);
   });
 });
