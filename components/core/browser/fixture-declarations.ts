@@ -44,6 +44,7 @@ export const appFixtureDeclarations = {
   'page-header-wide-actions': ['assertion'],
   popover: ['assertion'],
   portal: ['assertion'],
+  'plan-summary': ['assertion'],
   'pricing-card': ['assertion'],
   'pricing-forms': ['assertion'],
   'pricing-pending': ['assertion'],
