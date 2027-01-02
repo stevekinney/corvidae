@@ -1480,6 +1480,8 @@ describe('a saved hook’s header', () => {
       expectedRevision: 2,
       enabled: true,
     });
+    // Both arrive though the page is left before the answer.
+    expect(stub?.keptAlive('bureau.hooks.update')).toEqual([true, true]);
     await waitFor(() => expect(within(header).getByRole('switch')).toHaveProperty('checked', true));
   });
 

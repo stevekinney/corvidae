@@ -604,6 +604,37 @@ describe('results', () => {
     );
   });
 
+  it('writes an update over the revision it names, and refuses it over any later one of the same content (COR-3748)', async () => {
+    const served = await serve();
+    const expectedHash = await seed(served);
+    const detail = await callAs(served.owner, 'bureau.agents.definitions.get', {
+      id: 'researcher',
+    });
+    const expectedRevision = detail.result?.['savedRevision'];
+    expect(expectedRevision).toBe(1);
+    const update = (hash: unknown, revision: unknown, instructions: string) =>
+      callAs(served.owner, 'bureau.agents.definitions.update', {
+        id: 'researcher',
+        expectedHash: hash,
+        expectedRevision: revision,
+        definition: { ...DEFINITION, instructions },
+      });
+
+    const first = await update(expectedHash, expectedRevision, 'Another.\n');
+    expect(first.result).toMatchObject({ savedRevision: 2 });
+    const hash = first.result?.['hash'];
+    const second = await update(hash, 2, 'A third.\n');
+    const back = await update(second.result?.['hash'], 3, 'Another.\n');
+    expect(back.result).toMatchObject({ hash, savedRevision: 4 });
+
+    const refused = await update(hash, 2, 'A third.\n');
+    expect(refused.error?.data).toMatchObject({
+      httpStatus: 409,
+      expectedRevision: hash,
+      currentRevision: hash,
+    });
+  });
+
   it('lists the revisions that have run, newest first, each with the definition it ran', async () => {
     const served = await serve();
     const first = await seed(served);

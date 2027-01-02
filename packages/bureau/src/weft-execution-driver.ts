@@ -282,7 +282,11 @@ export interface AgentExecutionSchedules {
     },
   ): Promise<true>;
   skipNext(scheduleId: string, guard?: ScheduleRevisionGuard, occurrence?: number): Promise<true>;
-  unskip(scheduleId: string, occurrence: number, guard?: ScheduleRevisionGuard): Promise<true>;
+  unskip(
+    scheduleId: string,
+    occurrence: number,
+    guard?: ScheduleRevisionGuard & { readonly skipIdentity?: string | undefined },
+  ): Promise<true>;
   runNow(scheduleId: string): Promise<ScheduleTriggerResult>;
   missed(
     scheduleId: string,

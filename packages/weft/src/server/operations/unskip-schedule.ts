@@ -15,6 +15,13 @@ const unskipScheduleInput = z.object({
     .describe(
       "The skipped run to start after all, as milliseconds since the epoch: one of the schedule's skippedOccurrences.",
     ),
+  skipIdentity: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      "The identity of the skip to take back, from the schedule's skipIdentities. Omitted, whichever skip the run has is taken back.",
+    ),
   expectedRevision: z
     .number()
     .int()
@@ -43,6 +50,9 @@ export const unskipScheduleOperation = defineOperation({
     'starts a workflow after all. Like a skip it leaves `revision` and `nextFireAt` as they are. ' +
     'An upcoming run that is not skipped changes nothing. A run that has already passed cannot ' +
     'be taken back, and is refused with Conflict (reason `occurrence-not-next`). Pass ' +
+    '`skipIdentity`, from the schedule’s `skipIdentities`, to take back that skip only: a run ' +
+    'skipped by another skip, or by one with no identity, is refused with Conflict (reason ' +
+    '`skip-changed`). Pass ' +
     '`expectedRevision` to refuse it with StaleRevision when the schedule has changed since it ' +
     'was read; the revision is checked first. Faults with NotFound when no schedule with the ' +
     'given id exists, and with Conflict when the schedule is cancelled.',
@@ -61,6 +71,7 @@ export const unskipScheduleOperation = defineOperation({
     try {
       await engine.unskipScheduleOccurrence(input.scheduleId, {
         occurrence: input.occurrence,
+        ...(input.skipIdentity !== undefined && { skipIdentity: input.skipIdentity }),
         ...(input.expectedRevision !== undefined && { expectedRevision: input.expectedRevision }),
       });
       return undefined;
@@ -79,6 +90,7 @@ export const unskipScheduleRestBinding: UnknownRestBinding = {
   inputSources: {
     scheduleId: { kind: 'path', pathParam: 'id' },
     occurrence: { kind: 'body-field', bodyField: 'occurrence' },
+    skipIdentity: { kind: 'body-field', bodyField: 'skipIdentity' },
     expectedRevision: { kind: 'body-field', bodyField: 'expectedRevision' },
   },
   extractInput: async (request, pathParams, context) => {
@@ -86,6 +98,7 @@ export const unskipScheduleRestBinding: UnknownRestBinding = {
     return {
       scheduleId: pathParams['id'] ?? '',
       occurrence: body['occurrence'],
+      skipIdentity: body['skipIdentity'],
       expectedRevision: body['expectedRevision'],
     };
   },

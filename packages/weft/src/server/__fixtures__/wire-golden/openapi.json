@@ -4076,6 +4076,25 @@
                             ],
                             "type": "string"
                           },
+                          "skipIdentities": {
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "identity": {
+                                  "type": "string"
+                                },
+                                "occurrence": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "occurrence",
+                                "identity"
+                              ],
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
                           "skippedCount": {
                             "type": "number"
                           },
@@ -4561,6 +4580,25 @@
                         "pinned"
                       ],
                       "type": "string"
+                    },
+                    "skipIdentities": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "identity": {
+                            "type": "string"
+                          },
+                          "occurrence": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "occurrence",
+                          "identity"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
                     },
                     "skippedCount": {
                       "type": "number"
@@ -5448,7 +5486,7 @@
     },
     "/api/v1/schedules/{id}/unskip": {
       "post": {
-        "description": "Take back the skip of one upcoming run of a recurring schedule by `scheduleId`: `occurrence`, one of the schedule’s `skippedOccurrences` in milliseconds since the epoch, starts a workflow after all. Like a skip it leaves `revision` and `nextFireAt` as they are. An upcoming run that is not skipped changes nothing. A run that has already passed cannot be taken back, and is refused with Conflict (reason `occurrence-not-next`). Pass `expectedRevision` to refuse it with StaleRevision when the schedule has changed since it was read; the revision is checked first. Faults with NotFound when no schedule with the given id exists, and with Conflict when the schedule is cancelled.",
+        "description": "Take back the skip of one upcoming run of a recurring schedule by `scheduleId`: `occurrence`, one of the schedule’s `skippedOccurrences` in milliseconds since the epoch, starts a workflow after all. Like a skip it leaves `revision` and `nextFireAt` as they are. An upcoming run that is not skipped changes nothing. A run that has already passed cannot be taken back, and is refused with Conflict (reason `occurrence-not-next`). Pass `skipIdentity`, from the schedule’s `skipIdentities`, to take back that skip only: a run skipped by another skip, or by one with no identity, is refused with Conflict (reason `skip-changed`). Pass `expectedRevision` to refuse it with StaleRevision when the schedule has changed since it was read; the revision is checked first. Faults with NotFound when no schedule with the given id exists, and with Conflict when the schedule is cancelled.",
         "operationId": "weft.schedules.unskip",
         "parameters": [
           {
@@ -5477,6 +5515,11 @@
                     "maximum": 9007199254740991,
                     "minimum": 0,
                     "type": "integer"
+                  },
+                  "skipIdentity": {
+                    "description": "The identity of the skip to take back, from the schedule's skipIdentities. Omitted, whichever skip the run has is taken back.",
+                    "minLength": 1,
+                    "type": "string"
                   }
                 },
                 "required": [

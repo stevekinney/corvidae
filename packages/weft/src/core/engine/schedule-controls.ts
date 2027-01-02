@@ -24,10 +24,12 @@ import {
   getNextScheduleOccurrence,
   isFiringScheduleOccurrence,
   isSkippedOccurrence,
+  skipIdentityOf,
   withSkippedOccurrences,
   withSkipsFrom,
 } from './schedule-occurrence.ts';
 import { SCHEDULE_ORIGIN_TAG, type ScheduledRunStartOptions } from './schedule-run.ts';
+import { ScheduleSkipChangedError } from './schedule-skip-changed-error.ts';
 import {
   runIsolatedScheduleStateOperation,
   runScheduleTransition,
@@ -98,9 +100,14 @@ export async function skipNextScheduleOccurrence(
             'the most it keeps; run one of them after all first',
         );
       }
+      // An identity of its own, so that taking it back can name this skip and no later one.
+      const identities = [
+        ...(state.skipIdentities ?? []),
+        { occurrence: skipped, identity: crypto.randomUUID() },
+      ];
       await writeScheduleState(
         internals,
-        { ...withSkippedOccurrences(state, [...kept, skipped]), updatedAt: now },
+        { ...withSkippedOccurrences(state, [...kept, skipped], identities), updatedAt: now },
         { includeTimer: false, extraConditions: readConditions },
       );
     },
@@ -114,6 +121,10 @@ export async function skipNextScheduleOccurrence(
  * or the tick that reached it honored the skip) cannot be taken back and is refused with
  * {@link ScheduleOccurrenceNotNextError}. A tick that is honoring the skip as this is written can
  * still pass the occurrence without a run: the occurrence is then gone from the set either way.
+ *
+ * `options.skipIdentity` names the skip to take back; an occurrence skipped by another skip is
+ * refused with {@link ScheduleSkipChangedError} (COR-3748), compared against the bytes the write
+ * lands on, as the occurrence is.
  */
 export async function unskipScheduleOccurrence(
   internals: EngineInternals,
@@ -126,6 +137,10 @@ export async function unskipScheduleOccurrence(
   if (occurrence === undefined) {
     throw new TypeError('options.occurrence must be the occurrence to run after all');
   }
+  const { skipIdentity } = options;
+  if (skipIdentity !== undefined && (typeof skipIdentity !== 'string' || skipIdentity === '')) {
+    throw new TypeError('options.skipIdentity must be a non-empty string when provided');
+  }
   await runScheduleTransition(
     internals,
     normalizedScheduleId,
@@ -137,6 +152,9 @@ export async function unskipScheduleOccurrence(
         throw new ScheduleOccurrenceNotNextError(normalizedScheduleId, occurrence, earliest);
       }
       if (!isSkippedOccurrence(state, occurrence)) return;
+      if (skipIdentity !== undefined && skipIdentityOf(state, occurrence) !== skipIdentity) {
+        throw new ScheduleSkipChangedError(normalizedScheduleId, occurrence);
+      }
       const kept = (withSkipsFrom(state, earliest).skippedOccurrences ?? []).filter(
         (at) => at !== occurrence,
       );

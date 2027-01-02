@@ -130,6 +130,7 @@ export type {
   ScheduleOverlapPolicy,
   ScheduleQueuedRun,
   ScheduleRevisionPolicy,
+  ScheduleSkipIdentity,
   ScheduleSkipOptions,
   ScheduleSpec,
   ScheduleState,

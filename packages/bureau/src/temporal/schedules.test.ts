@@ -170,6 +170,15 @@ function shapeOf(summary: ScheduleSummary | null | undefined) {
     ...summary,
     id: '<schedule>',
     ...(summary.currentWorkflowId === undefined ? {} : { currentWorkflowId: '<run>' }),
+    // Each skip's identity is its own.
+    ...(summary.skipIdentities === undefined
+      ? {}
+      : {
+          skipIdentities: summary.skipIdentities.map(({ occurrence }) => ({
+            occurrence,
+            identity: '<skip>',
+          })),
+        }),
   };
 }
 
@@ -430,6 +439,23 @@ describe('bureau.schedules on Temporal, beside a Weft-backed Bureau', () => {
             const next = (await schedules.get(id))!.nextFireAt!;
             await record('skip', () => schedules.skipNext(id));
             await record('skip not next', () => schedules.skipNext(id, undefined, next + 1));
+            const identity = (await schedules.get(id))!.skipIdentities![0]!.identity;
+            await record('unskip another skip', () =>
+              schedules.unskip(id, next, { skipIdentity: 'another' }),
+            );
+            expect((await schedules.get(id))!.skippedOccurrences).toEqual([next]);
+            await record('unskip the skip it names', () =>
+              schedules.unskip(id, next, { skipIdentity: identity }),
+            );
+            expect((await schedules.get(id))!.skippedOccurrences).toBeUndefined();
+            await record('skip again', () => schedules.skipNext(id));
+            await record('unskip the earlier skip', () =>
+              schedules.unskip(id, next, { skipIdentity: identity }),
+            );
+            // An update that keeps the occurrence keeps its skip, and which one it is.
+            const again = (await schedules.get(id))!.skipIdentities!;
+            await schedules.update(id, { spec: '30m', description: 'kept' });
+            expect((await schedules.get(id))!.skipIdentities).toEqual(again);
             await record('unskip', () => schedules.unskip(id, next));
             await record('run now', () => schedules.runNow(id));
             setSystemTime(new Date(NOW + 5000));

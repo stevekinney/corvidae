@@ -31,6 +31,7 @@ import {
   retainMissedFires,
   scheduleAfterWork,
   scheduleLateAfterMilliseconds,
+  skipIdentityOf,
   survivingSkips,
   toScheduleSummary,
   updatedNextFireAt,
@@ -260,7 +261,7 @@ function update(
 /** `skipNextScheduleOccurrence`: one upcoming run starts none. */
 function skip(
   schedule: StoredSchedule,
-  occurrence: number | undefined,
+  { occurrence, skipIdentity: identity }: Extract<ScheduleCommand, { kind: 'skip' }>,
   now: number,
   lateness: ScheduleLatenessSource,
 ): StoredSchedule | ScheduleCommandOutcome {
@@ -285,8 +286,13 @@ function skip(
         'the most it keeps; run one of them after all first',
     );
   }
+  // A command of a host that doesn't make identities leaves the skip without one.
+  const identities = [
+    ...(schedule.skipIdentities ?? []),
+    ...(identity === undefined ? [] : [{ occurrence: skipped, identity }]),
+  ];
   return {
-    ...(withSkippedOccurrences(schedule, [...kept, skipped]) as StoredSchedule),
+    ...(withSkippedOccurrences(schedule, [...kept, skipped], identities) as StoredSchedule),
     updatedAt: now,
   };
 }
@@ -294,7 +300,7 @@ function skip(
 /** `unskipScheduleOccurrence`: a skipped upcoming run starts after all. */
 function unskip(
   schedule: StoredSchedule,
-  occurrence: number,
+  { occurrence, skipIdentity }: Extract<ScheduleCommand, { kind: 'unskip' }>,
   now: number,
   lateness: ScheduleLatenessSource,
 ): StoredSchedule | ScheduleCommandOutcome {
@@ -306,6 +312,9 @@ function unskip(
   }
   if (occurrence < earliest) return { status: 'not-next', occurrence, next: earliest };
   if (!isSkippedOccurrence(schedule, occurrence)) return schedule;
+  if (skipIdentity !== undefined && skipIdentityOf(schedule, occurrence) !== skipIdentity) {
+    return { status: 'skip-changed', occurrence };
+  }
   const kept = (withSkipsFrom(schedule, earliest).skippedOccurrences ?? []).filter(
     (at) => at !== occurrence,
   );
@@ -380,10 +389,10 @@ function applyCommand(
         changed = update(schedule, command, now, lateness);
         break;
       case 'skip':
-        changed = skip(schedule, command.occurrence, now, lateness);
+        changed = skip(schedule, command, now, lateness);
         break;
       case 'unskip':
-        changed = unskip(schedule, command.occurrence, now, lateness);
+        changed = unskip(schedule, command, now, lateness);
         break;
     }
   } catch (error) {

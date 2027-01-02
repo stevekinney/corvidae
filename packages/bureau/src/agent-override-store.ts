@@ -185,6 +185,12 @@ export interface AgentOverrideWriteResult {
 export interface AgentOverrideSaveOptions {
   /** The hash the caller read ({@link AgentOverrideState.hash}); a different one is a stale write. */
   readonly expectedHash: string;
+  /**
+   * COR-3748 — the version the caller read ({@link AgentOverrideState.version}, `null` for an agent
+   * never changed); another one is a stale write, also when its overrides hash the same. Omitted,
+   * only the hash is compared.
+   */
+  readonly expectedVersion?: number | null | undefined;
   /** The principal saving, recorded as the version's `savedBy`. */
   readonly savedBy: string;
   /** The owner of record of the agent. */
@@ -204,7 +210,7 @@ export interface AgentOverrideStore {
   history(id: string): Promise<readonly AgentOverrideVersionRecord[] | undefined>;
   /**
    * Saves `overrides` as the next version of `id`, if the overrides in force still hash to
-   * `options.expectedHash`. Overrides equal to those in force write nothing and report the current
+   * `options.expectedHash` and, where it is given, are `options.expectedVersion`. Overrides equal to those in force write nothing and report the current
    * version. Fails with `AgentFileConflictError` `agent-file-changed`, carrying the current hash,
    * when they do not, or when another save committed first; nothing is written.
    */
@@ -421,7 +427,11 @@ export function createAgentOverrideStore(options: AgentOverrideStoreOptions): Ag
   ): Promise<AgentOverrideWriteResult> {
     const newest = versions[0];
     const current = stateOf(newest);
-    if (current.hash !== saveOptions.expectedHash) {
+    const { expectedHash, expectedVersion } = saveOptions;
+    if (
+      current.hash !== expectedHash ||
+      (expectedVersion !== undefined && current.version !== expectedVersion)
+    ) {
       throw new AgentFileConflictError(
         'agent-file-changed',
         `The overrides of agent "${id}" changed since they were read.`,

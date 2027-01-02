@@ -26,6 +26,7 @@ export const scheduleSummarySchema = z
     lastSkippedAt: z.number().optional(),
     nextFireAt: z.number().nullable(),
     skippedOccurrences: z.array(z.number()).optional(),
+    skipIdentities: z.array(z.object({ occurrence: z.number(), identity: z.string() })).optional(),
     currentWorkflowId: z.string().optional(),
     queuedRuns: z.array(
       z

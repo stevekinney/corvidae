@@ -199,6 +199,38 @@ describe('the schedule control operations', () => {
     }
   });
 
+  it('lists the identity of each skip, and takes back the one a body names and no other (COR-3748)', async () => {
+    engine = createEngine();
+    await engine.schedule('echo', null, '0 * * * *', { id: 'hourly' });
+    const { nextFireAt: next } = await summaryOf(engine, 'hourly');
+    const occurrence = next ?? 0;
+    const skip = async (): Promise<string> => {
+      expect(
+        await statusOf(
+          post(engine!, '/v1/schedules/hourly/skip-next', JSON.stringify({ occurrence })),
+        ),
+      ).toBe(204);
+      const read = await get(engine!, '/v1/schedules/hourly');
+      const { skipIdentities } = (await read.json()) as {
+        skipIdentities: { occurrence: number; identity: string }[];
+      };
+      expect(skipIdentities.map((entry) => entry.occurrence)).toEqual([occurrence]);
+      return skipIdentities[0]?.identity ?? '';
+    };
+    const unskip = (skipIdentity: string) =>
+      post(engine!, '/v1/schedules/hourly/unskip', JSON.stringify({ occurrence, skipIdentity }));
+
+    const earlier = await skip();
+    expect(await statusOf(unskip(earlier))).toBe(204);
+    const later = await skip();
+    const refused = await unskip(earlier);
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toMatchObject({ weftCode: 'ScheduleSkipChangedError' });
+    expect(await skipOf(engine)).toBe(occurrence);
+    expect(await statusOf(unskip(later))).toBe(204);
+    expect(await skipOf(engine)).toBeUndefined();
+  });
+
   it('refuses a skip whose expectedRevision is stale with a StaleRevision fault, before the occurrence', async () => {
     engine = createEngine();
     await engine.schedule('echo', null, '0 * * * *', { id: 'hourly' });

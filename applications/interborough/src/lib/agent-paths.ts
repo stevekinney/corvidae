@@ -35,6 +35,12 @@ export function agentTabPath(name: string, tab: AgentTab): string {
   return tab === 'chats' ? agentPath(name) : `${agentPath(name)}/${tab}`;
 }
 
+/** Whether `destination`, a path with or without a query, is a tab of the page of the agent `name`. */
+export function isAgentTabPath(name: string, destination: string | undefined): boolean {
+  const path = destination?.split('?')[0];
+  return AGENT_TABS.some((tab) => agentTabPath(name, tab) === path);
+}
+
 /** An agent's editor. */
 export function agentEditPath(name: string): string {
   return `${agentPath(name)}/edit`;

@@ -17,7 +17,8 @@
    *
    * A sticky bar at the foot holds what acts on the agent as a whole: the A2A switch, the save's
    * status ("Saving…" while it is in flight, rows 43j and 14w; "Not saved yet" on a new agent
-   * otherwise, rows 43w and 44b; "Saved, Version 4" with a green check on a saved agent, row 41y),
+   * and on a changed one, rows 43w and 44b; that nothing was saved and why, after a save that was not
+   * made; "Saved, Version 4" with a green check only while the form holds what is saved, row 41y),
    * and Cancel then Save (row 42n). Save stays enabled whatever the form holds (W35): a submit marks
    * the fields that stop it, and the page focuses the first. While a save is in flight Save is in
    * Cinder's loading state, which ignores a second press, Cancel stays available, and the text
@@ -47,7 +48,7 @@
     type FileUploadEntry,
   } from '@lostgradient/cinder';
   import { MarkdownEditor } from '@lostgradient/editor';
-  import { Check, X } from '@lucide/svelte';
+  import { Check, CircleAlert, X } from '@lucide/svelte';
   import { createQuery } from '@tanstack/svelte-query';
   import { tick, type Snippet } from 'svelte';
 
@@ -79,6 +80,8 @@
     busy: boolean;
     /** A save is in flight and has not timed out: Save shows its loading state. */
     saving?: boolean;
+    /** The save waits for the document on its way in, which its status says. */
+    waitsForDocument?: boolean;
     /** Submits the form. Save and ⌘Enter both call it; the page decides whether to send. */
     onSave: () => void;
     onCancel: () => void;
@@ -105,6 +108,15 @@
     arrivingReference?: File | null;
     /** Stops the upload that is arriving. */
     onCancelReferenceUpload?: (() => void) | undefined;
+    /** Why the last document could not be added, said where it would stand; the bar leads there from a held save. */
+    documentFailure?: {
+      readonly title: string;
+      readonly message: string;
+      readonly heldSave: boolean;
+    } | null;
+    onDismissDocumentFailure?: (() => void) | undefined;
+    /** Why the last save was not made, which the bar says until it is. */
+    notSaved?: string | undefined;
   }
 
   let {
@@ -114,6 +126,7 @@
     runtimePicker,
     busy,
     saving = false,
+    waitsForDocument = false,
     onSave,
     onCancel,
     onDelete,
@@ -128,6 +141,9 @@
     uploadingReference = false,
     arrivingReference = null,
     onCancelReferenceUpload,
+    documentFailure = null,
+    onDismissDocumentFailure,
+    notSaved,
   }: Props = $props();
 
   const copy = AGENT_EDITOR_COPY;
@@ -182,6 +198,14 @@
       return undefined;
     });
   });
+
+  let documentAlert = $state<HTMLElement | undefined>();
+
+  /** Brings a person from the bar to why the document could not be added. */
+  function showDocumentFailure(): void {
+    documentAlert?.scrollIntoView?.({ block: 'center' });
+    documentAlert?.focus({ preventScroll: true });
+  }
 
   /** The size of the reference document at `path` as its row says it, or `undefined` when the Bureau did not say. */
   function sizeOf(path: string): string | undefined {
@@ -475,6 +499,22 @@
             {/if}
           </ul>
         {/if}
+        {#if documentFailure !== null}
+          <div tabindex="-1" bind:this={documentAlert}>
+            <Alert
+              variant="danger"
+              dismissible
+              onDismiss={() => {
+                // The focus stays at the documents, as the alert that may hold it goes.
+                referencesSection?.focus({ preventScroll: true });
+                onDismissDocumentFailure?.();
+              }}
+            >
+              <p class="weft-agent-form__alert-title">{documentFailure.title}</p>
+              <p class="weft-agent-form__alert-body">{documentFailure.message}</p>
+            </Alert>
+          </div>
+        {/if}
         <FileUpload
           id="agent-reference-upload"
           variant="compact"
@@ -579,17 +619,33 @@
   <FormActions sticky class="weft-agent-form__footer">
     {#snippet summary()}
       <p class="weft-agent-form__status" role="status" data-testid="agent-save-status">
-        {#if saving}
+        {#if waitsForDocument}
+          {copy.edit.references.saveWaits}
+        {:else if saving}
           {newCopy.saving}
         {:else if creating}
           {copy.try.notSavedYet}
+        {:else if notSaved !== undefined}
+          <CircleAlert aria-hidden="true" size={14} color="var(--cinder-status-danger-text)" />
+          <span>{notSaved}</span>
         {:else if pendingIdentifier !== undefined}
           {copy.edit.pendingSave(pendingIdentifier, savedRevision)}
+        {:else if editor.changed}
+          {copy.try.notSavedYet}
         {:else if savedRevision !== undefined}
           <Check aria-hidden="true" size={14} color="var(--cinder-status-success-text)" />
           {copy.edit.saved(savedRevision)}
         {/if}
       </p>
+      {#if documentFailure?.heldSave === true && !saving}
+        <Button
+          type="button"
+          variant="link"
+          size="sm"
+          label={copy.edit.notSaved.showDocument}
+          onclick={showDocumentFailure}
+        />
+      {/if}
     {/snippet}
     {#snippet end()}
       <Button type="button" variant="ghost" onclick={onCancel} label={copy.cancelAction} />
@@ -763,9 +819,20 @@
     margin: 0;
     font-size: var(--cinder-text-sm);
     color: var(--cinder-text-muted);
+    overflow-wrap: anywhere;
   }
 
   .weft-agent-form__status :global(svg) {
     flex: none;
+  }
+
+  .weft-agent-form__alert-title,
+  .weft-agent-form__alert-body {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .weft-agent-form__alert-title {
+    font-weight: 600;
   }
 </style>

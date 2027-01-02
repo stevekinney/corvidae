@@ -7,7 +7,7 @@
  */
 
 import type { BatchOperation } from '@lostgradient/storage';
-import type { ScheduleState } from '../types.ts';
+import type { ScheduleSkipIdentity, ScheduleState } from '../types.ts';
 import type { EngineInternals } from './internals.ts';
 import { getNextScheduleOccurrence, withSkippedOccurrences } from './schedule-occurrence.ts';
 import {
@@ -144,6 +144,8 @@ export function carryConcurrentRecords(
       ...(lastSkippedAt !== undefined && { lastSkippedAt }),
     },
     carriedSkips(ours, base, theirs),
+    // A skip they took back and made again is theirs, so theirs win over ours for the same run.
+    carriedSkipIdentities(ours, theirs),
   );
 }
 
@@ -200,6 +202,18 @@ function carriedSkips(ours: ScheduleState, base: ScheduleState, theirs: Schedule
   return [
     ...(ours.skippedOccurrences ?? []).filter((at) => !takenBack.has(at)),
     ...added.filter((at) => !passed(at)),
+  ];
+}
+
+/**
+ * The identities of the skips a tick's write can carry: theirs for every occurrence they skip, which
+ * is none where their skip has none, and ours for the rest.
+ */
+function carriedSkipIdentities(ours: ScheduleState, theirs: ScheduleState): ScheduleSkipIdentity[] {
+  const theirSkips = new Set(theirs.skippedOccurrences);
+  return [
+    ...(ours.skipIdentities ?? []).filter(({ occurrence }) => !theirSkips.has(occurrence)),
+    ...(theirs.skipIdentities ?? []),
   ];
 }
 

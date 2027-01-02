@@ -115,7 +115,7 @@
 
   const revert = new SettingsRevert({
     form,
-    update: (patch, expectedRevision) => updateSettings(patch, expectedRevision),
+    update: updateSettings,
     read: readSettings,
     showUndo: (message, undo) => showToast(message, { undo }),
     dismiss: dismissToast,

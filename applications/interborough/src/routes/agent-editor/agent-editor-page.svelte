@@ -270,6 +270,15 @@
   let stale = $state(false);
   /** A write failed for a reason the person can act on, in the Bureau's words. */
   let failure = $state<{ readonly title: string; readonly message: string } | null>(null);
+  /** Why the last document could not be added, and whether a save waited for it (COR-3748). */
+  let documentFailure = $state<{
+    readonly title: string;
+    readonly message: string;
+    readonly name: string;
+    readonly heldSave: boolean;
+  } | null>(null);
+  /** The last save was not made; why, in the words of the bar, or `null` when a notice or field says it. */
+  let refusedSave = $state<{ readonly reason: string | null } | null>(null);
   /** A save had no answer within {@link SAVE_TIMEOUT_MS}, so the page stopped waiting (row 14x). */
   let timedOut = $state(false);
   let confirmingDelete = $state(false);
@@ -537,6 +546,25 @@
     return error instanceof HttpClientError ? error.status : undefined;
   }
 
+  /** Why a save was not made, as the bar says it; `null` for a fault a notice or a field explains. */
+  function reasonOf(fault: AgentFault, status: number | undefined): string | null {
+    if (fault.kind === 'forbidden') return copy.forbidden;
+    if (fault.kind === 'rejected') return fault.message;
+    return fault.kind === 'other' ? copy.edit.notSaved.serverFailure(status) : null;
+  }
+
+  /** What the bar says of a save that was not made, until one is or the reason is dismissed. */
+  const notSaved = $derived.by(() => {
+    if (timedOut) return copy.newAgent.timedOut;
+    if (stale) return copy.edit.notSaved.changedElsewhere;
+    if (documentFailure?.heldSave === true) {
+      return copy.edit.notSaved.document(documentFailure.name);
+    }
+    if (refusedSave === null) return undefined;
+    const { reason } = refusedSave;
+    return reason === null ? copy.try.notSavedYet : copy.edit.notSaved.because(reason);
+  });
+
   // The save in flight: its request, so a save that times out can be stopped, and its clock.
   let saveRequest: AbortController | undefined;
   let saveClock: ReturnType<typeof setTimeout> | undefined;
@@ -553,27 +581,47 @@
     saveRequest?.abort();
   }
 
+  /**
+   * The document on its way in, until the agent was read again with it, which a save needs to name
+   * that document. It answers whether a save may follow: the document was added or canceled.
+   */
+  let arrival: Promise<boolean> | undefined;
+  /** Save was pressed while a document is on its way in, so the save is sent once it is there. */
+  let waitsForDocument = $state(false);
+  let left = false;
+
+  /** Reads the agent `name` again, and holds the document just added to it for the next save. */
+  async function takeUpAdded(name: string, path: string, content: string): Promise<void> {
+    const read = await readAgain(name);
+    if (read !== undefined) documents.add(path, content, read);
+  }
+
+  function send(form: AgentEditorState, signal: AbortSignal): Promise<{ readonly id: string }> {
+    const options = { signal, documentsRead: documents.read };
+    if (form.mode === 'create') {
+      return createAgent(form.identifier, form.toDefinition(), options, form.copyOf);
+    }
+    if (stagedIdentifier !== null && stagedIdentifier !== form.identifier) {
+      return renameAgent(
+        form.identifier,
+        stagedIdentifier,
+        form.hash ?? '',
+        options,
+        form.toDefinition(),
+      ).then((result) => ({ id: result.to }));
+    }
+    return updateAgent(form.identifier, form.hash ?? '', form.toDefinition(), options);
+  }
+
   const save = createMutation(() => ({
     mutationFn: (form: AgentEditorState) => {
-      const request = new AbortController();
-      saveRequest = request;
-      const options = { signal: request.signal, documentsRead: documents.read };
-      if (form.mode === 'create') {
-        return createAgent(form.identifier, form.toDefinition(), options, form.copyOf);
-      }
-      if (stagedIdentifier !== null && stagedIdentifier !== form.identifier) {
-        return renameAgent(
-          form.identifier,
-          stagedIdentifier,
-          form.hash ?? '',
-          options,
-          form.toDefinition(),
-        ).then((result) => ({ id: result.to }));
-      }
-      return updateAgent(form.identifier, form.hash ?? '', form.toDefinition(), options);
+      saveRequest = new AbortController();
+      return send(form, saveRequest.signal);
     },
     onMutate: () => {
       failure = null;
+      documentFailure = null;
+      refusedSave = null;
       timedOut = false;
       savedStillWaits = false;
       stopSaveClock();
@@ -596,6 +644,7 @@
       // A save the page stopped waiting for already says so; the abort is not a second failure.
       if (timedOut) return;
       const fault = agentFaultOf(error);
+      refusedSave = { reason: reasonOf(fault, statusOf(error)) };
       if (
         editor?.codex &&
         fault.kind === 'rejected' &&
@@ -642,8 +691,11 @@
     editor = AgentEditorState.edit(saved, catalog.data, modelContext(providers.data, policy.data));
   }
 
-  // A page that is left stops waiting for its save.
-  onMount(() => () => stopSaveClock());
+  // A page that is left stops waiting for its save, and sends none that waits for a document.
+  onMount(() => () => {
+    left = true;
+    stopSaveClock();
+  });
 
   const removal = createMutation(() => ({
     mutationFn: (hash: string) => deleteAgent(agentId ?? '', hash),
@@ -676,7 +728,21 @@
     uploadAbort?.abort();
     uploadAbort = new AbortController();
     arrivingReference = file;
-    referenceUpload.mutate({ file, signal: uploadAbort.signal });
+    documentFailure = null;
+    arrival = upload(file, uploadAbort.signal);
+  }
+
+  /** Uploads `file`, and answers whether a save may follow ({@link arrival}). */
+  async function upload(file: File, signal: AbortSignal): Promise<boolean> {
+    try {
+      await referenceUpload.mutateAsync({ file, signal });
+      return true;
+    } catch {
+      return signal.aborted;
+    } finally {
+      // A newer upload holds its own.
+      if (uploadAbort === null || uploadAbort.signal === signal) arrival = undefined;
+    }
   }
 
   /** Stops the upload: the request is aborted and no document is added. */
@@ -712,10 +778,12 @@
     onSuccess: async ({ subject, result, content }, variables) => {
       // A document whose upload was cancelled is not added, even if the write had already landed.
       if (variables.signal.aborted) return;
+      // The saved row takes the arriving one's place in one update, before the agent is read again:
+      // the document is listed once at every moment.
+      arrivingReference = null;
       if (editor === subject) {
         subject.addReference(result.path, result.hash);
-        const read = await readAgain(subject.identifier);
-        if (read !== undefined) documents.add(result.path, content, read);
+        await takeUpAdded(subject.identifier, result.path, content);
       }
       wasWritten();
     },
@@ -729,9 +797,14 @@
     onError: (error, variables) => {
       // A cancel is the person's own choice, not a failure.
       if (variables.signal.aborted) return;
-      failure = {
-        title: copy.saveFailed,
-        message: error instanceof Error ? error.message : String(error),
+      const { name } = variables.file;
+      const notAdded = copy.edit.references.addFailed(name);
+      const reason = error instanceof Error ? error.message : String(error);
+      documentFailure = {
+        title: waitsForDocument ? copy.saveFailed : notAdded,
+        message: waitsForDocument ? `${notAdded}. ${reason}` : reason,
+        name,
+        heldSave: waitsForDocument,
       };
     },
   }));
@@ -757,8 +830,11 @@
     confirmingRename = false;
   }
 
-  /** A save is in flight and the page is still waiting for it: Save shows its loading state. */
-  const saving = $derived(save.isPending && !timedOut);
+  /**
+   * A save is in flight and the page is still waiting for it, or it waits for a document on its way
+   * in: Save shows its loading state.
+   */
+  const saving = $derived(waitsForDocument || (save.isPending && !timedOut));
   const busy = $derived(saving || removal.isPending || referenceUpload.isPending);
 
   /**
@@ -789,8 +865,25 @@
     if (needsModels && !codex.data?.models.length) return;
     editor.attempt();
     const problem = editor.firstProblem;
-    if (editor.canSave) save.mutate(editor);
+    if (editor.canSave) {
+      if (arrival === undefined) save.mutate(editor);
+      else void saveAfter(arrival, editor);
+    }
     if (problem !== undefined) void focusField(problem);
+  }
+
+  /**
+   * Saves `form` once the document on its way in is there. One that could not be added says so, and
+   * nothing is saved: the form keeps what was changed, for the person to add it again or save
+   * without it.
+   */
+  async function saveAfter(document: Promise<boolean>, form: AgentEditorState): Promise<void> {
+    failure = null;
+    refusedSave = null;
+    waitsForDocument = true;
+    const follows = await document;
+    waitsForDocument = false;
+    if (follows && !left) save.mutate(form);
   }
 
   // ⌘Enter submits from anywhere on the page, a field included (`lib/shortcuts.ts`).
@@ -833,6 +926,8 @@
     }
     stale = false;
     failure = null;
+    documentFailure = null;
+    refusedSave = null;
     savedStillWaits = false;
     const catalogData = catalogResult.data;
     const detailData = detailResult.data;
@@ -1044,7 +1139,14 @@
 
   <!-- Above the form, so above the Name field: what typed is still in the form below (row 42w). -->
   {#if failure !== null}
-    <Alert variant="danger" dismissible onDismiss={() => (failure = null)}>
+    <Alert
+      variant="danger"
+      dismissible
+      onDismiss={() => {
+        failure = null;
+        refusedSave = null;
+      }}
+    >
       <p class="weft-agent-editor__alert-title">{failure.title}</p>
       <p class="weft-agent-editor__alert-body">{failure.message}</p>
     </Alert>
@@ -1204,6 +1306,7 @@
             runtimePicker={codexOffered ? runtimePicker : undefined}
             {busy}
             {saving}
+            {waitsForDocument}
             onSave={submit}
             onCancel={cancel}
             onDelete={() => {
@@ -1226,6 +1329,9 @@
             {arrivingReference}
             onCancelReferenceUpload={cancelReferenceUpload}
             onAddReference={addReference}
+            {documentFailure}
+            onDismissDocumentFailure={() => (documentFailure = null)}
+            {notSaved}
           />
         {/key}
       </div>

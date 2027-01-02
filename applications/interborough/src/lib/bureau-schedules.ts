@@ -261,17 +261,20 @@ export async function skipNextAgentSchedule(
  * Takes back the skip of the fire the caller read (`bureau.schedules.unskip`), guarded by the
  * revision the caller read, so it starts a task after all. A fire that has passed since is a
  * `Conflict` whose `data.reason` is `occurrence-not-next` ({@link isOccurrenceNotNext}), and
- * nothing is written.
+ * nothing is written. With `skipIdentity` only that skip is taken back: a fire another skip has is a
+ * `Conflict` too, whose `data.reason` is `skip-changed` ({@link isSkipChanged}).
  */
 export async function unskipAgentSchedule(
   scheduleId: string,
   expectedRevision: number | undefined,
   occurrence: number,
+  skipIdentity: string | undefined,
   options?: Options,
 ): Promise<BureauScheduleReceipt> {
   const params = {
     scheduleId,
     occurrence: new Date(occurrence).toISOString(),
+    ...(skipIdentity === undefined ? {} : { skipIdentity }),
     ...(expectedRevision === undefined ? {} : { expectedRevision }),
   };
   return bureauClient['bureau.schedules.unskip'](params, options);
@@ -279,10 +282,19 @@ export async function unskipAgentSchedule(
 
 /** Whether `error` is the Bureau's answer to a skip or an unskip that named a fire that is no longer upcoming. */
 export function isOccurrenceNotNext(error: unknown): boolean {
+  return isConflictFor(error, 'occurrence-not-next');
+}
+
+/** Whether `error` is the Bureau's answer to an unskip that named a skip the fire no longer has. */
+export function isSkipChanged(error: unknown): boolean {
+  return isConflictFor(error, 'skip-changed');
+}
+
+function isConflictFor(error: unknown, reason: string): boolean {
   return (
     error instanceof HttpClientError &&
     error.data?.['weftCode'] === 'Conflict' &&
-    error.data['reason'] === 'occurrence-not-next'
+    error.data['reason'] === reason
   );
 }
 

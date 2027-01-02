@@ -2,7 +2,7 @@
 import type {
   CatalogDefinition_a666a0f8edcbffe6e8bcf794c6bf2f7dd924c8f08ca0a437b33e637aa22a2e8c_e59fe36e54990054da27c9b8b1656404ddc8fe27a4bc0234839658a0cfb054a8,
   CatalogDefinition_f743a60b58c5c3c8f4d71c60082283ee595b82aee48b64f95bc5f314cd950146_e59fe36e54990054da27c9b8b1656404ddc8fe27a4bc0234839658a0cfb054a8,
-  SharedAgentNameBlockerContinue_4d6de20d,
+  SharedAgentNameBlockerContinue_af623bee,
   SharedDryRunEffectsTarget_b07628bd,
   SharedIdRevisionStatus_e86a595b,
 } from './shared-operation-types.generated.ts';
@@ -30,7 +30,7 @@ export type SchedulesOperationTypes = {
       readonly workflowInput?: CatalogDefinition_a666a0f8edcbffe6e8bcf794c6bf2f7dd924c8f08ca0a437b33e637aa22a2e8c_e59fe36e54990054da27c9b8b1656404ddc8fe27a4bc0234839658a0cfb054a8;
       readonly workflowType?: string;
     };
-    readonly output: SharedAgentNameBlockerContinue_4d6de20d;
+    readonly output: SharedAgentNameBlockerContinue_af623bee;
     readonly faults:
       | 'Conflict'
       | 'Forbidden'
@@ -41,7 +41,7 @@ export type SchedulesOperationTypes = {
   };
   'bureau.schedules.get': {
     readonly input: { readonly scheduleId: string };
-    readonly output: SharedAgentNameBlockerContinue_4d6de20d;
+    readonly output: SharedAgentNameBlockerContinue_af623bee;
     readonly faults: 'InvalidParams' | 'NotFound' | 'UnsupportedCapability';
   };
   'bureau.schedules.list': {
@@ -52,7 +52,7 @@ export type SchedulesOperationTypes = {
     };
     readonly output: {
       readonly nextOffset: number | null;
-      readonly schedules: ReadonlyArray<SharedAgentNameBlockerContinue_4d6de20d>;
+      readonly schedules: ReadonlyArray<SharedAgentNameBlockerContinue_af623bee>;
     };
     readonly faults: 'InvalidParams' | 'UnsupportedCapability';
   };
@@ -105,6 +105,7 @@ export type SchedulesOperationTypes = {
       readonly expectedRevision?: number;
       readonly occurrence: string;
       readonly scheduleId: string;
+      readonly skipIdentity?: string;
     };
     readonly output: SharedIdRevisionStatus_e86a595b;
     readonly faults:

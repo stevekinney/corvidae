@@ -80,7 +80,7 @@
     type Effort,
   } from '~/src/lib/agent-definitions.ts';
   import { agentLabel } from '~/src/lib/agent-label.ts';
-  import { AGENT_TABS, agentTabPath, pluginOfAgent } from '~/src/lib/agent-paths.ts';
+  import { isAgentTabPath, pluginOfAgent } from '~/src/lib/agent-paths.ts';
   import { getProviders } from '~/src/lib/host-providers.ts';
   import { keyedByOccurrence } from '~/src/lib/list-keys.ts';
   import { queryKeys } from '~/src/lib/query.ts';
@@ -485,12 +485,6 @@
 
   const guard = new LeaveGuard(() => dirty);
   $effect(() => guard.attach());
-
-  /** Whether `destination` is another tab of this agent's page, which keeps the page mounted. */
-  function isOwnTab(destination: string | undefined): boolean {
-    const path = destination?.split('?')[0];
-    return AGENT_TABS.some((tab) => agentTabPath(id, tab) === path);
-  }
 
   // ── Delete ───────────────────────────────────────────────────────────────────────────────────
 
@@ -904,5 +898,5 @@
   cancelLabel={copy.leave.stay}
   destructive
   onCancel={() => guard.stay()}
-  onConfirm={() => guard.leave({ keep: isOwnTab(guard.destination) })}
+  onConfirm={() => guard.leave({ keep: isAgentTabPath(id, guard.destination) })}
 />

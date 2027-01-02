@@ -86,12 +86,10 @@ export class SettingsSession {
         queryFn: ({ signal }) => getSettings({ signal }),
         staleTime: 0,
       });
-    const update = (patch: Record<string, unknown>, expectedRevision: number) =>
-      updateSettings(patch, expectedRevision);
-    this.autosave = new SettingsAutosave({ form: this.form, update, read });
+    this.autosave = new SettingsAutosave({ form: this.form, update: updateSettings, read });
     this.revert = new SettingsRevert({
       form: this.form,
-      update,
+      update: updateSettings,
       read,
       showUndo: (message, undo) => showToast(message, { undo }),
       dismiss: dismissToast,

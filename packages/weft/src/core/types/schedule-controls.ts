@@ -159,4 +159,11 @@ export type ScheduleUnskipOptions = Pick<ScheduleTransitionOptions, 'expectedRev
    * changes nothing.
    */
   occurrence: number;
+  /**
+   * The identity of the skip to take back, as {@link ScheduleMetadata.skipIdentities} gives it. When
+   * the occurrence is skipped by another skip, or by one with no identity, the call rejects with
+   * {@link ScheduleSkipChangedError} and writes nothing. Omitted, whichever skip the occurrence has
+   * is taken back.
+   */
+  skipIdentity?: string;
 };

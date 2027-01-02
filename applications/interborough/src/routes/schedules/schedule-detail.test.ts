@@ -624,6 +624,48 @@ describe('ScheduleDetail', () => {
     }
   });
 
+  test('Undo takes back the skip the page read, and is refused once another skip has the run', async () => {
+    const server = await startLiveSourceTestServer();
+    await server.engine.schedule({
+      workflow: 'inventory-sync-sweep',
+      id: 'undo-probe',
+      description: 'Undo probe',
+      cron: '0 9 * * *',
+      input: { warehouseId: 'wh-main' },
+    });
+    await server.engine.skipNextScheduleOccurrence('undo-probe');
+    const client = new HttpClient({ baseUrl: server.baseUrl, token: server.token });
+
+    try {
+      const { findByRole, findByTestId } = render(ScheduleDetailHarness, {
+        props: { client, id: 'undo-probe' },
+      });
+      const undo = await findByRole('button', { name: /^Undo skipping / });
+      // Somebody else takes the skip back and skips the same run again after the page read it.
+      const read = await client.getSchedule('undo-probe');
+      const occurrence = read!.skippedOccurrences![0]!;
+      await server.engine.unskipScheduleOccurrence('undo-probe', { occurrence });
+      await server.engine.skipNextScheduleOccurrence('undo-probe');
+      const now = await client.getSchedule('undo-probe');
+      expect(now?.skipIdentities).not.toEqual(read?.skipIdentities);
+      await fireEvent.click(undo);
+
+      const notice = await findByTestId('schedule-notice');
+      expect(notice.getAttribute('data-notice')).toBe('stale');
+      const after = await client.getSchedule('undo-probe');
+      expect(after?.skipIdentities).toEqual(now?.skipIdentities);
+
+      // The page has read the schedule again, so Undo is now for the skip there is.
+      await waitFor(async () => {
+        await fireEvent.click(await findByRole('button', { name: /^Undo skipping / }));
+        const taken = await client.getSchedule('undo-probe');
+        expect(taken?.skippedOccurrences).toBeUndefined();
+      });
+    } finally {
+      await server.stop();
+    }
+  });
+
   test('Run now starts one run, says so, and links to it', async () => {
     const server = await startLiveSourceTestServer();
     await server.engine.schedule({

@@ -2002,6 +2002,7 @@ test.describe('Agent shared FormActions', () => {
       await page.goto(`/agents/${id}/edit`);
       const actions = page.getByRole('group', { name: 'Form actions' });
       await expect(actions).toBeVisible();
+      await expectSavedSummaryOnOneLine(actions);
       const description = page.getByRole('textbox', { name: editorCopy.descriptionLabel });
       await description.fill('Keep this form state while trying the agent.');
       await page.getByRole('button', { name: editorCopy.try.action }).click();
@@ -2010,7 +2011,7 @@ test.describe('Agent shared FormActions', () => {
       await trial.getByRole('button', { name: editorCopy.try.closeSheet }).click();
       await expect(trial).toBeHidden();
       await expect(actions).toBeVisible();
-      await expectSavedSummaryOnOneLine(actions);
+      await expect(actions.getByTestId('agent-save-status')).toHaveText(editorCopy.try.notSavedYet);
       await expect(description).toHaveValue('Keep this form state while trying the agent.');
       await captureForDesignReview(page, {
         route: '/agents/:agent/edit',

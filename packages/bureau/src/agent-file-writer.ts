@@ -165,6 +165,33 @@ export interface AgentFileWriterDependencies {
   unchangedSaveNames?(id: string, hides: HiddenModel | undefined): Promise<boolean>;
   /** COR-3421 — drops the editor of the file `id` named: that file is gone. */
   forgetEditor?(id: string): Promise<() => Promise<void>>;
+  /**
+   * COR-3748 — records the file `id` at `hash` as a saved state, whether or not it loads, and answers
+   * the revision it had before (`found`, or `null` for a file nobody recorded) and the one it has now
+   * (`recorded`, or `null` for one that can't have a revision). It names a saver only for bytes
+   * {@link AgentFileWriterDependencies.expectSave} declared. With `past`, the file was made again and
+   * gets a revision past that one. Rejects when the file holds other bytes, or the record can't be
+   * read or written.
+   */
+  recordRevision?(
+    id: string,
+    hash: string,
+    past?: number,
+  ): Promise<{ readonly found: number | null; readonly recorded: number | null }>;
+  /** COR-3748 — the revision recorded for `id`, also after its file is gone. */
+  lastRevision?(id: string): Promise<number | undefined>;
+}
+
+/** The state of an agent a save is made over, as a read or the last save returned it. */
+export interface AgentExpectedState {
+  /** The hash of the file, or of a code agent's overrides. A save over any other is refused. */
+  readonly expectedHash: string;
+  /**
+   * COR-3748 — the number beside that hash: a file's {@link AgentFileWriteResult.savedRevision}, or
+   * the version of a code agent's overrides, and `null` where there was none. A save over any other
+   * is refused, also when the hash is the same. Omitted, only the hash is compared.
+   */
+  readonly expectedRevision?: number | null | undefined;
 }
 
 /** Who is saving a write, for the version it produces. */
@@ -217,6 +244,11 @@ export interface AgentFileCreateOptions extends AgentFileSaveOptions {
 export interface AgentFileWriteResult {
   readonly id: string;
   readonly hash: string;
+  /**
+   * COR-3748 — the revision recorded for the file now on disk, which the next save names as its
+   * `expectedRevision`, or `null` when it has none. Present on a save that named one.
+   */
+  readonly savedRevision?: number | null | undefined;
 }
 
 /** A UTF-8 reference document staged with a saved agent definition. */
@@ -240,7 +272,7 @@ export interface AgentFileWriter {
   update(
     id: string,
     definition: AgentFileDefinitionInput,
-    options: { readonly expectedHash: string } & AgentFileSaveOptions,
+    options: AgentExpectedState & AgentFileSaveOptions,
   ): Promise<AgentFileWriteResult>;
   /**
    * Delete the agent's file, if it still hashes to `expectedHash`. With `dryRun` it makes the same
@@ -412,6 +444,33 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
   }
 
   /**
+   * COR-3748 — records the file a save is about to replace, so that no saved state goes unnumbered,
+   * and refuses the save when `expected` is another number than the file had. Where nothing can be
+   * recorded, a save that names a number is refused and any other is made. Answers the number the
+   * file has now.
+   */
+  async function recordReplaced(
+    id: string,
+    hash: string,
+    expected: number | null | undefined,
+  ): Promise<number | null> {
+    let record: { readonly found: number | null; readonly recorded: number | null } | undefined;
+    try {
+      record = await dependencies.recordRevision?.(id, hash);
+    } catch (error) {
+      if (expected === undefined) return null;
+      throw error;
+    }
+    const { found = null, recorded = null } = record ?? {};
+    if (expected === undefined || found === expected) return recorded;
+    throw new AgentFileConflictError(
+      'agent-file-changed',
+      `The file for "${id}" was saved again since it was read.`,
+      hash,
+    );
+  }
+
+  /**
    * COR-3670 — the documents `definition` lists, once they are the ones the saver read: `undefined`
    * when they didn't say, and a refusal that names the first that isn't. `staged` are the ones they
    * send with the save. `from` is the identifier the documents are read for.
@@ -443,8 +502,16 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
     return paths.map((path) => ({ path, digest: sent.get(path)! }));
   }
 
-  /** Replace the file, which must still hold `expectedHash`, with `bytes`. */
+  /** {@link replaceNumbered}, for a write that is told nothing of its revision. */
   async function replace(
+    ...write: Parameters<typeof replaceNumbered>
+  ): Promise<AgentFileWriteResult> {
+    const { id, hash } = await replaceNumbered(...write);
+    return { id, hash };
+  }
+
+  /** Replace the file, which must still hold `expectedHash`, with `bytes`. */
+  async function replaceNumbered(
     id: string,
     bytes: Uint8Array,
     expectedHash: string | null,
@@ -453,16 +520,18 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
     confirmed?: () => void,
     cutoverWrite = false,
     renameFrom?: string,
-  ): Promise<AgentFileWriteResult> {
+  ): Promise<AgentFileWriteResult & { readonly savedRevision: number | null }> {
     if (!cutoverWrite) await dependencies.assertWriteAllowed?.(id);
     const releaseAdmission = cutoverWrite ? undefined : await dependencies.admitSourceWrite?.(id);
     // Declared before the source sees the bytes: a watcher that scans the new file in the gap
     // between the write and this call would otherwise record it as an edit made outside the writer.
     const endSave = dependencies.expectSave?.(id, hashAgentFileBytes(bytes), savedBy);
+    let past: number | undefined;
     try {
       // A file made again with the content of one that is gone is its maker's, not the last one's.
       if (expectedHash === null && !cutoverWrite && (await dependencies.read(id)) === undefined) {
         await dependencies.forgetEditor?.(id);
+        past = await dependencies.lastRevision?.(id).catch(() => undefined);
       }
       const written = await throughSource(() =>
         source.write(id, bytes, {
@@ -472,11 +541,17 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
       );
       confirmed?.();
       await dependencies.refresh();
+      let savedRevision: number | null = null;
       // A rename cutover records its editor when it retires the source.
       if (!cutoverWrite) {
+        // The write stands whether or not its revision could be recorded: the next one records it.
+        const settled = await dependencies
+          .recordRevision?.(id, written.hash, past)
+          .catch(() => undefined);
+        savedRevision = settled?.recorded ?? null;
         await dependencies.recordEditor?.(id, written.hash, savedBy, read);
       }
-      return { id, hash: written.hash };
+      return { id, hash: written.hash, savedRevision };
     } finally {
       endSave?.();
       await releaseAdmission?.();
@@ -797,7 +872,7 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
 
     update(id, definition, updateOptions) {
       const { expectedHash, savedBy, approvalChanges, hides } = updateOptions;
-      const { expectedReferences, acceptsUnreadReferences } = updateOptions;
+      const { expectedReferences, acceptsUnreadReferences, expectedRevision } = updateOptions;
       return exclusive(async () => {
         checkIdentifier(id);
         const current = await readExisting(id, expectedHash);
@@ -838,6 +913,7 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
             expectedReferences,
             acceptsUnreadReferences,
           });
+          const savedRevision = await recordReplaced(id, expectedHash, expectedRevision);
           // Nothing to write, but a person who may use the Worker has now saved the file as it is
           // (COR-3670): one edited by hand runs once they press Save, though they change nothing. A
           // save by anybody else leaves whoever is recorded.
@@ -848,12 +924,20 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
           ) {
             await dependencies.recordEditor?.(id, expectedHash, savedBy, read);
           }
-          return { id, hash: expectedHash };
+          return {
+            id,
+            hash: expectedHash,
+            ...(expectedRevision === undefined ? {} : { savedRevision }),
+          };
         }
         const after = await checkWritable(id, next, before, { kept, worker });
         await checkReplaced(approvalChanges, before, after);
         const read = await readBySaver(id, after, { expectedReferences, acceptsUnreadReferences });
-        return replace(id, next, expectedHash, savedBy, read);
+        // Last of the checks, so that as little as possible passes between it and the write.
+        await recordReplaced(id, expectedHash, expectedRevision);
+        return expectedRevision === undefined
+          ? replace(id, next, expectedHash, savedBy, read)
+          : replaceNumbered(id, next, expectedHash, savedBy, read);
       });
     },
 
@@ -928,6 +1012,7 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
         try {
           const saved = await dependencies.documentsSavedBy?.(id, savedBy);
           const read = saved && [...saved, { path, digest: hashAgentFileBytes(bytes) }];
+          await recordReplaced(id, expectedHash, undefined);
           const result = await replace(id, next, expectedHash, savedBy, read, () => {
             confirmed = true;
           });

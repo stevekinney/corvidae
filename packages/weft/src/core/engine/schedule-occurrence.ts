@@ -3,7 +3,7 @@ import {
   collectDueIntervalOccurrences,
   getNextIntervalOccurrence,
 } from '../schedule/interval-occurrence.ts';
-import type { ScheduleState } from '../types.ts';
+import type { ScheduleSkipIdentity, ScheduleState } from '../types.ts';
 
 /**
  * The recurrence cadence of a schedule, decoded from persisted state into a
@@ -131,14 +131,35 @@ export function isFiringScheduleOccurrence(state: CadenceSource, at: number): bo
 /**
  * `state` skipping exactly `occurrences`, kept ascending and without repeats, or without the field
  * when there are none ({@link ScheduleState.skippedOccurrences} is absent when nothing is skipped).
+ * Each skip that stays keeps its identity from `identities`, the ones `state` has unless given; the
+ * identity of an occurrence that isn't skipped goes with it.
  */
 export function withSkippedOccurrences(
   state: ScheduleState,
   occurrences: Iterable<number>,
+  identities: readonly ScheduleSkipIdentity[] = state.skipIdentities ?? [],
 ): ScheduleState {
-  const { skippedOccurrences: _replaced, ...rest } = state;
+  const { skippedOccurrences: _replaced, skipIdentities: _replacedIdentities, ...rest } = state;
   const sorted = [...new Set(occurrences)].toSorted((left, right) => left - right);
-  return sorted.length === 0 ? rest : { ...rest, skippedOccurrences: sorted };
+  if (sorted.length === 0) return rest;
+  const identityOf = new Map(identities.map(({ occurrence, identity }) => [occurrence, identity]));
+  const kept = sorted.flatMap((occurrence) => {
+    const identity = identityOf.get(occurrence);
+    return identity === undefined ? [] : [{ occurrence, identity }];
+  });
+  return {
+    ...rest,
+    skippedOccurrences: sorted,
+    ...(kept.length > 0 && { skipIdentities: kept }),
+  };
+}
+
+/** The identity of the skip of `occurrence`, or `undefined` when it has none or isn't skipped. */
+export function skipIdentityOf(
+  state: Pick<ScheduleState, 'skipIdentities'>,
+  occurrence: number,
+): string | undefined {
+  return state.skipIdentities?.find((skip) => skip.occurrence === occurrence)?.identity;
 }
 
 /** `state` without the skipped occurrences before `from`, which the schedule has moved past. */

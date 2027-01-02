@@ -8,6 +8,7 @@ import { describe, expect, test } from 'bun:test';
 
 import { SETTINGS_COPY } from '~/src/application/copy/settings.ts';
 import type { SettingsSnapshot } from '~/src/lib/bureau-settings.ts';
+import { outlivingFetch } from '~/src/lib/outliving-fetch.ts';
 import type { SettingsForm } from './settings-form.svelte.ts';
 import { SettingsRevert } from './settings-revert.svelte.ts';
 
@@ -33,14 +34,16 @@ function stale(currentRevision: number): HttpClientError {
 function harness(answers: Array<() => unknown>) {
   const form = { revision: 1, rebase: (next: SettingsSnapshot) => (form.revision = next.revision) };
   const sent: Array<{ patch: Record<string, unknown>; revision: number }> = [];
+  const sentBy: unknown[] = [];
   const toasts: Array<{ message: string; undo: () => void }> = [];
   const dismissed: string[] = [];
   const failures: string[] = [];
   let current = snapshotAt(1, { [KEY]: 6 });
   const revert = new SettingsRevert({
     form: form as unknown as SettingsForm,
-    update: (patch, revision) => {
+    update: (patch, revision, options) => {
       sent.push({ patch, revision });
+      sentBy.push(options?.fetch);
       const answer = answers.shift();
       const result = answer?.();
       current = snapshotAt(current.revision + 1, { ...current.values, ...patch });
@@ -54,7 +57,19 @@ function harness(answers: Array<() => unknown>) {
     dismiss: (id) => dismissed.push(id),
     fail: (message) => failures.push(message),
   });
-  return { revert, sent, toasts, dismissed, failures, snapshot: () => current };
+  const changeElsewhere = (values: Record<string, unknown>): void => {
+    current = snapshotAt(current.revision + 1, { ...current.values, ...values });
+  };
+  return {
+    revert,
+    sent,
+    sentBy,
+    toasts,
+    dismissed,
+    failures,
+    snapshot: () => current,
+    changeElsewhere,
+  };
 }
 
 describe('Revert', () => {
@@ -70,6 +85,14 @@ describe('Revert', () => {
     expect(sent.at(-1)).toEqual({ patch: { [KEY]: 6 }, revision: 2 });
   });
 
+  test('sends both so that they arrive though the page is left before the answer', async () => {
+    const { revert, sentBy, toasts, snapshot } = harness([]);
+    await revert.revert([KEY], snapshot());
+    toasts[0]?.undo();
+    await waitUntil(() => !revert.isReverted(KEY), { message: 'Undo to be written' });
+    expect(sentBy).toEqual([outlivingFetch, outlivingFetch]);
+  });
+
   test('reads again and goes once more when the revision was stale', async () => {
     const { revert, sent, failures, snapshot } = harness([
       () => {
@@ -80,6 +103,30 @@ describe('Revert', () => {
     expect(sent).toHaveLength(2);
     expect(failures).toEqual([]);
     expect(revert.isReverted(KEY)).toBe(true);
+  });
+
+  test('does not go once more over a value somebody else chose meanwhile, in Revert and in Undo', async () => {
+    const chosenElsewhere = (value: number) => () => {
+      changeElsewhere({ [KEY]: value });
+      throw stale(2);
+    };
+    const { revert, sent, failures, toasts, snapshot, changeElsewhere } = harness([
+      chosenElsewhere(9),
+      () => undefined,
+      chosenElsewhere(5),
+    ]);
+    await revert.revert([KEY], snapshot());
+    expect(sent).toHaveLength(1);
+    expect(failures).toEqual([SETTINGS_COPY.general.reverted.revertFailed]);
+
+    await revert.revert([KEY], snapshot());
+    expect(sent).toHaveLength(2);
+    // Undo is pressed, and the page left while it is on its way.
+    toasts[0]?.undo();
+    revert.dispose();
+    await waitUntil(() => failures.length === 2, { message: 'the refused Undo to be said' });
+    expect(sent).toHaveLength(3);
+    expect(snapshot().values[KEY]).toBe(5);
   });
 
   test('says so, and marks nothing, when the Bureau refuses it', async () => {

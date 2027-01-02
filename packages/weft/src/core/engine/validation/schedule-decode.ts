@@ -5,6 +5,7 @@ import type { ScheduleQueuedRun, ScheduleState } from '../../types.ts';
 import { decodeScheduleCadence } from './schedule-cadence.ts';
 import { isScheduleMetadata } from './schedule-options.ts';
 import { decodeScheduleRevisionPolicyFields } from './schedule-revision.ts';
+import { decodeScheduleSkips } from './schedule-skips.ts';
 import { rejectInvalidScheduleRecord } from './schedule-warnings.ts';
 import {
   isValidScheduleIdentifier,
@@ -66,6 +67,7 @@ type ScheduleRuntimeFields = Pick<
   | 'lastMissedFireAt'
   | 'nextFireAt'
   | 'skippedOccurrences'
+  | 'skipIdentities'
   | 'currentWorkflowId'
   | 'missedFireCount'
   | 'skippedCount'
@@ -197,31 +199,6 @@ function decodeScheduleNextFireAt(
     return { ok: false };
   }
   return { ok: true, value: nextFireAt };
-}
-
-/**
- * The occurrences a person asked to skip (COR-2018), ascending and without repeats. Absent on every
- * schedule nothing is skipped on, and then reads as absent. A record written before the set
- * replaced the single skipped occurrence (COR-1829's `skipUntil`) reads as a set of that one. Every
- * value must be a valid timestamp.
- */
-function decodeScheduleSkippedOccurrences(
-  decoded: Record<string, unknown>,
-  scheduleId: string,
-): { ok: true; value: number[] | undefined } | { ok: false } {
-  const skipped = decoded['skippedOccurrences'];
-  const legacy = decoded['skipUntil'];
-  const values = skipped ?? (legacy === undefined ? undefined : [legacy]);
-  if (values === undefined) return { ok: true, value: undefined };
-  if (!Array.isArray(values) || !values.every((value) => isValidScheduleTimestamp(value))) {
-    rejectInvalidScheduleRecord(
-      scheduleId,
-      skipped === undefined ? 'with invalid skipUntil' : 'with invalid skippedOccurrences',
-    );
-    return { ok: false };
-  }
-  const sorted = [...new Set(values)].toSorted((left, right) => left - right);
-  return { ok: true, value: sorted.length === 0 ? undefined : sorted };
 }
 
 function decodeScheduleCurrentWorkflowId(
@@ -367,21 +344,15 @@ function decodeScheduleCounterFields(
   scheduleId: string,
 ): Pick<
   ScheduleRuntimeFields,
-  'skippedCount' | 'lastSkippedAt' | 'revision' | 'skippedOccurrences'
+  'skippedCount' | 'lastSkippedAt' | 'revision' | 'skippedOccurrences' | 'skipIdentities'
 > | null {
   const skipFields = decodeScheduleSkipFields(decoded, scheduleId);
   if (skipFields === null) return null;
   const revision = decodeScheduleRevision(decoded, scheduleId);
   if (revision === null) return null;
-  const skippedOccurrences = decodeScheduleSkippedOccurrences(decoded, scheduleId);
-  if (!skippedOccurrences.ok) return null;
-  return {
-    ...skipFields,
-    revision,
-    ...(skippedOccurrences.value !== undefined && {
-      skippedOccurrences: skippedOccurrences.value,
-    }),
-  };
+  const skips = decodeScheduleSkips(decoded, scheduleId);
+  if (skips === null) return null;
+  return { ...skipFields, revision, ...skips };
 }
 
 function decodeScheduleQueueFields(

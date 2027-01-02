@@ -153,6 +153,38 @@ async function asked(workspace: Workspace, actor: string, agent: string, only?: 
       });
       return [chat.status, chat.text];
     },
+    // A save that moves the agent to a model everyone has, naming each revision a caller could name,
+    // and one over the content that save replaced; then what the agent and its history say.
+    save: async () => {
+      const said: unknown[] = [];
+      for (const named of [
+        {},
+        ...[null, 1, 2, 5].map((expectedRevision) => ({ expectedRevision })),
+      ]) {
+        const read: any = await answer('bureau.agents.definitions.get', { id: agent });
+        const update = {
+          id: agent,
+          expectedHash: read.hash,
+          ...named,
+          definition: { name: 'Same', model: 'openai/gpt-4.1', instructions: 'Answer.' },
+        };
+        const saved: any = await answer('bureau.agents.definitions.update', update);
+        said.push(
+          saved,
+          await answer('bureau.agents.definitions.update', update),
+          await answer('bureau.agents.definitions.get', { id: agent }),
+        );
+        // A member who may not save is refused, and has written no history to read.
+        if (saved.hash !== undefined)
+          said.push(await answer('bureau.agents.versions.list', { id: agent }));
+        await writeFile(
+          join(workspace.home, `agents/${agent}.md`),
+          FILES[agent === 'filed' ? 'agents/filed.md' : 'agents/control.md'],
+        );
+        said.push(await answer('bureau.agents.definitions.get', { id: agent }));
+      }
+      return said;
+    },
   };
   for (const [name, way] of Object.entries(ways))
     if (only === undefined || only === name) answers[name] = comparable(await way());
@@ -311,9 +343,12 @@ describe('an agent on the plan, to a member who may not use it', () => {
     await workspace.signIn('admin');
     await same(workspace, 'with the plan');
     // The control: the holder's answers do tell the two apart, at every lookup.
-    const held = await asked(workspace, 'admin', 'filed');
-    const none = await asked(workspace, 'admin', 'control');
-    for (const lookup of LOOKUPS) expect(held[lookup], lookup).not.toEqual(none[lookup]);
+    // Each is asked alone, without the saves, which would leave the two histories of their own.
+    for (const lookup of LOOKUPS) {
+      const held = await asked(workspace, 'admin', 'filed', lookup);
+      const none = await asked(workspace, 'admin', 'control', lookup);
+      expect(held[lookup], lookup).not.toEqual(none[lookup]);
+    }
     const disconnected = await workspace.call('admin', 'DELETE', '/host/chatgpt');
     expect(disconnected.status).toBeLessThan(300);
     await same(workspace, 'after a disconnect');
@@ -328,6 +363,16 @@ describe('an agent on the plan, to a member who may not use it', () => {
     const withheld = await asked(workspace, 'bob', 'filed', lookup);
 
     expect(withheld).toEqual(await asked(workspace, 'bob', 'control', lookup));
+  });
+
+  test('is saved like one on an unknown model by an administrator without the plan, whatever revision the save names', async () => {
+    const workspace = await opened();
+    await workspace.signIn('admin');
+
+    const withheld = await asked(workspace, 'other-admin', 'filed', 'save');
+
+    expect(withheld['save']).toStartWith('[{"id":"AGENT","hash":"HASH"}');
+    expect(withheld).toEqual(await asked(workspace, 'other-admin', 'control', 'save'));
   });
 
   test('stays the holder’s working child after another administrator saves its parent', async () => {

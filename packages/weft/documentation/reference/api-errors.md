@@ -200,6 +200,7 @@ The registered public vocabulary—every code `isWeftErrorCode` accepts—with t
 | `ForkSourceReplacedError` | `core/engine/fork-source-replaced-error.ts` |
 | `WorkflowCheckpointConflictError` | `core/engine/checkpoint-conflict-error.ts` |
 | `ScheduleOccurrenceNotNextError` | `core/engine/schedule-occurrence-not-next-error.ts` |
+| `ScheduleSkipChangedError` | `core/engine/schedule-skip-changed-error.ts` |
 
 ### Root-exported errors without a registered code
 

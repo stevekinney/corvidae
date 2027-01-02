@@ -1,0 +1,44 @@
+{
+  "issue": "COR-3748",
+  "branch": "steve/cor-3748-writes-outlive-page",
+  "checkedAt": "33da7fa5a076fc4e866ee4249ccef733193d13db",
+  "briefVersion": "853aaaf3aaee",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "leave-with-a-change-on-its-way.spec.ts: 'is off when the page is left by a link, a reload, a closed tab before the answer' for an agent file and for a code agent, and 'a tool allowed from an earlier state of an agent ... stays off' (4), in Chromium, Firefox and WebKit. A save names the revision it was made over and is sent once: agent-save-revision.test.ts, agent-access.test.ts."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "Same spec: 'asks before the page is left by ... while it waits behind the change that allowed the tool' (3), '... while a save too large to outlive it is unanswered', 'asks before the document goes by ... after Back to another tab of the agent' (3), 'the question of the Access tab ends once every change is answered' (17, two of them by touch), 'the Access tab says what leaving does while a change waits', 'Save in the agent editor waits for a reference document on its way in', 'the agent editor says at Save that nothing was saved when the document could not be added' (3); agent-access.test.ts, press-shield.test.ts, agent-editor-edit-form.test.ts."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "Same spec: the Undo of a hook's switch, of a revert in Settings, of a skipped run of an agent's schedule and of a code schedule, three ways each, in the three engines. An Undo names the skip it takes back: schedule-skip-identity.test.ts, schedules-controls-operations.test.ts, schedule-writes.test.ts, schedule-detail.test.ts."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "Same spec: one body per held change, and two different version hashes for the two saves of the waiting case; agent-access.test.ts. The Access tab sends each change once. Settings send one again only over the value it replaces: settings-revert.test.ts, settings-autosave.test.ts, embedder-row.test.ts."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "The refusal tests in agent-access.test.ts, settings-revert.test.ts, hooks-page.test.ts and schedule-writes.test.ts; 'and the page stays, and says so at the change, when they are refused' at 320, 390 and 1280 pixels in the same spec, and 'the page stays at the nearest change when both fail' (6)."
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "The two tables in the pull request."
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "Comments in lib/write-guard.ts and write-guard.test.ts; listener order measured in the three engines."
+    }
+  ]
+}

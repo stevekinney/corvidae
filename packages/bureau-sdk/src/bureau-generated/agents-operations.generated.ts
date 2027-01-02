@@ -165,6 +165,7 @@ export type AgentsOperationTypes = {
         readonly size: number;
       }> | null;
       readonly runtime?: 'codex';
+      readonly savedRevision?: number | null;
       readonly source: 'code' | 'file';
       readonly state: 'ready' | 'invalid' | 'unavailable' | 'disabled';
       readonly text: string | null;
@@ -249,9 +250,14 @@ export type AgentsOperationTypes = {
       readonly definition: SharedA2aApprovalsCard_d6c3c720;
       readonly expectedHash: string;
       readonly expectedReferences?: ReadonlyArray<SharedDigestPath_5b1ce5e6>;
+      readonly expectedRevision?: number | null;
       readonly id: string;
     };
-    readonly output: SharedHashId_cce87f20;
+    readonly output: {
+      readonly hash: string;
+      readonly id: string;
+      readonly savedRevision?: number | null;
+    };
     readonly faults:
       | 'Conflict'
       | 'Forbidden'
@@ -302,6 +308,7 @@ export type AgentsOperationTypes = {
   'bureau.agents.overrides.update': {
     readonly input: {
       readonly expectedHash: string;
+      readonly expectedVersion?: number | null;
       readonly id: string;
       readonly overrides: {
         readonly approvals?: Record<string, 'never' | 'on-changes' | 'always' | 'blocked'> | null;

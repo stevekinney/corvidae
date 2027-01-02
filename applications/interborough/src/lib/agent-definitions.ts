@@ -363,6 +363,11 @@ const detailSchema = z.object({
   hash: z.string().nullable(),
   problem: problemSchema.nullable(),
   definition: definitionSchema.nullable(),
+  /**
+   * The revision recorded for the file as it is, which a save names beside the hash (COR-3748);
+   * `null` when none is. Absent from a stub that predates it, and then a save names only the hash.
+   */
+  savedRevision: z.number().int().nullable().optional(),
   /** What a code-defined agent states about itself, read-only (COR-1818); `null` for a file agent. */
   codeDefinition: z
     .object({
@@ -727,6 +732,13 @@ type SaveOptions = Options & {
   readonly documentsRead?: readonly Pick<AgentDocument, 'path' | 'digest'>[] | undefined;
 };
 
+/**
+ * What an update takes besides: the revision the caller read, or the last save returned, beside the
+ * hash, `null` for an agent without one. An agent saved again since is refused as `stale`, also when
+ * its content is the same (COR-3748). Left out, only the hash is compared.
+ */
+type RevisionRead = { readonly revision?: number | null | undefined };
+
 /** The documents of a save as the operations take them. */
 function expectedReferencesOf(options: SaveOptions | undefined): {
   expectedReferences?: { path: string; digest: string }[];
@@ -777,13 +789,15 @@ export async function updateAgentOverrides(
   id: string,
   expectedHash: string,
   overrides: AgentOverridesInput,
-  options?: Options,
+  options?: Options & RevisionRead,
 ): Promise<AgentOverridesWriteResult> {
+  const revision = options?.revision;
   return bureauClient['bureau.agents.overrides.update'](
     // The Bureau validates the overrides whatever their static type (an approval's wire words).
     {
       id,
       expectedHash,
+      ...(revision === undefined ? {} : { expectedVersion: revision }),
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion
       overrides: overrides as BureauInput<'bureau.agents.overrides.update'>['overrides'],
     },
@@ -918,12 +932,14 @@ export async function updateAgent(
   id: string,
   expectedHash: string,
   definition: AgentDefinitionInput,
-  options?: SaveOptions,
-): Promise<AgentWriteResult> {
+  options?: SaveOptions & RevisionRead,
+): Promise<BureauOutput<'bureau.agents.definitions.update'>> {
+  const revision = options?.revision;
   return bureauClient['bureau.agents.definitions.update'](
     {
       id,
       expectedHash,
+      ...(revision === undefined ? {} : { expectedRevision: revision }),
       definition: wireDefinition(definition),
       ...expectedReferencesOf(options),
     },

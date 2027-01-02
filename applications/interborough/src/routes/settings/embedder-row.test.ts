@@ -804,6 +804,22 @@ describe('a switch the server does not take (EM6-20)', () => {
     expect(within(row(container)).queryByRole('button', { name: 'Try again' })).toBeNull();
   });
 
+  test('is not sent once more over an embedder somebody else chose meanwhile (COR-3748)', async () => {
+    const { container } = open();
+    let sent = 0;
+    world.beforeWrite = () => {
+      sent += 1;
+      served.values = { ...served.values, 'memory.embedder': 'other:embedder' };
+      served.revision += 1;
+    };
+
+    await pickGemini(container);
+
+    await waitFor(() => expect(text(row(container))).toContain('Couldn’t switch to Gemini'));
+    expect(sent).toBe(1);
+    expect(served.values['memory.embedder']).toBe('other:embedder');
+  });
+
   test('offers Try again only when the server did not answer, and the second try goes through', async () => {
     const { container } = open();
     let down = true;

@@ -104,6 +104,8 @@ export type ScheduleFixture = {
   nextFireAt: number | null;
   /** The fires a person asked to skip, set by the Bureau's skip and unskip, soonest first. */
   skippedOccurrences?: number[];
+  /** Which skip each of those is, for the ones that have an identity. */
+  skipIdentities?: { occurrence: number; identity: string }[];
   /** The run the schedule waits for, unless its overlap policy is `allow`. */
   currentWorkflowId?: string;
   queuedRuns: unknown[];
@@ -336,6 +338,11 @@ export const workflowFaults = {
   occurrenceNotNext: () =>
     new StubFault('Conflict', 409, 'The occurrence changed after it was read; read it again.', {
       reason: 'occurrence-not-next',
+    }),
+  /** An unskip that named a skip the run no longer has, as the Bureau answers it. */
+  skipChanged: () =>
+    new StubFault('Conflict', 409, 'The skip changed after it was read; read it again.', {
+      reason: 'skip-changed',
     }),
   unprocessable: (message: string) =>
     new StubFault('Unprocessable', 422, message, { reason: 'invalid-document' }),
@@ -610,6 +617,10 @@ export function installWorkflowWorld(world: World = emptyWorld()): WorkflowStub 
     revision: schedule.revision,
     nextFireAt: iso(schedule.nextFireAt),
     skippedOccurrences: (schedule.skippedOccurrences ?? []).map((at) => iso(at)),
+    skipIdentities: (schedule.skipIdentities ?? []).map(({ occurrence, identity }) => ({
+      occurrence: iso(occurrence),
+      identity,
+    })),
     lastFireAt: iso(schedule.lastFireAt ?? null),
     missedFireCount: schedule.missedFireCount,
     skippedCount: schedule.skippedCount,
@@ -765,8 +776,15 @@ export function installWorkflowWorld(world: World = emptyWorld()): WorkflowStub 
       if (schedule.nextFireAt !== null && occurrence < schedule.nextFireAt) {
         throw workflowFaults.occurrenceNotNext();
       }
-      const skipped = new Set([...(schedule.skippedOccurrences ?? []), occurrence]);
-      schedule.skippedOccurrences = [...skipped].toSorted((left, right) => left - right);
+      const skipped = new Set(schedule.skippedOccurrences);
+      if (skipped.has(occurrence)) return receipt(schedule);
+      schedule.skippedOccurrences = [...skipped, occurrence].toSorted(
+        (left, right) => left - right,
+      );
+      schedule.skipIdentities = [
+        ...(schedule.skipIdentities ?? []),
+        { occurrence, identity: crypto.randomUUID() },
+      ];
       return receipt(schedule);
     },
     'bureau.schedules.unskip': (params) => {
@@ -775,9 +793,15 @@ export function installWorkflowWorld(world: World = emptyWorld()): WorkflowStub 
       if (schedule.nextFireAt !== null && occurrence < schedule.nextFireAt) {
         throw workflowFaults.occurrenceNotNext();
       }
-      const kept = (schedule.skippedOccurrences ?? []).filter((at) => at !== occurrence);
+      if (schedule.skippedOccurrences?.includes(occurrence) !== true) return receipt(schedule);
+      const named = params['skipIdentity'];
+      const identities = schedule.skipIdentities ?? [];
+      const skip = identities.find((skipped) => skipped.occurrence === occurrence);
+      if (named !== undefined && skip?.identity !== named) throw workflowFaults.skipChanged();
+      const kept = schedule.skippedOccurrences.filter((at) => at !== occurrence);
       if (kept.length === 0) delete schedule.skippedOccurrences;
       else schedule.skippedOccurrences = kept;
+      schedule.skipIdentities = identities.filter((skipped) => skipped !== skip);
       return receipt(schedule);
     },
     'bureau.schedules.runnow': (params) => {

@@ -35,6 +35,7 @@ import {
   PinnedWorkflowRevisionDivergedError,
   ReviewTimeoutError,
   ScheduleOccurrenceNotNextError,
+  ScheduleSkipChangedError,
   StartOrSignalConflictError,
   UndeclaredWorkflowMessageError,
   UpdateTimeoutError,
@@ -203,6 +204,7 @@ const cases: Record<WeftErrorCode, () => WeftError> = {
     new WorkflowRevisionUnavailableError('checkout', 'r1', 'not-registered'),
   ForkSourceReplacedError: () => new ForkSourceReplacedError('wf-1'),
   ScheduleOccurrenceNotNextError: () => new ScheduleOccurrenceNotNextError('daily', 100, 200),
+  ScheduleSkipChangedError: () => new ScheduleSkipChangedError('daily', 100),
 };
 
 describe('WeftError', () => {

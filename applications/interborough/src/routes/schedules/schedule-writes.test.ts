@@ -47,6 +47,18 @@ const target = (
   status: 'active' | 'paused' | 'cancelled' = 'active',
 ): ScheduleTarget => ({ schedule: { id: 's-1', revision: 3, status }, kind });
 
+/** The schedule as read while `OCCURRENCE` is skipped, and another run after it. */
+const skippedAs = (read: ScheduleTarget): ScheduleTarget => ({
+  ...read,
+  schedule: {
+    ...read.schedule,
+    skipIdentities: [
+      { occurrence: OCCURRENCE, identity: 'skip-1' },
+      { occurrence: OCCURRENCE + 1, identity: 'skip-2' },
+    ],
+  },
+});
+
 const client = new HttpClient({ baseUrl: 'http://localhost/api' });
 
 /** The run the person saw, in milliseconds since the epoch. */
@@ -290,6 +302,27 @@ describe('a write to an engine schedule that moved on after it was read', () => 
     ]);
   });
 
+  test('takes a skip back at once, unread, so that it arrives though the page is left', async () => {
+    // Anything else about the schedule may have changed: the engine judges the run alone.
+    const moved = {
+      operations: engineAt({ revision: 4, status: 'active' }).client.operations,
+      baseUrl: 'http://localhost/api',
+      headers: {},
+    } as unknown as HttpClient;
+    const keptAlive: unknown[] = [];
+    const restore = installFetchImplementation((_input, init) => {
+      keptAlive.push(init?.keepalive);
+      return Promise.resolve(new Response(null, { status: 204 }));
+    });
+    try {
+      const unskipped = unskipTarget(moved, target({ kind: 'code' }), OCCURRENCE);
+      expect(keptAlive).toEqual([true]);
+      await unskipped;
+    } finally {
+      restore();
+    }
+  });
+
   test('is written when the schedule is the one that was read', async () => {
     const same = engineAt({ revision: 3, status: 'active' });
     await pauseTarget(same.client, target({ kind: 'code' }));
@@ -369,6 +402,25 @@ describe('a skip the server refuses because the run it named is no longer the ne
     ).toBeInstanceOf(StaleScheduleError);
   });
 
+  test('is raised as stale for an unskip that names a skip the run no longer has', async () => {
+    const bodies: unknown[] = [];
+    restore = installFetchImplementation((_input, init) => {
+      bodies.push(init?.body);
+      return Promise.resolve(
+        Response.json(
+          { error: 'Another skip has the run.', weftCode: 'ScheduleSkipChangedError' },
+          { status: 409 },
+        ),
+      );
+    });
+    const engine = { baseUrl: 'http://localhost/api', headers: {} } as unknown as HttpClient;
+
+    expect(
+      await rejectionOf(unskipTarget(engine, skippedAs(target({ kind: 'code' })), OCCURRENCE)),
+    ).toBeInstanceOf(StaleScheduleError);
+    expect(bodies).toEqual([JSON.stringify({ occurrence: OCCURRENCE, skipIdentity: 'skip-1' })]);
+  });
+
   test('stays the refusal it was for a skip the engine refuses for another reason', async () => {
     restore = installFetchImplementation(() =>
       Promise.resolve(
@@ -401,6 +453,12 @@ describe('taking a skip back for an agent run', () => {
 
   const agentRun = (): ScheduleTarget => target({ kind: 'agent-run', agentName: 'assistant' });
 
+  test('is sent so that it arrives though the page is left before the answer', async () => {
+    stubbed = installBureauStub({ 'bureau.schedules.unskip': () => ({}) });
+    await unskipTarget(client, agentRun(), OCCURRENCE);
+    expect(stubbed.keptAlive('bureau.schedules.unskip')).toEqual([true]);
+  });
+
   test('is raised as stale when the run is no longer the schedule’s next', async () => {
     stubbed = installBureauStub({
       'bureau.schedules.unskip': () => {
@@ -410,6 +468,28 @@ describe('taking a skip back for an agent run', () => {
     expect(await rejectionOf(unskipTarget(client, agentRun(), OCCURRENCE))).toBeInstanceOf(
       StaleScheduleError,
     );
+  });
+
+  test('names the skip the person saw, and none when that skip has no identity', async () => {
+    stubbed = installBureauStub({ 'bureau.schedules.unskip': () => ({}) });
+    const occurrence = new Date(OCCURRENCE).toISOString();
+    await unskipTarget(client, skippedAs(agentRun()), OCCURRENCE);
+    await unskipTarget(client, agentRun(), OCCURRENCE);
+    expect(stubbed.callsTo('bureau.schedules.unskip').map(({ params }) => params)).toEqual([
+      { scheduleId: 's-1', occurrence, skipIdentity: 'skip-1', expectedRevision: 3 },
+      { scheduleId: 's-1', occurrence, expectedRevision: 3 },
+    ]);
+  });
+
+  test('is raised as stale when another skip has the run', async () => {
+    stubbed = installBureauStub({
+      'bureau.schedules.unskip': () => {
+        throw workflowFaults.skipChanged();
+      },
+    });
+    expect(
+      await rejectionOf(unskipTarget(client, skippedAs(agentRun()), OCCURRENCE)),
+    ).toBeInstanceOf(StaleScheduleError);
   });
 
   test('stays the refusal it was for any other fault', async () => {

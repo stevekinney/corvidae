@@ -1526,6 +1526,25 @@
             "minimum": -9007199254740991,
             "type": "integer"
           },
+          "skipIdentities": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "identity": {
+                  "type": "string"
+                },
+                "occurrence": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "occurrence",
+                "identity"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
           "skippedCount": {
             "anyOf": [
               {

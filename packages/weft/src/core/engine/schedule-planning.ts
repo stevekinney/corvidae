@@ -27,6 +27,7 @@ export {
   getNextScheduleOccurrence,
   isFiringScheduleOccurrence,
   isSkippedOccurrence,
+  skipIdentityOf,
   withSkippedOccurrences,
   withSkipsFrom,
   type ScheduleTick,

@@ -26,6 +26,12 @@ export interface WithheldAgentsHost {
   readonly agentDefinitions?: {
     readonly agents: {
       readonly tools: () => readonly AgentToolDescription[];
+      readonly list: () => readonly { readonly id: string; readonly state: string }[];
+      readonly update: (
+        id: string,
+        definition: never,
+        options: never,
+      ) => Promise<{ readonly id: string; readonly hash: string }>;
       readonly versions: {
         readonly restore: (id: string, revision: number, options: never) => Promise<unknown>;
       };
@@ -94,6 +100,16 @@ function seenBy<Host extends WithheldAgentsHost>(host: Host, withheld: () => Wit
                   ),
                 }));
               },
+              // An agent this caller reads as invalid names no revision (`invalidView`), so a save of
+              // it is compared by the hash, whatever revision it names.
+              update: async (id: string, definition: never, options: object) => {
+                const { agents } = agentDefinitions;
+                const invalid =
+                  withheld().has(id) ||
+                  agents.list().some((agent) => agent.id === id && agent.state === 'invalid');
+                const named = invalid ? { ...options, expectedRevision: undefined } : options;
+                return agents.update(id, definition, named as never);
+              },
               versions: overlaid(agentDefinitions.agents.versions, {
                 restore: async (id: string, revision: number, options: never) => {
                   if (lacksModel(withheld(), id)) throw unknownAgentVersion(id, revision);
@@ -106,13 +122,17 @@ function seenBy<Host extends WithheldAgentsHost>(host: Host, withheld: () => Wit
   });
 }
 
-/** A listing or detail of a file agent the caller reads as invalid, as the wire holds one. */
+/**
+ * A listing or detail of an agent, as the wire holds one. A file agent the caller reads as invalid
+ * names no `savedRevision`.
+ */
 function invalidView(view: unknown, withheld: Withheld): unknown {
   if (!isRecord(view) || typeof view['id'] !== 'string') return view;
+  const { savedRevision: _savedRevision, ...unnumbered } = view;
   const problem = withheld.get(view['id']);
-  if (problem === undefined) return view;
+  if (problem === undefined) return view['state'] === 'invalid' ? unnumbered : view;
   return {
-    ...view,
+    ...unnumbered,
     state: 'invalid',
     a2a: false,
     definitionRevision: null,

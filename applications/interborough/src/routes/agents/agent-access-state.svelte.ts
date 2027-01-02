@@ -36,6 +36,7 @@
 import { SvelteMap } from 'svelte/reactivity';
 
 import {
+  agentFaultOf,
   guardrailEntriesFor,
   guardrailEntryId,
   workerOf,
@@ -146,6 +147,22 @@ export type RowSave =
       readonly retry: () => void;
     };
 
+/** The last change that went back, whose row says why until the next change (COR-3748). */
+export interface AccessRefusal {
+  /** The row's key. */
+  readonly key: string;
+  /** The fault its write failed with, or that of a change before it refused over a save elsewhere. */
+  readonly error: unknown;
+  /** Whether more than one change went back since none was in flight. */
+  readonly several: boolean;
+}
+
+/** What a row says under it: its own failed save, the reason the last change went back, or both. */
+export interface AccessFailure {
+  readonly save: Extract<RowSave, { kind: 'failed' }> | undefined;
+  readonly refusal: AccessRefusal | undefined;
+}
+
 /** What one change's write came to. */
 export type SaveOutcome =
   | { readonly kind: 'saved'; readonly hash: string }
@@ -155,13 +172,15 @@ export type SaveOutcome =
 /**
  * Sends one write: the definition, over the hash of the file as last read or written, and the
  * definition the table was filled with or last wrote (`filled`), which a code agent's writer
- * compares the definition with to find what the person changed.
+ * compares the definition with to find what the person changed. `revision` is the number beside that
+ * hash, as last read or returned, and the write answers the one it made.
  */
 export type AccessWriter = (
   expectedHash: string,
   definition: AgentDefinitionInput,
   filled: AgentDefinitionInput,
-) => Promise<{ readonly hash: string }>;
+  revision: number | null | undefined,
+) => Promise<{ readonly hash: string; readonly savedRevision?: number | null | undefined }>;
 
 /** One change a row makes: which row it is, what to call it if it fails, and how to apply and undo it. */
 export interface AccessChange {
@@ -233,6 +252,11 @@ export class AgentAccessState {
   readonly #ownNames: ReadonlyMap<string, string>;
   /** The definition last on disk, as text, so a change a write already carried is not written again. */
   #committed = '';
+  /**
+   * The revision beside {@link hash}, as last read or written, which the next write names too
+   * (COR-3748): `null` for an agent without one, and `undefined` where the host states none.
+   */
+  #revision: number | null | undefined;
   /** The hashes this state's own writes returned, so a refetch that reads one is not a change. */
   readonly #written = new Set<string>();
   /** The writes in flight or waiting, which run one at a time. */
@@ -245,6 +269,8 @@ export class AgentAccessState {
    */
   readonly #superseded = new Map<string, AccessChange[]>();
   #pending = $state(0);
+  /** The rows changed since no change was in flight. */
+  readonly #lastKeys = new Set<string>();
 
   /** The tools the agent may call, in the order the file lists them and then the order they were allowed. */
   tools = $state<string[]>([]);
@@ -269,6 +295,18 @@ export class AgentAccessState {
   spendRunApplied = $state('');
   /** Each row's own save, by the row's key; a row with no entry is at rest. */
   readonly saves = new SvelteMap<string, RowSave>();
+  /**
+   * The last change that went back, until the next change. The tab hands it on to the state it
+   * fills the table with again.
+   */
+  refusal = $state.raw<AccessRefusal | undefined>();
+  /** Whether a row shows {@link refusal} now: none does while its row is folded, filtered out or gone. */
+  #refusalShown = $state(false);
+  /**
+   * The rows that show it. Two are here while it passes from one to the other, in either order. Not
+   * reactive, because a row that stops showing it would read a reactive value as it was before.
+   */
+  readonly #showing = new Set<symbol>();
 
   private constructor(
     detail: AgentDetail,
@@ -278,6 +316,7 @@ export class AgentAccessState {
     options: AccessStateOptions = {},
   ) {
     this.hash = detail.hash ?? '';
+    this.#revision = detail.savedRevision;
     this.#definition = definition;
     this.#writer = writer;
     this.editable = writer !== undefined && definition !== null && detail.hash !== null;
@@ -484,11 +523,80 @@ export class AgentAccessState {
   }
 
   /**
+   * Whether a change waits behind the write in flight. It names the hash that write returns, so it
+   * can't be sent before the answer, and a page left now never sends it.
+   */
+  get waitsToSend(): boolean {
+    return this.#pending > 1;
+  }
+
+  /**
    * Whether `hash` is the one this state was filled from or one its own writes returned, so a
    * refetch that answers with it, even one older than the last write, is not a change on disk.
    */
   wrote(hash: string): boolean {
     return this.#written.has(hash);
+  }
+
+  /**
+   * Whether the agent as `loaded` was saved by somebody else since this state was filled or last
+   * wrote, so the table is filled again. Its revision says so where both have one: a later one is a
+   * newer state, also when its content is one this state once wrote, and an earlier one is an older
+   * read. Without them the hashes do. A newer revision of the same content is taken over here, as
+   * there is nothing to fill again.
+   */
+  isBehind(loaded: Pick<AgentDetail, 'hash' | 'savedRevision'>): boolean {
+    const { savedRevision: revision } = loaded;
+    const hash = loaded.hash ?? '';
+    const newer =
+      typeof revision === 'number' && typeof this.#revision === 'number'
+        ? revision > this.#revision
+        : undefined;
+    if (hash !== this.hash) return newer ?? !this.wrote(hash);
+    if (newer !== false) this.#revision = revision;
+    return false;
+  }
+
+  /** Resolves once no change is in flight or waiting, those made meanwhile included. */
+  async idle(): Promise<void> {
+    while (this.busy) await this.#queue;
+  }
+
+  /**
+   * Whether a change failed, and still says so, among those made since none was in flight: what the
+   * page was waiting for didn't all arrive.
+   */
+  get lastChangesFailed(): boolean {
+    return [...this.#lastKeys].some((key) => this.saves.get(key)?.kind === 'failed');
+  }
+
+  /**
+   * What the row with `key` says under it. A change refused because the agent was saved somewhere
+   * else can't be tried again over the state that replaced it, so only the last one says anything.
+   */
+  failureOf(key: string): AccessFailure | undefined {
+    const row = this.saves.get(key);
+    const save =
+      row?.kind === 'failed' && agentFaultOf(row.error).kind !== 'stale' ? row : undefined;
+    const refusal = this.refusal?.key === key ? this.refusal : undefined;
+    return save === undefined && refusal === undefined ? undefined : { save, refusal };
+  }
+
+  /** Told by the row that shows {@link refusal}; call what it returns when the row no longer does. */
+  showRefusal(): () => void {
+    const row = Symbol('row');
+    this.#showing.add(row);
+    this.#refusalShown = true;
+    return () => {
+      this.#showing.delete(row);
+      this.#refusalShown = this.#showing.size > 0;
+    };
+  }
+
+  /** What the last change that went back says when no row shows it. */
+  get failureElsewhere(): AccessFailure | undefined {
+    if (this.refusal === undefined || this.#refusalShown) return undefined;
+    return this.failureOf(this.refusal.key);
   }
 
   /**
@@ -500,6 +608,9 @@ export class AgentAccessState {
   change(change: AccessChange): Promise<SaveOutcome> {
     change.apply();
     if (!this.editable) return Promise.resolve({ kind: 'unchanged' });
+    this.refusal = undefined;
+    if (!this.busy) this.#lastKeys.clear();
+    this.#lastKeys.add(change.key);
     this.saves.set(change.key, { kind: 'saving' });
     this.#waiting.set(change.key, (this.#waiting.get(change.key) ?? 0) + 1);
     this.#pending += 1;
@@ -520,8 +631,9 @@ export class AgentAccessState {
       try {
         // `#committed` is the definition last on disk as text, so it is a copy no later change reaches.
         const filled: AgentDefinitionInput = JSON.parse(this.#committed);
-        const result = await writer(this.hash, definition, filled);
+        const result = await writer(this.hash, definition, filled, this.#revision);
         this.hash = result.hash;
+        this.#revision = result.savedRevision;
         this.#written.add(result.hash);
         this.#committed = text;
         this.#settle(change.key);
@@ -564,6 +676,12 @@ export class AgentAccessState {
         void this.change(change);
       },
     });
+    const wentBack = [...this.#lastKeys]
+      .map((last) => this.saves.get(last))
+      .filter((save) => save?.kind === 'failed');
+    // A save elsewhere is why the table is filled again, so it is the reason once it refused one.
+    const elsewhere = wentBack.find((save) => agentFaultOf(save.error).kind === 'stale');
+    this.refusal = { key, error: elsewhere?.error ?? error, several: wentBack.length > 1 };
   }
 
   /**

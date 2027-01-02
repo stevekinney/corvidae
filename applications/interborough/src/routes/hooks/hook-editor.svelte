@@ -88,6 +88,7 @@
   import { routerSelectionLocationFor } from '~/src/lib/router-selection-location.ts';
   import { router } from '~/src/lib/router.svelte.ts';
   import { listWorkflowFiles } from '~/src/lib/workflow-files.ts';
+  import { outlivingFetch } from '~/src/lib/outliving-fetch.ts';
   import SecretDialog, { type SecretTarget } from '~/src/lib/secret-dialog.svelte';
   import HookConfiguration from './hook-configuration.svelte';
   import { HOOKS_COPY } from './hook-copy.ts';
@@ -702,9 +703,15 @@
     for (const id of switchUndoToasts) dismissToast(id);
   });
 
+  // The switch and its Undo arrive though the page is left before the answer (COR-3748).
   const switching = createMutation(() => ({
     mutationFn: (input: { hook: Hook; enabled: boolean; undoing: boolean }) =>
-      updateHook(input.hook.id, input.hook.revision, { enabled: input.enabled }),
+      updateHook(
+        input.hook.id,
+        input.hook.revision,
+        { enabled: input.enabled },
+        { fetch: outlivingFetch },
+      ),
     onSuccess: (saved, input) => {
       if (!editorActive) {
         void queryClient.invalidateQueries({ queryKey: ['hooks'] });

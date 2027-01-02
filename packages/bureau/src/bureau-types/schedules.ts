@@ -191,11 +191,15 @@ export interface BureauSchedules {
    * Resolves `true`, or `undefined` when no durable engine is composed. A schedule that does not
    * exist, and a workflow file's schedule, reject with `NOT_FOUND`; a cancelled schedule rejects.
    * `guard` as for {@link BureauSchedules.pause}.
+   *
+   * The guard's `skipIdentity`, from the summary's `skipIdentities`, takes back that skip only
+   * (COR-3748): a run another skip has, or one whose skip has no identity, rejects with Weft's
+   * `ScheduleSkipChangedError`. Omitted, whichever skip the run has is taken back.
    */
   unskip(
     scheduleId: string,
     occurrence: number,
-    guard?: ScheduleRevisionGuard,
+    guard?: ScheduleRevisionGuard & { readonly skipIdentity?: string | undefined },
   ): Promise<true | undefined>;
 
   /**

@@ -6,6 +6,7 @@
  * and the loading state. A saved agent's model, tools, guardrails and limits are carried through a
  * save unchanged, because the form shows no control for them.
  */
+import { quietFor } from '@lostgradient/testing/wait-until';
 import { fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
@@ -19,6 +20,7 @@ import {
   installBureauStub,
   readyAgent,
   STUB_AGENT_DIRECTORY,
+  StubFault,
   type BureauStub,
 } from '~/src/lib/bureau-stub.test-support.ts';
 import { router } from '~/src/lib/router.svelte.ts';
@@ -520,6 +522,168 @@ describe('the reference documents (row 41t)', () => {
     expect(view.container.textContent).not.toContain('references/draft.md');
   });
 
+  /** The editor of an agent that already has a `draft.md`, with a second one on its way in. */
+  async function uploadSecondDraft(): Promise<{
+    readonly view: ReturnType<typeof mountEditor>;
+    readonly calls: BureauStub;
+    readonly answerUpload: PromiseWithResolvers<unknown>;
+    readonly answerRead: PromiseWithResolvers<void>;
+    readonly reads: () => number;
+    readonly rows: () => string[];
+    readonly seen: Set<string>;
+  }> {
+    const agent = agentWith({ references: ['references/draft.md'] });
+    const calls = bureau({ agent, versions: [versionFixture(4)] });
+    const answerUpload = Promise.withResolvers<unknown>();
+    const answerRead = Promise.withResolvers<void>();
+    const view = mountEditor();
+    await view.findByRole('textbox', { name: /^Description/ });
+    calls.on('bureau.agents.definitions.addreference', () => answerUpload.promise);
+    calls.on('bureau.agents.definitions.get', () => answerRead.promise.then(() => agent));
+    const before = calls.callsTo('bureau.agents.definitions.get').length;
+
+    const list = view.getByTestId('agent-references');
+    const rows = (): string[] =>
+      [...list.querySelectorAll('code')].map((name) => name.textContent ?? '');
+    const seen = new Set<string>();
+    new MutationObserver(() => seen.add(rows().join(', '))).observe(list, {
+      childList: true,
+      subtree: true,
+    });
+    const upload = view.container.querySelector<HTMLInputElement>('#agent-reference-upload');
+    if (upload === null) throw new Error('expected the reference upload input');
+    Object.defineProperty(upload, 'files', {
+      configurable: true,
+      value: [new File(['Another draft.'], 'draft.md', { type: 'text/markdown' })],
+    });
+    await fireEvent.change(upload);
+    await view.findByTestId('agent-reference-arriving');
+    expect(rows()).toEqual(['references/draft.md', 'draft.md']);
+    const reads = (): number => calls.callsTo('bureau.agents.definitions.get').length - before;
+    return { view, calls, answerUpload, answerRead, reads, rows, seen };
+  }
+
+  test('lists an uploaded document once at every moment, also while the agent is read again and beside one of the same name', async () => {
+    const { answerUpload, answerRead, reads, rows, seen } = await uploadSecondDraft();
+    answerUpload.resolve({ path: 'references/draft-2.md', hash: 'hash-after-reference' });
+    await waitFor(() => expect(reads()).toBe(1));
+    await waitFor(() => expect(rows()).toContain('references/draft-2.md'));
+    expect(rows()).toEqual(['references/draft.md', 'references/draft-2.md']);
+
+    answerRead.resolve();
+    await waitFor(() =>
+      expect(document.querySelector('#agent-reference-upload')).not.toBeDisabled(),
+    );
+    expect(rows()).toEqual(['references/draft.md', 'references/draft-2.md']);
+    expect([...seen]).toEqual([
+      'references/draft.md, draft.md',
+      'references/draft.md, references/draft-2.md',
+    ]);
+  });
+
+  test('lists a document whose upload fails until it failed, and keeps the one of the same name', async () => {
+    const { answerUpload, rows, seen } = await uploadSecondDraft();
+    answerUpload.reject(new Error('The upload failed.'));
+    await waitFor(() => expect(rows()).toEqual(['references/draft.md']));
+    expect([...seen]).toEqual(['references/draft.md, draft.md', 'references/draft.md']);
+  });
+
+  /** The same editor with its description changed and Save pressed while the document is on its way. */
+  async function saveDuringUpload() {
+    const arriving = await uploadSecondDraft();
+    const { view, calls } = arriving;
+    const description = view.getByRole('textbox', { name: /^Description/ });
+    await type(description, 'Changed while it uploads.');
+    await fireEvent.click(view.getByRole('button', { name: copy.saveAction }));
+    await waitFor(() =>
+      expect(view.getByTestId('agent-save-status').textContent?.trim()).toBe(
+        editCopy.references.saveWaits,
+      ),
+    );
+    const updates = () => calls.callsTo('bureau.agents.definitions.update');
+    expect(updates()).toHaveLength(0);
+    return { ...arriving, description, updates };
+  }
+
+  test('Save waits for a document on its way in and for the read after it, and is then sent once', async () => {
+    const { answerUpload, answerRead, reads, updates } = await saveDuringUpload();
+    answerUpload.resolve({ path: 'references/draft-2.md', hash: 'hash-after-reference' });
+    await waitFor(() => expect(reads()).toBe(1));
+    expect(updates()).toHaveLength(0);
+
+    answerRead.resolve();
+    await waitFor(() => expect(router.pathname).toBe('/agents/researcher'));
+    expect(updates().map(({ params }) => params['expectedHash'])).toEqual(['hash-after-reference']);
+    expect(updates()[0]?.params['definition']).toMatchObject({
+      description: 'Changed while it uploads.',
+    });
+  });
+
+  test('Save is not sent when the document could not be added: the page says so and keeps the changes', async () => {
+    const { answerUpload, answerRead, description, updates, view } = await saveDuringUpload();
+    answerUpload.reject(new Error('The upload failed.'));
+
+    await view.findByText(copy.saveFailed);
+    await waitFor(() =>
+      expect(view.getByTestId('agent-save-status').textContent).not.toContain(
+        editCopy.references.saveWaits,
+      ),
+    );
+    expect(updates()).toHaveLength(0);
+    expect(description).toHaveValue('Changed while it uploads.');
+
+    // Pressed again, it saves what is left to save.
+    answerRead.resolve();
+    await fireEvent.click(view.getByRole('button', { name: copy.saveAction }));
+    await waitFor(() => expect(updates()).toHaveLength(1));
+  });
+
+  test('the bar says that nothing was saved and why when the document could not be added, and leads to it', async () => {
+    const { answerUpload, view } = await saveDuringUpload();
+    answerUpload.reject(new Error('The upload failed.'));
+
+    const status = view.getByTestId('agent-save-status');
+    await waitFor(() =>
+      expect(status.textContent?.trim()).toBe(editCopy.notSaved.document('draft.md')),
+    );
+    // The reason stands where the document would, once.
+    const reason = view.getByText('The upload failed.', { exact: false });
+    const documents = view.container.querySelector('#agent-reference-documents');
+    expect(documents?.contains(reason)).toBe(true);
+    expect(reason.textContent).toContain(editCopy.references.addFailed('draft.md'));
+
+    await fireEvent.click(view.getByRole('button', { name: editCopy.notSaved.showDocument }));
+    expect(document.activeElement?.contains(reason)).toBe(true);
+    expect(documents?.contains(document.activeElement)).toBe(true);
+  });
+
+  test('a document that could not be added is named where it would stand, and the bar keeps to the changes', async () => {
+    const { answerUpload, view } = await uploadSecondDraft();
+    answerUpload.reject(new Error('The upload failed.'));
+
+    await view.findByText(editCopy.references.addFailed('draft.md'));
+    // Save was not pressed, and nothing else differs from what is saved.
+    expect(view.getByTestId('agent-save-status').textContent?.trim()).toBe(editCopy.saved(4));
+  });
+
+  test('Save goes on without a document that is canceled', async () => {
+    const { answerUpload, updates, view } = await saveDuringUpload();
+    await fireEvent.click(view.getByRole('button', { name: editCopy.references.cancelUpload }));
+    answerUpload.reject(new Error('The request was stopped.'));
+    await waitFor(() => expect(updates()).toHaveLength(1));
+    expect(updates()[0]?.params['expectedHash']).toBe('hash-1');
+  });
+
+  test('a Save that waits for a document is not sent once the page was left', async () => {
+    const { answerUpload, answerRead, reads, updates, view } = await saveDuringUpload();
+    view.unmount();
+    answerUpload.resolve({ path: 'references/draft-2.md', hash: 'hash-after-reference' });
+    answerRead.resolve();
+    await waitFor(() => expect(reads()).toBe(1));
+    await quietFor(50);
+    expect(updates()).toHaveLength(0);
+  });
+
   test('refuses PDF and oversized reference documents before it writes', async () => {
     const calls = bureau();
     const view = mountEditor();
@@ -580,6 +744,77 @@ describe('the sticky bar (row 41y)', () => {
       .getAllByRole('button')
       .map((button) => button.textContent?.trim());
     expect(labels).toEqual([copy.cancelAction, copy.saveAction]);
+  });
+
+  /** The editor of an agent at version 4 whose saves end as `answer` says. */
+  async function withSaves(answer: () => unknown) {
+    const calls = bureau({ versions: [versionFixture(4)] });
+    calls.on('bureau.agents.definitions.update', answer);
+    const view = mountEditor();
+    const description = await view.findByRole('textbox', { name: /^Description/ });
+    const status = () => view.getByTestId('agent-save-status');
+    const says = (words: string) => waitFor(() => expect(status().textContent?.trim()).toBe(words));
+    await says(editCopy.saved(4));
+    const save = () => fireEvent.click(view.getByRole('button', { name: copy.saveAction }));
+    return { calls, view, description, status, says, save };
+  }
+
+  test('says "Saved" only while the page holds what the agent is saved with', async () => {
+    const { description, says } = await withSaves(() => ({ id: 'researcher', hash: 'hash-2' }));
+    const before = (description as HTMLInputElement).value;
+    await type(description, 'Something else.');
+    await says(copy.try.notSavedYet);
+    await type(description, before);
+    await says(editCopy.saved(4));
+  });
+
+  for (const [failure, error, words] of [
+    [
+      'the server fails',
+      () => new StubFault('Internal', 500, 'The disk is full.'),
+      editCopy.notSaved.because(editCopy.notSaved.serverFailure(500)),
+    ],
+    [
+      'the server does not answer',
+      () => new TypeError('Failed to fetch'),
+      editCopy.notSaved.because(editCopy.notSaved.serverFailure(undefined)),
+    ],
+    [
+      'the host refuses',
+      () => faults.unprocessable('No such model.'),
+      editCopy.notSaved.because('No such model.'),
+    ],
+    [
+      'the agent was saved somewhere else',
+      () => faults.stale('hash-9'),
+      editCopy.notSaved.changedElsewhere,
+    ],
+  ] as const) {
+    for (const changed of [true, false]) {
+      test(`says that nothing was saved and why after a save that ${failure}, over ${changed ? 'a changed' : 'an unchanged'} form`, async () => {
+        const { description, says, save, status } = await withSaves(() => {
+          throw error();
+        });
+        if (changed) await type(description, 'Something else.');
+        await save();
+        await says(words);
+        expect(status().textContent).not.toContain(editCopy.saved(4));
+      });
+    }
+  }
+
+  test('keeps to the changes once the reason was dismissed', async () => {
+    const { view, description, says, save } = await withSaves(() => {
+      throw faults.unprocessable('No such model.');
+    });
+    const before = (description as HTMLInputElement).value;
+    await type(description, 'Something else.');
+    await save();
+    await says(editCopy.notSaved.because('No such model.'));
+    await fireEvent.click(view.getByRole('button', { name: /^Dismiss/ }));
+    await says(copy.try.notSavedYet);
+    await type(description, before);
+    await says(editCopy.saved(4));
   });
 });
 

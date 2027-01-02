@@ -33,6 +33,7 @@ import {
   type AgentOverridesState,
   type AgentWriteResult,
 } from '~/src/lib/agent-definitions.ts';
+import type { Fetcher } from '~/src/lib/bureau-client.ts';
 
 /** The definition of an agent as the tabs read it. */
 type Definition = NonNullable<AgentDetail['definition']>;
@@ -98,19 +99,22 @@ export function overridableDetail(detail: AgentDetail, state: AgentOverridesStat
     ...detail,
     source: 'file',
     hash: state.hash,
+    savedRevision: state.version,
     definition: overridesDefinition(detail, state),
   };
 }
 
 /**
  * Writes what a tab changed: the hash the tab holds, the definition it writes, and the definition
- * it was filled with, or last wrote, which is what counts as no change.
+ * it was filled with, or last wrote, which is what counts as no change. `options.fetch` sends it, and
+ * `options.revision` is the version the tab holds beside that hash. It answers the version it made.
  */
 export type OverridesWriter = (
   expectedHash: string,
   definition: AgentDefinitionInput,
   filled: AgentDefinitionInput,
-) => Promise<AgentWriteResult>;
+  options?: { readonly fetch: Fetcher; readonly revision?: number | null | undefined },
+) => Promise<AgentWriteResult & { readonly savedRevision: number | null }>;
 
 /** The keys of a definition a tab owns, as the overrides they become. */
 interface Owned {
@@ -226,10 +230,15 @@ function draftOf(overrides: AgentOverridesInput): OverridesDraft {
   return draft;
 }
 
+/** Whether `version` is one before `held`; `false` where either isn't known. */
+const isEarlier = (version: number | null, held: number | null): boolean =>
+  version !== null && held !== null && version < held;
+
 /** Holds the overrides in force for one agent's page, and writes each tab's changes over them. */
 export class AgentOverridesBinding {
   readonly #id: string;
   #hash: string | undefined;
+  #version: number | null = null;
   #overrides: AgentOverridesInput | undefined;
 
   constructor(id: string) {
@@ -239,9 +248,12 @@ export class AgentOverridesBinding {
   /**
    * Takes up what the Bureau answered, unless it is the overrides this binding already holds. The
    * hash is of the overrides' content, so a Restore that brings an older set back answers with a
-   * hash this binding held before: only the hash it holds now is skipped, and any other is taken.
+   * hash this binding held before: only the hash it holds now is skipped, and any other is taken,
+   * unless it was read before the version this binding holds was made.
    */
   sync(state: AgentOverridesState): void {
+    if (isEarlier(state.version, this.#version)) return;
+    this.#version = state.version;
     if (state.hash === this.#hash) return;
     this.#hash = state.hash;
     this.#overrides = state.overrides;
@@ -258,7 +270,7 @@ export class AgentOverridesBinding {
    * the next version of the overrides.
    */
   writerFor(tab: OverridesTab): OverridesWriter {
-    return async (expectedHash, definition, filled) => {
+    return async (expectedHash, definition, filled, options) => {
       const current = this.#overrides;
       if (current === undefined) {
         throw new TypeError('The overrides of the agent have not been read.');
@@ -316,10 +328,11 @@ export class AgentOverridesBinding {
       if (Object.keys(limits).length === 0) delete next.limits;
       else next.limits = limits;
 
-      const result = await updateAgentOverrides(this.#id, expectedHash, next);
+      const result = await updateAgentOverrides(this.#id, expectedHash, next, options);
       this.#hash = result.hash;
+      this.#version = result.version;
       this.#overrides = next;
-      return { id: result.id, hash: result.hash };
+      return { id: result.id, hash: result.hash, savedRevision: result.version };
     };
   }
 }

@@ -358,10 +358,10 @@
       "reason": "The guard wraps and forwards the original fetch for catalog and host traffic.",
       "expressions": [
         "armWriteGuard previousFetch(input, requestInit)",
-        "armWriteGuard sha256:937d7be6fd617ca1c0157f1c7084edd7ec9c48bfed8132c68636fa528231e919",
-        "armWriteGuard sha256:937d7be6fd617ca1c0157f1c7084edd7ec9c48bfed8132c68636fa528231e919",
-        "armWriteGuard sha256:937d7be6fd617ca1c0157f1c7084edd7ec9c48bfed8132c68636fa528231e919",
-        "armWriteGuard sha256:937d7be6fd617ca1c0157f1c7084edd7ec9c48bfed8132c68636fa528231e919"
+        "armWriteGuard sha256:0c36bd253d5a9df2f99c7949abe636616260173d4dd59bbee48f6eadddfce536",
+        "armWriteGuard sha256:0c36bd253d5a9df2f99c7949abe636616260173d4dd59bbee48f6eadddfce536",
+        "armWriteGuard sha256:0c36bd253d5a9df2f99c7949abe636616260173d4dd59bbee48f6eadddfce536",
+        "armWriteGuard sha256:0c36bd253d5a9df2f99c7949abe636616260173d4dd59bbee48f6eadddfce536"
       ]
     },
     {
@@ -793,8 +793,20 @@
       "owner": "Interborough outliving requests",
       "reason": "Generated catalog calls that must outlive the page take this as their fetch override.",
       "expressions": [
-        "outlivingFetch fetch(input, init)",
-        "outlivingFetch fetch(input, { ...init, keepalive: true })"
+        "<module> fetch(...request)",
+        "send fetch(input, { ...init, keepalive: true })",
+        "send ordinary(input, init)",
+        "send sha256:57a5b3396f53bc74167fb53e4d1708733867b73416d0320a6336dc880e8015d4"
+      ]
+    },
+    {
+      "path": "routes/agents/agent-access.svelte",
+      "classification": "boundary",
+      "transport": "Guarded browser fetch with keepalive",
+      "owner": "Interborough agent access",
+      "reason": "The Access tab's saves outlive the page, and the tab asks before it is left while one can't.",
+      "expressions": [
+        "write sha256:1add5b356f4ce527c6faf00b757f804e6216b255f10b70b570b3a74b1204ed8f"
       ]
     },
     {
@@ -822,7 +834,9 @@
       "owner": "Weft schedules",
       "reason": "These handwritten REST calls have declared catalog operations.",
       "expressions": [
-        "postOccurrence fetch( `${client.baseUrl}/v1/schedules/${encodeURIComponent(id)}/${control}`, { method: 'POST', headers: { ...client.headers, 'Content-Type': 'application/json' }, body: JSON.stringify({ occurrence }), }, )"
+        "postOccurrence send( `${client.baseUrl}/v1/schedules/${encodeURIComponent(id)}/${control}`, { method: 'POST', headers: { ...client.headers, 'Content-Type': 'application/json' }, body: JSON.stringify(named), }, )",
+        "postOccurrence sha256:d06f73c513d302f62075ce2f810672f7c0b3c57ee7dfba02a34c1009f4213ff9",
+        "postOccurrence sha256:d06f73c513d302f62075ce2f810672f7c0b3c57ee7dfba02a34c1009f4213ff9"
       ]
     },
     {

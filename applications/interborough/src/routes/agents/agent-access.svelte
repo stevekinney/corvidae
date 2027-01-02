@@ -19,6 +19,10 @@
    * table at full contrast; the boxes, the selects and the spend field go inert and say why when
    * focused, and the page holds Edit back too, while the search and the segments still work.
    *
+   * A change is sent so that it arrives though the page is left before the answer
+   * (`outliving-fetch.ts`). While one can't be, because it waits behind another or is too large, the
+   * tab asks before it is left (COR-3748).
+   *
    * A file that changed on disk under the tab is read again: once no write is waiting, a hash the
    * tab did not write itself rebuilds the table. An agent defined in code that the page can change
    * (a built-in agent, or a running plugin's, COR-2229) saves each change as the next version of its
@@ -31,6 +35,7 @@
     Banner,
     Button,
     Checkbox,
+    ConfirmDialog,
     EmptyState,
     FilterBar,
     NumberInput,
@@ -54,6 +59,7 @@
     connectionBannerPreset,
     getConnection,
   } from '~/src/application/connection.svelte.ts';
+  import { shieldPresses } from '~/src/lib/press-shield.ts';
   import { AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
   import { CONNECTION_COPY, RETRY_LABEL } from '~/src/application/copy/views.ts';
   import { restartActivity } from '~/src/application/restart/host-restart-flow.svelte.ts';
@@ -66,12 +72,14 @@
     type AgentDetail,
     type AgentFault,
   } from '~/src/lib/agent-definitions.ts';
-  import { agentTabPath, pluginOfAgent } from '~/src/lib/agent-paths.ts';
+  import { agentTabPath, isAgentTabPath, pluginOfAgent } from '~/src/lib/agent-paths.ts';
   import { listGuardrails } from '~/src/lib/bureau-guardrails.ts';
+  import { OutlivingRequests } from '~/src/lib/outliving-fetch.ts';
   import { queryKeys } from '~/src/lib/query.ts';
-  import { router } from '~/src/lib/router.svelte.ts';
+  import { LeaveGuard, router } from '~/src/lib/router.svelte.ts';
   import { LIMIT_BOUNDS } from '~/src/routes/agent-editor/agent-editor-state.svelte.ts';
   import { humanizeName } from '~/src/lib/plugin-presentation.ts';
+  import AgentAccessFailure, { failureWords, lineToShow } from './agent-access-failure.svelte';
   import AgentAccessGroupRow from './agent-access-group-row.svelte';
   import AgentAccessSkills from './agent-access-skills.svelte';
   import {
@@ -82,6 +90,7 @@
   } from './agent-access-state.svelte.ts';
   import AgentAccessToolRow from './agent-access-tool-row.svelte';
   import type { AgentDocuments } from './agent-documents.svelte.ts';
+  import type { OverridesWriter } from './agent-overrides.ts';
   import AgentPluginNote from './agent-plugin-note.svelte';
   import { useAgentTabStale } from './agent-tab-stale.ts';
 
@@ -101,7 +110,7 @@
      */
     overrides?:
       | {
-          readonly write: AccessWriter;
+          readonly write: OverridesWriter;
           readonly ownTools: readonly string[];
           /** What the agent states itself that an override would replace whole, so the tab holds it. */
           readonly keptOwn: readonly ('approvals' | 'guardrails')[];
@@ -158,32 +167,16 @@
     return markStale();
   });
 
-  /** Why a write failed that the row's own line does not say: a refusal with the Bureau's words. */
-  let problem = $state<string | null>(null);
   /** The version the last save made, once known; `undefined` until something here saved. */
   let savedRevision = $state<number | null | undefined>(undefined);
 
+  /** What follows a write that failed, beside what its row says (`agent-access-failure.svelte`). */
   function refuse(fault: AgentFault): void {
-    switch (fault.kind) {
-      case 'stale':
-        // The row went back; the file is read again, and the table rebuilt once no write waits.
-        void queryClient.invalidateQueries({ queryKey: queryKeys.agents.definition(id) });
-        void queryClient.invalidateQueries({ queryKey: queryKeys.agents.overrides(id) });
-        return;
-      case 'document-changed':
-        void documents?.refuse(fault.message);
-        return;
-      case 'forbidden':
-        problem = copy.forbidden;
-        return;
-      case 'rejected':
-        problem = fault.message;
-        return;
-      case 'not-found':
-      case 'identifier-taken':
-      case 'other':
-        return;
-    }
+    if (fault.kind === 'document-changed') void documents?.refuse(fault.message);
+    if (fault.kind !== 'stale') return;
+    // The row went back; the agent is read again, and the table filled again once no write waits.
+    void queryClient.invalidateQueries({ queryKey: queryKeys.agents.definition(id) });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.agents.overrides(id) });
   }
 
   /** Says which version a save made: beside the count, and in a toast with View versions (row 39h). */
@@ -212,16 +205,24 @@
     });
   }
 
-  /** One row's write: the whole definition over the hash the tab holds, and what follows it. */
-  const write: AccessWriter = async (expectedHash, definition, filled) => {
-    problem = null;
+  const requests = new OutlivingRequests();
+
+  /**
+   * One row's write: the whole definition over the state the tab holds, and what follows it. It is
+   * sent once: a write the Bureau refuses is the person's to make again, over what the table shows.
+   */
+  const write: AccessWriter = async (expectedHash, definition, filled, revision) => {
     try {
       // A code agent's change is a version of its overrides; an agent file's is a write to the file.
       const writer = overrides?.write;
-      const result =
-        writer === undefined
-          ? await updateAgent(id, expectedHash, definition, { documentsRead: documents?.read })
-          : await writer(expectedHash, definition, filled);
+      const { fetch } = requests;
+      const result = await (writer === undefined
+        ? updateAgent(id, expectedHash, definition, {
+            documentsRead: documents?.read,
+            fetch,
+            revision,
+          })
+        : writer(expectedHash, definition, filled, { fetch, revision }));
       void queryClient.invalidateQueries({ queryKey: queryKeys.agents.overrides(id) });
       void queryClient.invalidateQueries({ queryKey: queryKeys.agents.definition(id) });
       void queryClient.invalidateQueries({ queryKey: queryKeys.agents.definitions() });
@@ -236,9 +237,82 @@
   };
 
   let form = $state<AgentAccessState | undefined>();
-  // The table is filled from the file, and filled again when the file's hash moves to one this
-  // tab did not write, once no write of its own is waiting. A refetch that answers with a hash
-  // the tab wrote, or the one it was filled from, keeps the table as it is.
+  let root = $state<HTMLElement>();
+
+  /** Why a change went back, above the table, while its own row isn't shown to say it. */
+  let problem = $state<string>();
+  // An effect, so that a row that opens its line in the same step has said so.
+  $effect(() => {
+    const failure = form?.failureElsewhere;
+    problem = failure && failureWords(failure);
+  });
+
+  // Asked only while leaving could lose a change: one write alone arrives though the page is gone.
+  const canLoseAChange = (): boolean => form?.waitsToSend === true || requests.canBeLost;
+  const guard = new LeaveGuard(canLoseAChange);
+  $effect(() => {
+    const stop = guard.attach();
+    return () => {
+      stop();
+      void askUntilSent(form);
+    };
+  });
+
+  /**
+   * The changes go on being sent when the tab is gone and the application isn't, as after Back to
+   * another tab of the agent. Until the last one is sent, the browser still asks before the document
+   * goes, which would end them.
+   */
+  async function askUntilSent(left: AgentAccessState | undefined): Promise<void> {
+    if (left === undefined || !left.busy) return;
+    const ask = (event: BeforeUnloadEvent): void => {
+      if (left.waitsToSend || requests.canBeLost) event.preventDefault();
+    };
+    window.addEventListener('beforeunload', ask);
+    await left.idle();
+    window.removeEventListener('beforeunload', ask);
+  }
+
+  // An open question ends with its cause: once every change is answered there is nothing to lose, so
+  // the page goes on to where the person was going, or stays for the line of a change that failed.
+  // This runs before the table is filled again below, which would take the failed changes with it.
+  $effect(() => {
+    if (!guard.asking || form === undefined || form.busy || guard.guarding) return;
+    const failed = form.lastChangesFailed;
+    untrack(() => {
+      const seen = document.querySelector('dialog[open]') !== null;
+      endedByItself = { failed, letPressesThrough: shieldPresses() };
+      if (failed) guard.stay();
+      else leaveForDestination();
+      // A question that was not on the screen yet has no closing movement to wait for.
+      if (!seen) questionGone();
+    });
+  });
+
+  /** The question the page ended by itself, until it is gone from the screen. */
+  let endedByItself: { failed: boolean; letPressesThrough: () => void } | undefined;
+
+  /**
+   * The question is gone from the screen: its closing movement ended, or the tab was left. Presses
+   * reach the page again from here on. After a change that went back, the focus goes to the reason,
+   * not to the control that had it, which the same Enter or Space would switch on.
+   */
+  function questionGone(): void {
+    const ended = endedByItself;
+    endedByItself = undefined;
+    ended?.letPressesThrough();
+    if (ended?.failed !== true || root === undefined || form === undefined) return;
+    lineToShow(root, form)?.focus();
+  }
+  $effect(() => questionGone);
+
+  function leaveForDestination(): void {
+    guard.leave({ keep: isAgentTabPath(id, guard.destination) });
+  }
+
+  // The table is filled from the file, and filled again when the file moves to a state this tab did
+  // not write last, once no write of its own is waiting. A refetch that answers with what the tab
+  // wrote or was filled from, or with an older read of the file, keeps the table as it is.
   $effect(() => {
     const loaded = detail;
     const offered = catalog.data;
@@ -246,12 +320,10 @@
     const waiting = form?.busy ?? false;
     if (loaded === undefined || offered === undefined || waiting) return;
     untrack(() => {
-      if (form !== undefined) {
-        if (form.hash === (loaded.hash ?? '')) return;
-        if (loaded.hash !== null && form.wrote(loaded.hash)) return;
-      }
+      if (form?.isBehind(loaded) === false) return;
       // A code agent's overrides carry no skills, so its skills stay as they are; its own tools
-      // are offered again once taken away.
+      // are offered again once taken away. Why a change went back is said until the next change.
+      const refusal = form?.refusal;
       spendInputText.clear();
       form = AgentAccessState.from(
         loaded,
@@ -269,6 +341,7 @@
               guardrailsEditable: !overrides.keptOwn.includes('guardrails'),
             },
       );
+      if (form !== undefined) form.refusal = refusal;
     });
   });
 
@@ -451,14 +524,11 @@
 
 <!-- The line under a control whose save failed, with Try again (row 39k). -->
 {#snippet failure(key: string)}
-  {@const save = form?.saves.get(key)}
-  {#if save?.kind === 'failed'}
-    <p class="ib-access-failure" role="alert" data-failed={key}>
-      {copy.failed(save.subject, save.restored)}
-      <button type="button" class="ib-access-failure__retry" data-changes onclick={save.retry}
-        >{copy.retry}</button
-      >
-    </p>
+  {@const failed = form?.failureOf(key)}
+  {#if form !== undefined && failed !== undefined}
+    <div data-failed={key}>
+      <AgentAccessFailure {form} failure={failed} />
+    </div>
   {/if}
 {/snippet}
 
@@ -642,7 +712,7 @@
   </section>
 {/snippet}
 
-<div class="ib-agent-access" data-testid="agent-access">
+<div class="ib-agent-access" data-testid="agent-access" bind:this={root}>
   {#if connection.unreachable && !restartActivity.active}
     <Banner
       preset={connectionBannerPreset(connection)}
@@ -696,13 +766,28 @@
     {:else if !form.editable}
       <p class="ib-agent-note" data-testid="agent-built-in">{copy.builtIn}</p>
     {/if}
-    {#if problem !== null}
-      <Alert variant="danger" dismissible onDismiss={() => (problem = null)}>
-        <p>{problem}</p>
-      </Alert>
+    {#if problem !== undefined}
+      <div tabindex="-1" data-refused>
+        <Alert variant="danger" dismissible onDismiss={() => (problem = undefined)}>
+          <p>{problem}</p>
+        </Alert>
+      </div>
     {/if}
     <StaleRegion stale={connection.unreachable} reason={CONNECTION_COPY.changesOff}>
       {@render table(form)}
     </StaleRegion>
   {/if}
 </div>
+
+<!-- Asked before the tab is left while a change may not arrive without it (COR-3748). -->
+<ConfirmDialog
+  bind:open={guard.asking}
+  title={copy.leave.title}
+  description={copy.leave.description}
+  confirmLabel={copy.leave.confirm}
+  cancelLabel={copy.leave.stay}
+  destructive
+  onCancel={() => guard.stay()}
+  onConfirm={leaveForDestination}
+  onExitComplete={questionGone}
+/>

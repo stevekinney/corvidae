@@ -41,6 +41,7 @@ import { authorizeWorkspaceOperation } from '../workspace-authorization.ts';
 import {
   isValidTimeZone,
   ScheduleOccurrenceNotNextError,
+  ScheduleSkipChangedError,
   type ScheduleSummary,
   ScheduleStaleRevisionError,
 } from '@lostgradient/weft';
@@ -164,6 +165,12 @@ const scheduleViewSchema = z.object({
    * starts nothing. `bureau.schedules.unskip` takes one back.
    */
   skippedOccurrences: z.array(z.string()),
+  /**
+   * The identity of each skip in `skippedOccurrences` that has one (COR-3748), which
+   * `bureau.schedules.unskip` names to take back that skip only. A skip stored without one is left
+   * out.
+   */
+  skipIdentities: z.array(z.object({ occurrence: z.string(), identity: z.string() })).optional(),
   lastFireAt: z.string().nullable(),
   missedFireCount: z.number().int().nullable(),
   skippedCount: z.number().int().nullable(),
@@ -266,6 +273,10 @@ function viewOf(
     revision: summary.revision,
     nextFireAt: iso(summary.nextFireAt),
     skippedOccurrences: (summary.skippedOccurrences ?? []).map((at) => iso(at)!),
+    skipIdentities: (summary.skipIdentities ?? []).map(({ occurrence, identity }) => ({
+      occurrence: iso(occurrence)!,
+      identity,
+    })),
     lastFireAt: redactPrivateProjection ? null : iso(summary.lastFireAt),
     missedFireCount: redactPrivateProjection ? null : summary.missedFireCount,
     skippedCount: redactPrivateProjection ? null : summary.skippedCount,
@@ -347,6 +358,13 @@ function faultOf(error: unknown, scheduleId: string): never {
       code: 'Conflict',
       message: error.message,
       data: { reason: 'occurrence-not-next' },
+    } satisfies OperationFault;
+  }
+  if (error instanceof ScheduleSkipChangedError) {
+    throw {
+      code: 'Conflict',
+      message: error.message,
+      data: { reason: 'skip-changed' },
     } satisfies OperationFault;
   }
   // COR-3729: a run or a resume of a schedule that can't go on in its chat, and a chat its owner
@@ -1022,6 +1040,14 @@ const unskipInput = guardedInput.extend({
     .describe(
       'The skipped fire to run after all, as an ISO 8601 instant: one of the view’s `skippedOccurrences`.',
     ),
+  skipIdentity: z
+    .string()
+    .min(1)
+    .max(100)
+    .optional()
+    .describe(
+      'The identity of the skip to take back, from the view’s `skipIdentities`. When another skip, or one with no identity, has the fire, the call is a `Conflict` with `data.reason` `skip-changed` and nothing is written. Left out, whichever skip the fire has is taken back.',
+    ),
 });
 
 export const schedulesUnskipOperation = defineOperation<
@@ -1033,7 +1059,7 @@ export const schedulesUnskipOperation = defineOperation<
   authorize: authorizeWorkspaceOperation('bureau.schedules.unskip'),
   mcpExposable: false,
   summary: 'Take back the skip of an upcoming fire of a schedule',
-  description: `Takes back the skip of one upcoming fire of a schedule: \`occurrence\`, one of the view’s \`skippedOccurrences\`, starts a task after all. Like a skip it leaves the schedule’s \`revision\` as it is, except the first with an API key, which records on the schedule that a key set its runs, and an upcoming fire that is not skipped changes nothing. A fire that has already passed cannot be taken back and is a \`Conflict\` (\`data.reason\` \`occurrence-not-next\`), and a cancelled schedule is a \`Conflict\` (\`data.reason\` \`schedule-not-active\`). An \`occurrence\` that is not an ISO 8601 instant, or is before 1970, is \`InvalidParams\`. ${STALE_NOTE}`,
+  description: `Takes back the skip of one upcoming fire of a schedule: \`occurrence\`, one of the view’s \`skippedOccurrences\`, starts a task after all. Like a skip it leaves the schedule’s \`revision\` as it is, except the first with an API key, which records on the schedule that a key set its runs, and an upcoming fire that is not skipped changes nothing. A fire that has already passed cannot be taken back and is a \`Conflict\` (\`data.reason\` \`occurrence-not-next\`). With \`skipIdentity\` only that skip is taken back, and a fire another skip has is a \`Conflict\` (\`data.reason\` \`skip-changed\`). A cancelled schedule is a \`Conflict\` (\`data.reason\` \`schedule-not-active\`). An \`occurrence\` that is not an ISO 8601 instant, or is before 1970, is \`InvalidParams\`. ${STALE_NOTE}`,
   destructive: true,
   tags: ['Schedules'],
   inputSchema: unskipInput,
@@ -1056,6 +1082,7 @@ export const schedulesUnskipOperation = defineOperation<
       const done = await host.schedules.unskip(input.scheduleId, occurrence, {
         expectedRevision: input.expectedRevision,
         startedBy: starterOf(principal),
+        skipIdentity: input.skipIdentity,
       });
       if (done === undefined) throw unsupported();
     } catch (error) {

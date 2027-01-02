@@ -496,6 +496,7 @@ export { getRevisionRealmDiagnostics } from './revision-realm-diagnostics.ts';
 export { ScheduleHandle } from './schedule-handle.ts';
 export { ScheduleOccurrenceNotNextError } from './schedule-occurrence-not-next-error.ts';
 export { ScheduleReservedKeyError } from './schedule-reserved-key-error.ts';
+export { ScheduleSkipChangedError } from './schedule-skip-changed-error.ts';
 export { ScheduleStaleRevisionError } from './schedule-stale-revision-error.ts';
 export { DefinitionSchemaRequiredError } from './schema-policy.ts';
 export type { ResolveWorkflowSourceOptions } from './source-resolution.ts';
@@ -2819,7 +2820,9 @@ export class Engine<
    * bookkeeping that leaves `revision`, `nextFireAt` and the timer as they are, and
    * `options.expectedRevision` guards it. An upcoming occurrence that is not skipped changes
    * nothing; one that has already passed cannot be taken back and rejects with
-   * {@link ScheduleOccurrenceNotNextError}, as does a cancelled schedule's.
+   * {@link ScheduleOccurrenceNotNextError}, as does a cancelled schedule's. With
+   * `options.skipIdentity`, from {@link ScheduleSummary.skipIdentities}, only that skip is taken
+   * back: an occurrence another skip has rejects with {@link ScheduleSkipChangedError}.
    *
    * @example
    * ```ts
