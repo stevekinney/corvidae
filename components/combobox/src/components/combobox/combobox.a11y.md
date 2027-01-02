@@ -8,7 +8,7 @@
 
 - The text input carries `role="combobox"`, `aria-autocomplete="list"`, `aria-expanded`, and `aria-activedescendant` (pointing at the visually-active option, if any). `aria-controls` is only present while the listbox is mounted, so it never references a popup element that is absent from the DOM.
 - The listbox carries `role="listbox"`. Each option is a `<li>` with `role="option"`, `aria-selected` reflecting whether it matches the current value, and `aria-disabled` when the option is non-selectable.
-- The visible label rendered by the `label` prop sits in a `<label for={id}>`. Consumers without a visible label should pass the first-class `aria-label` prop.
+- The visible label rendered by the `label` prop sits in a `<label for={id}>`. Consumers can instead pass `aria-label` or space-separated `aria-labelledby` IDs to name either control. Referenced text is announced in the supplied order and takes precedence over `aria-label`.
 - `description` and `error` are wired via the shared `field-control.ts` contract: the input carries `aria-describedby` pointing at the rendered helper paragraph(s), and `aria-invalid="true"` when `error` is set.
 
 In server HTML that no script has hydrated, the text input points at a `datalist` of the enabled option labels, which the browser presents. The attribute is removed at mount, so the listbox is the only list.

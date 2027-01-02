@@ -21,7 +21,10 @@
   ],
   "related": ["select", "search-field", "dropdown"],
   "a11y": {
-    "notes": ["Option rows are at least 44px tall under a coarse pointer."]
+    "notes": [
+      "Option rows are at least 44px tall under a coarse pointer.",
+      "Use aria-labelledby with space-separated IDs to name either control from existing text, in the supplied order."
+    ]
   },
   "exampleOrder": [
     "basic",

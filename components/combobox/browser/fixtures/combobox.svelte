@@ -29,6 +29,7 @@
   // Every field that draws the shared chevron, and a MultiSelect selection, opt-in by query.
   const showMarks = new URLSearchParams(globalThis.location.search).has('marks');
   const showInSheet = new URLSearchParams(globalThis.location.search).has('inSheet');
+  const showWidth = new URLSearchParams(globalThis.location.search).has('width');
 
   const fruits = [
     'apple',
@@ -79,6 +80,27 @@
     />
   </div>
 </section>
+
+{#if showWidth}
+  <section class="width-cases" aria-label="Compact pickers">
+    <Combobox id="width-input" label="Typed" options={fruits} />
+    <Combobox
+      id="width-default"
+      label="Default"
+      presentation="picker"
+      sheetBelow={false}
+      options={fruits}
+    />
+    <Combobox
+      id="width-menu"
+      label="Country"
+      presentation="picker"
+      sheetBelow={false}
+      widthMode="menu"
+      options={[{ value: 'us', label: 'United States of America', meta: '+1' }]}
+    />
+  </section>
+{/if}
 
 {#if showMarks}
   <section class="combobox-cases" data-testid="marks">
@@ -183,6 +205,12 @@
 {/if}
 
 <style>
+  .width-cases {
+    display: grid;
+    gap: var(--cinder-space-4);
+    inline-size: calc(var(--cinder-space-4) * 6);
+    margin-inline-start: auto;
+  }
   .combobox-cases {
     display: grid;
     gap: var(--cinder-space-4);

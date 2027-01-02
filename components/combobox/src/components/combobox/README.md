@@ -28,6 +28,27 @@ Option group headings follow Cinder’s [group label pattern](../../../../core/d
 </div>
 ```
 
+For a narrow picker, use `widthMode="menu"` to let the anchored panel fit its choices. The default `match-anchor` keeps the panel the trigger's width; `content` and `none` use Popover's other width strategies. A picker docks as a sheet on small screens unless `sheetBelow={false}` is set. To compose a name from existing text, pass space-separated IDs in `aria-labelledby`; their order determines the accessible name for either presentation.
+
+```svelte
+<script lang="ts">
+  import { Combobox } from '@lostgradient/cinder';
+  const countries = [{ value: 'us', label: 'United States of America', meta: '+1' }];
+</script>
+
+<span id="phone-label">Phone</span>
+<span id="country-status">United States</span>
+<div style="inline-size: 6rem;">
+  <Combobox
+    id="country"
+    presentation="picker"
+    aria-labelledby="phone-label country-status"
+    widthMode="menu"
+    options={countries}
+  />
+</div>
+```
+
 ## Grouped options
 
 Give options a `group` name to render them under headings. Ungrouped options come first without a heading, and groups follow in order of first appearance, even when the groups interleave in `options`. Each heading shows the group name and how many of its options are listed. Typing filters across every group, keeps the headings of groups that still match, and hides the rest; arrow keys move through the options in the order they are displayed.
@@ -158,6 +179,7 @@ Before the script arrives, a long list opens at its top rather than at the chose
 | `appearance` | `"outlined"` \| `"filled"` | no | — | `filled` draws the control on the inset surface with a 12px radius. Under comfortable density, an unset appearance uses the same filled treatment and a 48px medium control; `outlined` opts out of that density default. |
 | `aria-describedby` | `string` | no | — | External element id(s) to compose into `aria-describedby`. Composed after the component-generated description and error ids, matching the field-control contract in Select. Useful for tooltip ids, counter ids, or any external hint. |
 | `aria-label` | `string` | no | — | Accessible name for the input when no visible label is rendered. |
+| `aria-labelledby` | `string` | no | — | Space-separated IDs naming the control, in the order they should be announced. |
 | `capNoteVisible` | `boolean` | no | `true` | Whether to draw the default result-cap note. Set to false when a custom footer reports the cap. |
 | `class` | `string` | no | — | Additional class names merged with `.cinder-combobox`. |
 | `customValueAllowed` | `boolean` | no | — | Allow committing typed text that is not present in `options`. |
@@ -182,6 +204,7 @@ Before the script arrives, a long list opens at its top rather than at the chose
 | `size` | `"sm"` \| `"md"` \| `"lg"` | no | `"md"` | Height step from the shared `--cinder-control-height-*` scale: `sm` 28px, `md` 32px, `lg` 40px, the same heights as a Button of that size. |
 | `stillLoadingAfter` | `number` | no | — | While `loading`, milliseconds after which Skeleton's own "Still loading" status appears under the field. Use `10000` for the Cinder loading rule. Omit to never show it. |
 | `textInputValue` | `string` | no | — | Free-text input value (the text the user has typed). Bindable. |
+| `widthMode` | `"content"` \| `"match-anchor"` \| `"menu"` \| `"none"` | no | `"match-anchor"` | Panel width strategy. Use `menu` for a narrow trigger with longer choices. |
 | `filter` | `(opaque)` | no | — | Custom synchronous filter. Receives an option and the current input value; returns true to keep. Defaults to case-insensitive substring match on label. Not expressible in JSON Schema; see the component types for the signature. |
 | `footer` | `(opaque)` | no | — | Content drawn below the options, outside the `role="listbox"` element, so the arrow keys never reach it, and it stays visible while the options scroll and when none match. A link or button in it is a keyboard stop of its own, after the last option, reached with Tab from the field. Not expressible in JSON Schema; see the component types for the signature. |
 | `loadError` | `(opaque)` | no | — | The option list failed to load; see `ComboboxLoadError`. The panel shows it above the options. Not expressible in JSON Schema; see the component types for the signature. |
