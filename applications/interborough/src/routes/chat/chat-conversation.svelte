@@ -154,7 +154,18 @@
   import { chatSessionPath } from '~/src/lib/identifier-paths.ts';
   import { NEW_CHAT_FROM_WORKFLOWS } from '~/src/lib/new-chat-address.ts';
   import { createPendingCommandKey } from '~/src/lib/pending-command-key.ts';
-  import { isRunning, listAllTasks, listTasks, type TaskView } from '~/src/lib/bureau-tasks.ts';
+  import {
+    getLastRun,
+    isRunning,
+    listAllTasks,
+    listTasks,
+    type TaskView,
+  } from '~/src/lib/bureau-tasks.ts';
+  import {
+    usesWorker,
+    WORKER_WAIT_READ_MILLISECONDS,
+    workerWaitOf,
+  } from '~/src/lib/worker-wait.ts';
   import { CHATGPT_RUN_FAILURE, chatgptRunFailure } from '~/src/lib/chatgpt-run-failure.ts';
   import { getChatgptConnection, openChatgptSignIn } from '~/src/lib/host-chatgpt.ts';
   import { queryKeys } from '~/src/lib/query.ts';
@@ -2994,6 +3005,29 @@
     // going to be joined, and nothing else reloads the thread it wrote.
     if (continuationRan(tasks, decidedRuns)) untrack(() => void settleContinuation());
   });
+  // What the run waits for its Worker for (COR-3671), said under the message it answers, in place of
+  // the dots that say an answer is being written. It comes from this reader's own read of the run
+  // and is written nowhere, so it goes when the wait does. Only a run of an agent on a Worker has one. An agent that isn't listed may be on one.
+  let runsGone = $state(0);
+  $effect(() => {
+    if (!runGoing) untrack(() => (runsGone += 1));
+  });
+  const workerRun = createQuery(
+    () => ({
+      queryKey: queryKeys.bureauTasks.sessionWait(sessionId, runsGone),
+      queryFn: async ({ signal }) => (await getLastRun(sessionId, { signal })) ?? null,
+      enabled: runGoing && !choosing && usesWorker(agents.data, agent),
+      // `run.wait-changed` says when to read it again, and the feed's resync what was missed.
+      // poll-reason: fallback
+      refetchInterval: bureauLive() ? false : WORKER_WAIT_READ_MILLISECONDS,
+      retry: false,
+    }),
+    undefined,
+  );
+  // A wait that can't be read again may be over, and its request sent, so it is no longer said.
+  const workerWait = $derived(
+    runGoing && !workerRun.isError ? workerWaitOf(workerRun.data ?? undefined) : undefined,
+  );
   /**
    * The tool call each pending approval of this chat was last read for, with the run it parked:
    * once the call is decided, that run is the one the decision continued.
@@ -3631,7 +3665,7 @@
           composerPlacement={choosing && !phone.current ? 'centered' : 'docked'}
           composerFormattingToolbar
           composerAnswering={answering}
-          streamingStatus={session.stopping ? CHAT_COPY.stopping : ''}
+          streamingStatus={session.stopping ? CHAT_COPY.stopping : (workerWait ?? '')}
           capabilities={{
             attachments: attachable && !gone,
             // The transcript offers Branch on a message and no Edit: editing a sent message is a

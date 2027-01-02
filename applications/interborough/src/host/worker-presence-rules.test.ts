@@ -174,6 +174,7 @@ function presenceOver(
   const registry = {
     getWorker: () => undefined,
     getWorkerSummaries: () => [],
+    workerDrainStartedAt: () => undefined,
   } as unknown as WeftServer['registry'];
   const presence = createWorkerPresence({
     storage,

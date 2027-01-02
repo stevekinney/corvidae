@@ -103,6 +103,12 @@ export type AgUiStreamEnvironment = {
   readonly keepAliveMs: number;
   /** COR-3643 — whether a caller may be told now that a run billed a plan. */
   readonly readsPlan: (principal: Principal) => Promise<boolean>;
+  /** COR-3671 — a failed run's message as a caller may read it now. */
+  readonly failureAsRead: (
+    principal: Principal,
+    runId: string,
+    message: string,
+  ) => Promise<string | null>;
   readonly liveFeeds?: AgUiLiveFeedRegistry;
 };
 
@@ -130,6 +136,8 @@ export type OpenRunStream = {
    * Absent, the stream names no plan.
    */
   readonly readsPlan?: (() => Promise<boolean>) | undefined;
+  /** COR-3671 — who reads the stream. Absent, a failure's message is the stored one. */
+  readonly reader?: Principal | undefined;
   /** The parent's native id, on the stream of a child run. */
   readonly parentRunId?: string | undefined;
   /**
@@ -403,6 +411,11 @@ export function openRunStream(
 ): Response {
   const { bureau, runtime } = environment;
   const readsPlan = request.readsPlan ?? (async () => false);
+  const messageAsRead = async (message: string): Promise<string> => {
+    const { reader, nativeRunId } = request;
+    if (reader === undefined) return message;
+    return (await environment.failureAsRead(reader, nativeRunId, message)) ?? message;
+  };
   const stampContext: EventStamp = {
     nativeRunId: request.nativeRunId,
     sessionId: request.threadId,
@@ -644,8 +657,10 @@ export function openRunStream(
     if (ended) return;
     let last: Event;
     if (terminal.outcome === 'error') {
-      const { code, message } = errorOf(terminal.detail);
-      last = errorEvent(code, message, stampContext, label);
+      const error = errorOf(terminal.detail);
+      const message = await messageAsRead(error.message);
+      if (ended) return;
+      last = errorEvent(error.code, message, stampContext, label);
     } else if (!snapshotWritten) {
       last = errorEvent('RUN_FAILED', SNAPSHOT_UNAVAILABLE_MESSAGE, stampContext, label);
     } else if (terminal.outcome === 'aborted') {
@@ -892,6 +907,7 @@ export function openRunStream(
     nativeRunId: request.nativeRunId,
     owner: request.owner,
     readsPlan,
+    messageAsRead,
     answered: new Set(request.answered ?? []),
     answerRows: request.answerRows ?? [],
     preludeEvents: () => request.preludeEvents?.() ?? [],

@@ -2412,6 +2412,55 @@ describe('attention: stalled and looping (COR-2526)', () => {
   });
 });
 
+describe('the paired Worker of a task’s run (COR-3671)', () => {
+  const WORKER = { installationId: 'one', connection: 'openai', billing: 'api-key' } as const;
+
+  it('is kept with the record through its end, in no view, and moves no revision', async () => {
+    const { registry } = build();
+    await admit(registry, 'run-1');
+    expect(await registry.workerOf('run-1')).toBeUndefined();
+    const before = await registry.record('run-1');
+    await registry.recordWorker('run-1', WORKER);
+    expect(await recordField(registry, 'run-1', 'worker')).toEqual(WORKER);
+    expect(await recordField(registry, 'run-1', 'revision')).toBe(before?.revision);
+
+    await registry.recordWorker('run-1', { ...WORKER, reason: 'worker-refused' });
+    await registry.recordSettled('run-1', {
+      at: '2026-10-18T01:00:00.000Z',
+      status: 'failed',
+      finishReason: 'error',
+      message: 'refused',
+      usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0, costUsd: null },
+    });
+    expect(await registry.workerOf('run-1')).toEqual({ ...WORKER, reason: 'worker-refused' });
+    expect(JSON.stringify(await registry.get('run-1'))).not.toContain('"installationId"');
+  });
+
+  it('keeps the code alone of a run that was ended before any Worker was looked at', async () => {
+    const { registry } = build();
+    await admit(registry, 'run-1');
+    await registry.recordWorker('run-1', { reason: 'worker-key-run' });
+    expect(await recordField(registry, 'run-1', 'worker')).toEqual({ reason: 'worker-key-run' });
+    expect(await registry.workerReasonOf('run-1')).toBe('worker-key-run');
+    // So a reader that knows only whole Workers, as an older build does, reads none.
+    expect(await registry.workerOf('run-1')).toBeUndefined();
+  });
+
+  it('costs the record nothing when it is damaged, and is stored for no unknown task', async () => {
+    const { registry, kv } = build();
+    await admit(registry, 'run-1');
+    const key = `${TASK_RECORD_KEY_PREFIX}run-1`;
+    const stored = JSON.parse((await kv.get(key))!) as object;
+    await kv.set(key, JSON.stringify({ ...stored, worker: { installationId: 7, reason: 7 } }));
+    expect(await registry.workerOf('run-1')).toBeUndefined();
+    expect(await registry.workerReasonOf('run-1')).toBeUndefined();
+    expect(await viewField(registry, 'run-1', 'status')).toBe('working');
+
+    await registry.recordWorker('nobody', WORKER);
+    expect(await registry.record('nobody')).toBeUndefined();
+  });
+});
+
 describe('a model’s explanation of a failed task (COR-2534)', () => {
   const EXPLANATION = {
     text: 'The card was declined.',

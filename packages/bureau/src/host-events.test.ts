@@ -82,6 +82,11 @@ describe('hostEventOf (COR-2098)', () => {
         },
       },
     ],
+    [
+      'run.wait-changed',
+      { runId: 'run-1', worker: 'Studio desktop', reason: 'worker-offline' },
+      { kind: 'run.wait-changed', payload: { runId: 'run-1' } },
+    ],
   ])('accepts a well-formed %s', (kind, payload, published) => {
     const event = hostEventOf({ kind, payload });
 
@@ -111,6 +116,11 @@ describe('hostEventOf (COR-2098)', () => {
       { kind: 'secret.set', payload: { plugin: `kit ${SECRET}`, key: 'a' } },
     ],
     ['no plugin', { kind: 'secret.set', payload: { key: 'a' } }],
+    ['a wait of no run', { kind: 'run.wait-changed', payload: { plugin: 'kit' } }],
+    [
+      'a wait of a run whose name is a sentence',
+      { kind: 'run.wait-changed', payload: { runId: 'Waiting for Studio desktop' } },
+    ],
     [
       'a key that is not a secret key',
       { kind: 'secret.set', payload: { plugin: 'kit', key: `Key ${SECRET}` } },

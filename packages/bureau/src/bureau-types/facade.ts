@@ -4,6 +4,7 @@ import type { DefinitionEditor, DefinitionReference } from '../definition-editor
 import type { RunContributors } from '../run-contributors';
 import type { BureauApprovals } from '../approval-authority';
 import type { RunRefusal } from '../run-refusal';
+import type { RunWorker, RunWorkerEnding } from '../run-worker';
 import type { RunStarter } from '../run-starter';
 import type { AgentExecutionDriver } from '../weft-execution-driver';
 import type { BureauWorkerDeployments } from '../worker-deployments';
@@ -693,6 +694,16 @@ export interface Bureau<D extends AgentDefinitions = AgentDefinitions> {
    * `BureauHandlerOptions.readsRunRefusals` allows. An id with no task stores nothing.
    */
   recordRunRefusal(runId: string, refusal: RunRefusal): void;
+
+  /**
+   * Records the paired Worker that run `runId` asks its model on (COR-3671), in place of the one
+   * recorded before, and resolves once that is stored. It holds identifiers and a fixed code, never
+   * the Worker's name. What a reader is told of it is `BureauHandlerOptions.describeRunWorker`'s to
+   * say, but for the code, which `bureau.tasks.explain` reads to say why the run failed. A host that
+   * ended the run before it looked at a Worker records the code alone. An id with no task stores
+   * nothing.
+   */
+  recordRunWorker(runId: string, worker: RunWorker | RunWorkerEnding): Promise<void>;
 
   /**
    * Everyone who shaped the earlier messages of the chat run `runId` sends (COR-3235): everyone

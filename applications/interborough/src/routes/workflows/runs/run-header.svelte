@@ -84,6 +84,8 @@
     stepNote?: string | undefined;
     /** A short phrase after the status, such as "answer sent, undo for 5 s" while an answer can be undone. */
     note?: string | undefined;
+    /** What the run waits for its Worker for, said under the status line (COR-3671). */
+    waiting?: string | undefined;
     /**
      * Whether Cancel run is a button of its own for a run only the workflow engine holds, in place
      * of the engine's Cancel in More: a run that waits for a signal offers nothing else to do.
@@ -147,6 +149,7 @@
     stepNote,
     cancelDescription = undefined,
     note,
+    waiting,
     cancelRun = false,
     chat,
     owner,
@@ -235,6 +238,7 @@
       >{/each}{#each waitingForSignals as signal (signal)}{' '}<span
         >{`${signalWords} `}<code class="ib-identifier">{signal}</code></span
       >{/each}{#if note !== undefined}{' '}<span>{note}</span>{/if}</span
+  ><span class="ib-run__waiting" role="status" data-run-waiting>{waiting ?? ''}</span
   >{#if besideButtons !== undefined}<span
       id="ib-run-versions"
       class="ib-run__beside"

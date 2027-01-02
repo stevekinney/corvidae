@@ -12,10 +12,7 @@ import type {
   PackageAuthorizationScope,
   RateLimitConfig,
 } from '@lostgradient/backchannel';
-import {
-  type RegistrableOperation,
-  overlapsReservedRoute,
-} from '@lostgradient/backchannel/internals';
+import { type RegistrableOperation } from '@lostgradient/backchannel/internals';
 import { requireStorageCapability } from '@lostgradient/storage';
 import type { ConformanceTargetRunner } from '../conformance/targets.ts';
 import type { Engine, RegistryAgnosticEngine } from '../core/engine.ts';
@@ -36,6 +33,11 @@ import {
   shutdownWorker as shutdownWorkerImpl,
 } from './runtime/shutdown.ts';
 import { stopServerForShutdown } from './runtime/stop-server.ts';
+import {
+  type CancelQueuedTaskAnswer,
+  type CancelQueuedTaskOptions,
+  cancelQueuedTask,
+} from './runtime/task-dispatch-conditional-cancel.ts';
 import { cancelTask, dispatchTaskImpl } from './runtime/task-dispatch.ts';
 import {
   type TaskResultView,
@@ -51,6 +53,7 @@ import {
   registerStackDisposers,
   resolveNetworkConfig,
 } from './serve-internals.ts';
+import { resolveServeRoutes } from './serve-routes.ts';
 import type { TaskCommitGuard } from './task-commit-guard.ts';
 import type { TaskQueueAuthorizer } from './task-queue-authorization.ts';
 import type { SchedulingPolicy } from './task-queue-types.ts';
@@ -105,6 +108,10 @@ export type {
 export type { RetryPolicy } from '../core/types.ts';
 export type { PrometheusExporter } from '../observability/metrics.ts';
 export { WorkerRegistry, type RoutingPolicy } from '../worker/registry.ts';
+export type {
+  CancelQueuedTaskAnswer,
+  CancelQueuedTaskOptions,
+} from './runtime/task-dispatch-conditional-cancel.ts';
 export type { TaskResultView } from './runtime/task-result-view.ts';
 export type { SchedulingPolicy } from './task-queue-types.ts';
 export { TaskQueue } from './task-queue.ts';
@@ -610,6 +617,17 @@ export interface WeftServer extends AsyncDisposable {
    * result is already mid-commit).
    */
   cancelTask(operationId: string, cancellationReason?: string): Promise<boolean>;
+  /**
+   * End `operationId` only while no worker has it, and say what was found. Whether a worker has it,
+   * or ever had it, is decided in the write that ends the task, so a claim and this call can't both
+   * win: after `'cancelled'` no worker gets the task, and after any other answer nothing changed.
+   * It never asks a worker to stop, as {@link cancelTask} does. Rejects when the store can't be read
+   * or the task keeps changing, and then nothing is decided and the caller asks again.
+   */
+  cancelQueuedTask(
+    operationId: string,
+    options: CancelQueuedTaskOptions,
+  ): Promise<CancelQueuedTaskAnswer>;
 }
 
 // ---------------------------------------------------------------------------
@@ -621,24 +639,6 @@ const NO_CONFORMANCE_TARGETS: ConformanceTargetRunner = {
   list: () => [],
   run: () => undefined,
 };
-
-/**
- * Copy the caller's extra routes after rejecting any key that would shadow one
- * of Weft's own endpoints. Bun matches `routes` before the `fetch` fallback
- * where the entire API is dispatched, and `fetch` never runs for a path a route
- * already matched, so an overlapping key would answer in place of the API.
- */
-function resolveServeRoutes(routes: ServeRoutes | undefined): ServeRoutes {
-  const resolvedRoutes: ServeRoutes = { ...routes };
-  for (const routeKey of Object.keys(resolvedRoutes)) {
-    if (overlapsReservedRoute(routeKey)) {
-      throw new Error(
-        `serve() routes must not claim Weft's own paths, but "${routeKey}" overlaps /api, /v1, /mcp, /jsonrpc, or a direct route such as /openapi.json`,
-      );
-    }
-  }
-  return resolvedRoutes;
-}
 
 /**
  * Start the Weft HTTP + WebSocket + SSE server.
@@ -790,6 +790,8 @@ export function serve(options: ServeOptions): WeftServer {
     shutdownAllWorkers: (shutdownOptions) => shutdownAllWorkersImpl(context, shutdownOptions),
     cancelTask: (operationId, cancellationReason) =>
       cancelTask(context, options, operationId, cancellationReason),
+    cancelQueuedTask: (operationId, cancelOptions) =>
+      cancelQueuedTask(context, options, operationId, cancelOptions),
     [Symbol.asyncDispose]() {
       return stack.dispose();
     },

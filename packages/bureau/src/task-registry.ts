@@ -28,6 +28,8 @@
  * @module task-registry
  */
 
+import { isDeepStrictEqual } from 'node:util';
+
 import type { RuntimeIdentifiers } from '@lostgradient/lifecycle';
 import {
   type AgentInput,
@@ -77,6 +79,7 @@ import { isTryAgentName } from './agent-try';
 import { isTaskCanceled } from './canceled-approvals';
 import { isRunStarter, type RunStarter, startedByField } from './run-starter';
 import { runRefusalOf, type RunRefusal } from './run-refusal';
+import { runWorkerOf, runWorkerReasonOf, type RunWorker, type RunWorkerEnding } from './run-worker';
 import {
   failureViewOf,
   isTaskFailure,
@@ -430,6 +433,12 @@ export interface TaskRecord {
    * unknown value costs the reason alone: read it through `refusalOf`. Never part of a view.
    */
   readonly refusal?: string | undefined;
+  /**
+   * COR-3671 — the paired Worker the run's model steps go to, a `RunWorker`, or a `RunWorkerEnding`
+   * for a run that was ended before any Worker was looked at. Not checked when the record is read, so that a damaged value costs this field alone: read it through `workerOf`.
+   * Never part of a view. Absent for a run on no Worker, and in a record written before it was kept.
+   */
+  readonly worker?: unknown;
   /**
    * COR-2531 — the model step the run is on a second or later try of, kept on the record so a
    * process that does not hold the run reads it. Absent when no step is retrying, once the task has
@@ -1179,6 +1188,18 @@ export interface TaskRegistry {
    * it: that is the caller's to decide.
    */
   refusalOf(taskId: string): Promise<RunRefusal | undefined>;
+  /**
+   * COR-3671 — writes which Worker the run uses, in place of what the record held. Resolves once it
+   * is stored. Written by the run's holder alone, and for an id with no task not at all.
+   */
+  recordWorker(taskId: string, worker: RunWorker | RunWorkerEnding): Promise<void>;
+  /**
+   * COR-3671 — the Worker a task's run uses, or `undefined`. Says nothing about who may read it:
+   * that is the caller's to decide.
+   */
+  workerOf(taskId: string): Promise<RunWorker | undefined>;
+  /** COR-3671 — the host's code for why a step on the Worker ended, or `undefined` for none. */
+  workerReasonOf(taskId: string): Promise<string | undefined>;
   /**
    * What each context is doing, answered for the whole set in one query, from the context's
    * latest task alone. Only the tasks of the context's incarnation count (see
@@ -3208,6 +3229,30 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
     async refusalOf(taskId) {
       const record = await read(taskId);
       return record?.settled?.status === 'failed' ? runRefusalOf(record.refusal) : undefined;
+    },
+
+    async recordWorker(taskId, worker) {
+      const stored = 'installationId' in worker ? runWorkerOf(worker) : { reason: worker.reason };
+      await queueLiveWrite(taskId, () =>
+        update(
+          taskId,
+          (record) =>
+            isDeepStrictEqual(record.worker, stored) ? undefined : { ...record, worker: stored },
+          false,
+          undefined,
+          true,
+        ),
+      );
+    },
+
+    async workerOf(taskId) {
+      const record = await read(taskId);
+      return runWorkerOf(record?.worker);
+    },
+
+    async workerReasonOf(taskId) {
+      const record = await read(taskId);
+      return runWorkerReasonOf(record?.worker);
     },
 
     enumerate: async (query) => {

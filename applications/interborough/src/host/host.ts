@@ -166,6 +166,7 @@ import {
   workloadOfRun,
 } from '@lostgradient/host-eligibility';
 import {
+  createDefaultRuntimeServices,
   type GenerateFunction,
   type RuntimeClock,
   type RuntimeServices,
@@ -355,6 +356,7 @@ import { createHostWorkerAgents } from './worker-agent.ts';
 import { createHostWorkerEnrollment } from './worker-enrollment-operations.ts';
 import { createWorkerModelSteps, type WorkerModelSteps } from './worker-model-step.ts';
 import type { WorkerPresence } from './worker-presence.ts';
+import { createRunWorkerView } from './worker-run-view.ts';
 import { createWorkspaceSecrets } from './workspace-secrets.ts';
 
 /** The application name Bungalow keys the state directory, `INTERBOROUGH_HOME`, and lock on. */
@@ -2720,6 +2722,10 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       readsPlanBilling: async (principal) =>
         (await connectionGate.hiddenModels(principal)) === undefined,
       readsRunRefusals: connectionGate.readsRunRefusals,
+      describeRunWorker: createRunWorkerView({
+        pairedBy: workers.pairedBy,
+        waitOf: workerModelSteps.waitOf,
+      }),
       ...contributedOperations(
         [...connectionGate.operations(), ...workers.operations, ...workerAgents.operations],
         options.reviewedOperations,
@@ -2801,13 +2807,16 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
     await server.ready;
     // Another host over the same storage tells this one nothing, so its Workers are read again here.
     bureau.internals.processLease.onRenewed(() => void workerAgents.refresh());
-    attachWorkerModelSteps(workerModelSteps, bureau, {
+    attachWorkerModelSteps(workerModelSteps, bureau, options.runtime, {
       storage,
       signingKey: sha256HexSync(`interborough:worker-model-step:${delegation}`),
       cancelTask: (operationId, reason) => server.cancelTask(operationId, reason),
+      cancelQueuedTask: (operationId, condition) => server.cancelQueuedTask(operationId, condition),
       pairingOf: workers.pairingOf,
       offersOf: workers.presence.offersOf,
+      standingOf: workers.presence.standingOf,
       peopleOf: connectionGate.peopleOf,
+      waitChanged: (runId) => hostEvents.publish('run.wait-changed', { runId }),
     });
     engineUpstream?.({ url: server.url, key });
     // Both catalogs are known here. A name they both define stops the host from starting.
@@ -2930,7 +2939,11 @@ function modelStepsOf(options: Pick<HostOptions, 'workerModelSteps'>): WorkerMod
 function attachWorkerModelSteps(
   steps: WorkerModelSteps,
   bureau: Bureau<AgentDefinitions>,
-  host: Omit<Parameters<WorkerModelSteps['attach']>[0], 'engine' | 'ownerOf' | 'chatIsGone'>,
+  runtime: RuntimeServices | undefined,
+  host: Omit<
+    Parameters<WorkerModelSteps['attach']>[0],
+    'engine' | 'timers' | 'ownerOf' | 'chatIsGone' | 'startedByKey' | 'recordWorker'
+  >,
 ): void {
   const engine = bureau.durableEngine();
   if (engine === undefined) return;
@@ -2938,10 +2951,13 @@ function attachWorkerModelSteps(
   steps.attach({
     ...host,
     engine,
+    timers: (runtime ?? createDefaultRuntimeServices()).timers,
     ownerOf: async (runId) => {
       const task = await bureau.tasks.get(runId);
       return task?.owner;
     },
+    startedByKey: async (runId) => (await bureau.internals.runStarter(runId)) === 'api-key',
+    recordWorker: (runId, worker) => bureau.recordRunWorker(runId, worker),
     chatIsGone: async (runId) => {
       const { sessionStore, taskRegistry } = bureau.internals;
       const task = await taskRegistry.record(runId);

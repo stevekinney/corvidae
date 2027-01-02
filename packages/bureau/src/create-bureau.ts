@@ -749,6 +749,7 @@ async function constructBureau<const D extends AgentDefinitions>(
       revisionSteps: async (type, workflowVersion) =>
         workflowRuntime?.revisionSteps(type, workflowVersion),
       runTimeline: async (runId) => durableEngine()?.getTimeline(runId),
+      workerReason: async (runId) => taskRegistryHolder.current?.workerReasonOf(runId),
       runVerdicts: async (runId, kind) =>
         taskRegistryHolder.current === undefined
           ? []
@@ -6254,6 +6255,7 @@ async function constructBureau<const D extends AgentDefinitions>(
     contributorsOf: (runId) => runContributors.contributorsOf(runId),
     contributorsOfContext,
     recordRunRefusal: (runId, refusal) => tasks.noteRefusal(runId, refusal),
+    recordRunWorker: (runId, worker) => tasks.recordWorker(runId, worker),
     editorOf: async (reference) => {
       switch (reference.kind) {
         case 'agent':

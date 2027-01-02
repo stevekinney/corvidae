@@ -38,14 +38,14 @@ import {
   unknownKeyPolicy,
   waitMillisecondsField,
 } from './management-schemas.ts';
-import { type PlanReaderHost, servedTaskView, servedTaskViews } from '../served-task-usage.ts';
+import { type TaskReaderHost, servedTaskView, servedTaskViews } from '../served-task-usage.ts';
 import { authorizeWorkspaceOperation } from '../workspace-authorization.ts';
 import { dryRunField, dryRunResult, effect, LIVE_TASK_STATUSES, orDryRun } from './dry-run.ts';
 import { mayAccessWorkflows } from './workflows-operations.ts';
 
 /** What the task operations read from the handler's `host`. */
 export type BureauTasksOperationHost = BureauOwnershipHost &
-  PlanReaderHost & {
+  TaskReaderHost & {
     readonly tasks: Pick<TaskRegistry, 'list' | 'get' | 'cancel' | 'ownerOf'>;
     /** `BureauOptions.displayClock`, when the Bureau has one: see {@link chatTaskUpdatedAt}. */
     readonly displayClock?: RuntimeClock | undefined;

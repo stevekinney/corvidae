@@ -19,6 +19,8 @@ import {
 import {
   classifyAgentRunFailure,
   explainRunFailure,
+  isModelStep,
+  workerEndingCode,
   type RunFailureExplanation,
   type RunFailureStep,
   type RunVerdict,
@@ -74,6 +76,8 @@ export interface RunFailureReads {
     type: string,
     workflowVersion: string,
   ) => Promise<WorkflowRevisionSteps | undefined>;
+  /** The host's code for why a step on the run's paired Worker ended, or `undefined` for none. */
+  readonly workerReason: (runId: string) => Promise<string | undefined>;
   /** The guardrails that fired in the run, read from the audit trail. */
   readonly runVerdicts: (
     runId: string,
@@ -160,6 +164,9 @@ export async function readRunFailure(
       state?.failureCategory ??
       classifyAgentRunFailure({ finishReason: run.task.finishReason, errorKind });
     step = failure?.step ?? null;
+    // The error of a model step has no code of the host's, so what ended it on a Worker is recorded
+    // with the run (COR-3671). A failure anywhere else has its own cause.
+    if (isModelStep(step)) code = workerEndingCode(await reads.workerReason(runId)) ?? code;
   } else {
     // An instance exists only on a durable engine: no state to read is a Bureau that keeps none,
     // not a run that did not fail.

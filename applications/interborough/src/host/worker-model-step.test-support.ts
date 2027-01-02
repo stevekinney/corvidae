@@ -169,6 +169,8 @@ export async function modelWorker(
     readonly key?: Key;
     readonly models?: readonly string[];
     readonly billing?: 'api-key' | 'plan';
+    /** How many tasks it takes at a time. */
+    readonly concurrency?: number;
   } = {},
 ) {
   const { installationId } = own;
@@ -179,6 +181,7 @@ export async function modelWorker(
     deploymentName: deploymentOf(installationId),
     buildId: '0.0.0-model',
     headers: proof(options.key ?? own.key),
+    ...(options.concurrency === undefined ? {} : { concurrency: options.concurrency }),
     capabilities: announcement(own.destination().scopeId, options.models, options.billing),
     workflows: {
       [MODEL_WORKFLOW_TYPE]: {

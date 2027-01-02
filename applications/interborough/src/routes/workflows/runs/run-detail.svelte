@@ -39,18 +39,24 @@
   import { useBureauEventsLive } from '~/src/application/live-polling.svelte.ts';
   import NotFoundState from '~/src/application/not-found-state.svelte';
   import { readScheduleAttention } from '~/src/lib/bureau-attention.ts';
-  import { getContext, getThreadMessages } from '~/src/lib/bureau-client.ts';
+  import { getContext, getThreadMessages, listAgents } from '~/src/lib/bureau-client.ts';
   import { getAgentCatalog, hasAvailableModel } from '~/src/lib/agent-definitions.ts';
   import { listAllGoals } from '~/src/lib/bureau-goals.ts';
   import { listBureauSchedules } from '~/src/lib/bureau-schedules.ts';
   import { phoneViewport } from '~/src/lib/phone-viewport.svelte.ts';
   import {
     getTask,
+    isRunning,
     isTerminalState,
     listAllTasks,
     type TaskCleanup,
     type TaskView,
   } from '~/src/lib/bureau-tasks.ts';
+  import {
+    usesWorker,
+    WORKER_WAIT_READ_MILLISECONDS,
+    workerWaitOf,
+  } from '~/src/lib/worker-wait.ts';
   import {
     classifyFault,
     faultErrorStateAdvice,
@@ -157,21 +163,45 @@
   }
 
   const bureauLive = useBureauEventsLive();
+  // The agent of the run while it goes on, kept apart from `task`, whose own options ask for it.
+  let runningAgent = $state<string | null>(null);
+  // Read only for the fallback below: an agent on a paired Worker is the one whose run can wait.
+  const agents = createQuery(
+    () => ({
+      queryKey: queryKeys.agents.list(),
+      queryFn: ({ signal }) => listAgents({ signal }),
+      enabled: !bureauLive() && runningAgent !== null,
+      retry: false,
+    }),
+    undefined,
+  );
+  const mayWait = $derived(usesWorker(agents.data, runningAgent));
   const task = createQuery(() => {
     // Read here, not in the interval below, which TanStack calls on its own and so is not tracked.
     const polling = !bureauLive();
+    const onWorker = mayWait;
     return {
       queryKey: detailKey,
       queryFn: ({ signal }: { signal: AbortSignal }) => getTask(initialRunId, { signal }),
       retry: false,
-      // A cancellation's cleanup moves with `task.cleanup-acknowledged` and the `run.*` events.
+      // A cancellation's cleanup moves with `task.cleanup-acknowledged` and the `run.*` events, and
+      // what a run waits for its Worker for with `run.wait-changed` (COR-3671).
       // poll-reason: fallback
-      refetchInterval: (query: { state: { data: { cleanup: TaskCleanup | null } | undefined } }) =>
-        polling && inProgress(query.state.data?.cleanup)
-          ? TASK_COPY.cleanupPollMilliseconds
-          : false,
+      refetchInterval: (query: { state: { data: TaskView | undefined } }) => {
+        const read = query.state.data;
+        if (!polling || read === undefined) return false;
+        if (inProgress(read.cleanup)) return TASK_COPY.cleanupPollMilliseconds;
+        const canWait = onWorker || read.worker !== undefined || read.waiting !== undefined;
+        return isRunning(read) && canWait ? WORKER_WAIT_READ_MILLISECONDS : false;
+      },
     };
   }, undefined);
+  $effect(() => {
+    const read = task.data;
+    runningAgent = read !== undefined && isRunning(read) ? read.agentName : null;
+  });
+  // A wait that can't be read again may be over, and its request sent, so it is no longer said.
+  const workerWait = $derived(task.isError ? undefined : workerWaitOf(task.data));
 
   // How many elements the task's stream has reported, for the tool calls to read the thread again:
   // a call that starts or ends inside one status is a change the task's own fields do not show.
@@ -1030,6 +1060,7 @@
         runAgain={runAgainAction}
         retry={retryAction}
         {besideButtons}
+        waiting={workerWait}
         note={answerHeld ? TASK_COPY.answerSentStatus(answerUndoSeconds) : undefined}
         engineStatus={readOnlyRun ? undefined : workflow?.status}
         pendingAction={engine.pendingAction}

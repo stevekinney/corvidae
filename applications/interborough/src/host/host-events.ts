@@ -1,7 +1,8 @@
 /**
  * What the host tells Bureau about the plugin and secret changes it commits (COR-2098): the port
  * Bureau subscribes to (`BureauOptions.hostEvents`) and the `publish` the plugin manager calls once
- * a write is committed and audited.
+ * a write is committed and audited. The model steps on paired Workers report here too that what a
+ * run waits for changed (COR-3671).
  *
  * Bureau sees a secret only through `BureauPluginSecrets.watch`, which says a key changed and not
  * how, so the manager that writes it reports it. An event is published to the listeners there are
@@ -10,7 +11,7 @@
  * secret watchers are, so Bureau's failure is never the writer's.
  *
  * Nothing here carries a value: the payloads are the ones `BureauHostEvent` defines, which name a
- * plugin and the key it declares and no secret, configuration value or message.
+ * plugin and the key it declares, or a run, and no secret, configuration value, message or Worker.
  *
  * @module host-events
  */
@@ -25,7 +26,7 @@ export type HostEventArguments = {
   ];
 }[BureauHostEvent['kind']];
 
-/** What the plugin manager reports through. */
+/** What the host's parts report through. */
 export type HostEventPublisher = {
   /** Reports one committed change to every listener. Never throws. */
   publish(...event: HostEventArguments): void;
@@ -62,6 +63,8 @@ function eventOf(...[kind, payload]: HostEventArguments): BureauHostEvent {
           problemCodes: [...payload.problemCodes],
         },
       };
+    case 'run.wait-changed':
+      return { kind, payload: { runId: payload.runId } };
   }
 }
 

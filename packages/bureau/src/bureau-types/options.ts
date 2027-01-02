@@ -73,8 +73,8 @@ import type { ApprovalAuthority } from '../approval-authority';
 // ── Host events ──────────────────────────────────────────────────────
 
 /**
- * The plugin and secret changes a host reports (COR-2098), by kind, each with the payload the
- * Bureau publishes under that kind. A payload names the plugin and, for a secret, its declared
+ * The changes a host reports (COR-2098, COR-3671), by kind, each with the payload the Bureau
+ * publishes under that kind. A payload names the run, or the plugin and, for a secret, its declared
  * key: never a secret's value, its length, a digest of it or a prefix of it, and never a
  * configuration value or a problem's message.
  */
@@ -99,9 +99,14 @@ interface BureauHostEventPayloads {
     readonly status: PluginStatus;
     readonly problemCodes: readonly PluginProblemCode[];
   };
+  /**
+   * What a run waits for its paired Worker for began, changed or ended (COR-3671). The host works
+   * the wait out when the run is read, so only it can tell. It never says what the run waits for.
+   */
+  readonly 'run.wait-changed': { readonly runId: string };
 }
 
-/** One change a host reports, as a kind and its payload: a union over the four kinds. */
+/** One change a host reports, as a kind and its payload: a union over the kinds. */
 export type BureauHostEvent = {
   readonly [Kind in keyof BureauHostEventPayloads]: {
     readonly kind: Kind;
@@ -114,11 +119,12 @@ export type BureauHostEvent = {
  * (COR-2098). Bureau sees a secret only through {@link BureauPluginSecrets.watch}, which reports
  * that a key changed and not what the change was, so the host, which writes them, reports each
  * committed write. The host calls the listener after the write is committed and audited, and never
- * for a change it did not commit.
+ * for a change it did not commit. A run's wait is no write: the host reports it once a read of the
+ * run answers the new one.
  *
- * Bureau checks every event it is given against the published shapes (a known kind, a plugin and a
- * key that are single tokens, a status and problem codes from their lists, booleans where booleans
- * belong) and drops one that does not match, reporting a diagnostic that names no value.
+ * Bureau checks every event it is given against the published shapes (a known kind, a run, a plugin
+ * and a key that are single tokens, a status and problem codes from their lists, booleans where
+ * booleans belong) and drops one that does not match, reporting a diagnostic that names no value.
  */
 export interface BureauHostEvents {
   /** Calls `listener` with each change the host reports from now on; returns the function that stops it. */
@@ -859,7 +865,8 @@ export interface BureauOptions<D extends AgentDefinitions = AgentDefinitions> {
    * COR-2098 — where the host reports the plugin and secret changes it commits: a secret stored or
    * removed, a plugin's choices written, a plugin's status changed. Bureau publishes each as
    * `secret.set`, `secret.removed`, `plugin.settings-changed` or `plugin.status-changed` on the
-   * event feed, as an `unattributed` kind. Without it those four kinds are never published.
+   * event feed, as an `unattributed` kind. It also reports that a run's wait for its paired Worker
+   * changed (COR-3671), published as `run.wait-changed`. Without it none of these is published.
    */
   hostEvents?: BureauHostEvents;
   /**

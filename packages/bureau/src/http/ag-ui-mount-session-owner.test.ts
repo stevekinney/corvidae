@@ -270,6 +270,7 @@ describe('a run stream over a session or run that is another owner’s than the 
     liveBufferSize: 100,
     keepAliveMs: 1000,
     readsPlan: async () => true,
+    failureAsRead: async (_principal: unknown, _runId: string, message: string) => message,
   });
 
   it('shows none of the session’s conversation, in its snapshot or in what the run delivered', async () => {
@@ -367,6 +368,7 @@ describe('AgUiAuthorization.ownerOf', () => {
       mayAccess: mayAccessOwnedResource,
       ownerOf: async () => undefined,
       hiddenModels: async () => undefined,
+      tasks: {},
     };
 
     // @ts-expect-error a session's owner is read from the loaded session, never looked up apart

@@ -203,9 +203,13 @@
     engine !== undefined && workflow !== undefined && scheduleRules.tags && !editingTags,
   );
   // What the run said when it stopped, in one line: never an error's JSON. A canceled run's status
-  // line already says it was canceled, so the message says nothing more (row 55h).
+  // line already says it was canceled, so the message says nothing more (row 55h). A failed run's is
+  // what "Why it failed" opens with, and is said once; a failed engine run has its own words there.
+  const messageToldAbove = $derived(
+    task?.status === 'canceled' || (task?.status === 'failed' && workflow?.status !== 'failed'),
+  );
   const message = $derived(
-    task?.statusMessage && task.status !== 'canceled'
+    task?.statusMessage && !messageToldAbove
       ? oneLine(chatgptRunFailureTitle(task.statusMessage))
       : '',
   );
@@ -297,6 +301,10 @@
     if (location !== undefined) {
       list.push({ id: 'location', term: USAGE_COPY.reportedLocation, definition: location });
     }
+    // Served to whoever paired the Worker alone (COR-3671).
+    if (task?.worker !== undefined) {
+      list.push({ id: 'worker', term: USAGE_COPY.worker, definition: worker });
+    }
     // When the run started and how long it took are said once, in the header's status line, and the
     // rail does not say them again (rows 54j, 54p, 55d, 55m list its facts without them).
     if (showDeadline && deadlineRemaining !== null) {
@@ -381,6 +389,10 @@
       <span class="ib-run-value">{source}</span>
     {/each}
   </Stack>
+{/snippet}
+
+{#snippet worker()}
+  <span class="ib-run-value">{task?.worker?.label}</span>
 {/snippet}
 
 {#snippet relatedExtra()}

@@ -188,6 +188,7 @@ describe('explainRunFailure', () => {
             ({ status: 'failed', failureCategory: 'application', upstreamFailure }) as never,
           runTimeline: async () => [],
           revisionSteps: async () => undefined,
+          workerReason: async () => undefined,
           runVerdicts: async () => [],
         },
         { kind: 'workflow' },
@@ -252,6 +253,91 @@ describe('explainRunFailure', () => {
       factsOf({ verdicts: [{ name: 'tone', kind: 'guardrail', outcome: 'warn', step: 0 }] }),
     ).remediation;
     expect(warned).not.toContain('halted');
+  });
+});
+
+describe('a run that ended on its paired Worker (COR-3671)', () => {
+  const ended = (code: string, changes: Partial<RunFailureFacts> = {}) => {
+    const { summary, remediation, cause } = explainRunFailure(
+      factsOf({
+        kind: 'agent',
+        category: 'application',
+        errorKind: 'generate',
+        code,
+        step: { index: 0, label: 'model' },
+        ...changes,
+      }),
+    );
+    expect(cause.code).toBe(code);
+    return [summary, remediation];
+  };
+
+  it('says its own cause and what to do next', () => {
+    expect(ended('worker-wait-expired')).toEqual([
+      'The run failed because its Worker was away for 10 minutes.',
+      'Start the Worker on its computer, then run it again.',
+    ]);
+    expect(ended('worker-key-run')).toEqual([
+      'The run failed because an API key started it, and only a person can use a paired Worker.',
+      'Ask a signed-in person to start a new run.',
+    ]);
+    expect(ended('ambiguous')).toEqual([
+      'The run failed because the answer to its request was lost.',
+      'The request may have been billed. Check the provider’s usage before running it again.',
+    ]);
+  });
+
+  it('is read from the run’s record, and only for a model step', async () => {
+    const read = async (reason: string | undefined, label = 'model') => {
+      const found = await readRunFailure(
+        {
+          runState: async () => undefined,
+          runTimeline: async () => undefined,
+          revisionSteps: async () => undefined,
+          workerReason: async () => reason,
+          runVerdicts: async () => [],
+        },
+        {
+          kind: 'agent',
+          task: {
+            status: 'failed',
+            finishReason: 'error',
+            failure: {
+              errorCode: 'UNKNOWN',
+              errorKind: 'generate',
+              step: { index: 0, label, attempt: 1 },
+            },
+          } as never,
+        },
+        'run-1',
+        async () => false,
+      );
+      if (found.outcome !== 'explained') throw new Error(found.outcome);
+      return [found.explanation.cause.code, found.explanation.summary];
+    };
+    expect(await read('worker-wait-expired')).toEqual([
+      'worker-wait-expired',
+      'The run failed because its Worker was away for 10 minutes.',
+    ]);
+    // Codes that share a text for everybody share an explanation too.
+    for (const reason of ['worker-owner-unconfirmed', 'worker-not-paired', 'constructor'])
+      expect(await read(reason)).toEqual([
+        'worker-failed',
+        'The run failed because its Worker gave no answer.',
+      ]);
+    for (const other of [await read(undefined), await read('ambiguous', 'lookup')])
+      expect(other).toEqual(['UNKNOWN', expect.stringContaining('raised an error')]);
+  });
+
+  it('is told apart from a tool, a workflow or another code that only looks the same', () => {
+    const [general] = ended('constructor');
+    expect(general).toContain('because the code it ran raised an error');
+    for (const changes of [
+      { step: { index: 0, label: 'lookup' } },
+      { step: null },
+      { kind: 'workflow' as const },
+    ])
+      expect(ended('ambiguous', changes)[0]).toContain('because the code it ran raised an error');
   });
 });
 

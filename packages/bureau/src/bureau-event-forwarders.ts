@@ -27,6 +27,7 @@ import {
   PluginSecretSetEvent,
   PluginSettingsChangedEvent,
   PluginStatusChangedEvent,
+  RunWaitChangedEvent,
   ScheduleMissedEvent,
 } from './events';
 import { markEventSource } from './event-source';
@@ -334,11 +335,11 @@ function ownField(record: Readonly<Record<string, unknown>>, name: string): unkn
 
 /**
  * The Bureau event for one thing a host reported (COR-2098), or `undefined` when it is not one of
- * the four published shapes. The port is an exported boundary and its listener a host's code, so
- * nothing is trusted: the kind must be one of the four, `plugin` one token, `key` a secret key as
- * Bungalow stores one, the statuses members of the status list, the problem codes members of the
- * code list, and the flags booleans. The event is built from the fields checked, never from the
- * payload it came in, so a field the host adds (a value, a message) goes nowhere.
+ * the published shapes. The port is an exported boundary and its listener a host's code, so
+ * nothing is trusted: the kind must be one of the five, `plugin` and `runId` one token, `key` a
+ * secret key as Bungalow stores one, the statuses members of the status list, the problem codes
+ * members of the code list, and the flags booleans. The event is built from the fields checked,
+ * never from the payload it came in, so a field the host adds (a value, a message) goes nowhere.
  */
 export function hostEventOf(
   reported: unknown,
@@ -347,10 +348,15 @@ export function hostEventOf(
   | PluginSecretRemovedEvent
   | PluginSettingsChangedEvent
   | PluginStatusChangedEvent
+  | RunWaitChangedEvent
   | undefined {
   if (!isRecord(reported)) return undefined;
   const payload = ownField(reported, 'payload');
   if (!isRecord(payload)) return undefined;
+  if (ownField(reported, 'kind') === RunWaitChangedEvent.type) {
+    const runId = publishableToken(ownField(payload, 'runId'));
+    return runId === undefined ? undefined : new RunWaitChangedEvent(runId);
+  }
   const plugin = publishableToken(ownField(payload, 'plugin'));
   if (plugin === undefined) return undefined;
   switch (ownField(reported, 'kind')) {
@@ -384,10 +390,11 @@ export function hostEventOf(
 
 /**
  * Forwards what the host reports through `BureauOptions.hostEvents` as `secret.set`,
- * `secret.removed`, `plugin.settings-changed` and `plugin.status-changed` (COR-2098), and returns
- * the unsubscribe. A report that is not one of the four published shapes is dropped with a warning
- * that names none of its contents (a careless host could have put a value in it), and a dispatch
- * that throws is diagnosed: neither stops the reports after it, or reaches the host that sent them.
+ * `secret.removed`, `plugin.settings-changed`, `plugin.status-changed` (COR-2098) and
+ * `run.wait-changed` (COR-3671), and returns the unsubscribe. A report that is none of these shapes
+ * is dropped with a warning that names none of its contents (a careless host could have put a value
+ * in it), and a dispatch that throws is diagnosed: neither stops the reports after it, or reaches
+ * the host that sent them.
  */
 export function forwardHostEvents(
   hostEvents: BureauHostEvents | undefined,
@@ -402,8 +409,7 @@ export function forwardHostEvents(
         diagnose({
           level: 'warn',
           scope: 'events',
-          message:
-            '[bureau] A host event that is not one of the published plugin and secret event shapes was dropped.',
+          message: '[bureau] A host event that is not one of the published shapes was dropped.',
         });
         return;
       }

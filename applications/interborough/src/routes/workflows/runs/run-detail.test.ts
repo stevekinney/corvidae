@@ -563,7 +563,7 @@ describe('a goal’s attempt', () => {
       attempts: [goalAttemptFixture('goal-1-a0', { status })],
     });
 
-  test('a Bureau run’s rail says its message in one line, nothing more of a cancel, and no finish reason (rows 55h, 54j)', async () => {
+  test('a failed Bureau run says its message in one line and once, its rail nothing more of it or of a cancel, and no finish reason (rows 55h, 54j, COR-3671)', async () => {
     const failed = open('/runs/run-1', {
       tasks: [
         taskFixture({
@@ -576,8 +576,12 @@ describe('a goal’s attempt', () => {
       ],
     });
     const rail = await failed.findByRole('complementary', { name: RUN_PAGE_COPY.detailsHeading });
-    await waitFor(() => expect(rail.textContent).toContain('GitHub didn’t answer'));
-    expect(rail.textContent).not.toContain('{');
+    await waitFor(() =>
+      expect(failed.container.textContent?.split('GitHub didn’t answer')).toHaveLength(2),
+    );
+    expect(rail.textContent).not.toContain('GitHub didn’t answer');
+    expect(rail.textContent).not.toContain(RUN_PAGE_COPY.facts.message);
+    expect(failed.container.textContent).not.toContain('{"');
     expect(rail.textContent).not.toContain(RUN_PAGE_COPY.facts.finishReason);
     cleanup();
     stub?.restore();
@@ -1000,7 +1004,7 @@ describe('a failed run', () => {
     ).toBeTruthy();
   });
 
-  test('a failed run only the Bureau holds says why before Input and output, not only in the rail', async () => {
+  test('a failed run only the Bureau holds says why before Input and output, not in the rail', async () => {
     const view = open('/runs/run-1', {
       tasks: [
         taskFixture({

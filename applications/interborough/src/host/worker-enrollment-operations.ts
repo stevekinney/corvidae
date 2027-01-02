@@ -341,6 +341,7 @@ export function createHostWorkerEnrollment(options: HostWorkerEnrollmentOptions)
     access: createWorkerAccess(options.storage),
     connect: workerConnection(enrollment, presence),
     pairingOf: enrollment.pairingOf,
+    pairedBy: enrollment.pairedBy,
     active: enrollment.active,
   };
 }

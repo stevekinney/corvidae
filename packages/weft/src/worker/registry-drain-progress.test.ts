@@ -62,6 +62,29 @@ describe('a worker’s drain', () => {
     expect(summary.drainedAt).toBeLessThanOrEqual(Date.now());
   });
 
+  it('says when the drain that holds it back began, whichever marker that is', () => {
+    const registry = registryWith('search-worker', 'search');
+    const startedAt = () => registry.workerDrainStartedAt('search-worker');
+    expect(startedAt()).toBeUndefined();
+
+    registry.markWorkerDraining('search-worker', { updatedAt: 1_000 });
+    expect(startedAt()).toBe(1_000);
+    registry.clearWorkerDrain('search-worker');
+    expect(startedAt()).toBeUndefined();
+    registry.markWorkerDraining('search-worker', { updatedAt: 2_000 });
+    expect(startedAt()).toBe(2_000);
+    registry.clearWorkerDrain('search-worker');
+
+    registry.markDeploymentDraining('search', { updatedAt: 3_000 });
+    expect(startedAt()).toBe(3_000);
+    registry.clearDeploymentDrain('search');
+    registry.markBuildDraining('search', 'build-1', { updatedAt: 4_000 });
+    expect(startedAt()).toBe(4_000);
+
+    registry.unregister('search-worker');
+    expect(startedAt()).toBeUndefined();
+  });
+
   it('reads as drained at once, with no tasks, when nothing was in flight', () => {
     const registry = registryWith('idle-worker');
 

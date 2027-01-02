@@ -134,6 +134,8 @@ export type HarnessOptions = {
   readonly skills?: AgentSkills;
   /** The catalog rows withheld from a caller, which also decide whether it is told of a plan (COR-3643). */
   readonly hiddenModels?: BureauHandlerOptions['hiddenModels'];
+  /** What a caller is told of the paired Worker a run uses (COR-3671). */
+  readonly describeRunWorker?: BureauHandlerOptions['describeRunWorker'];
 };
 
 /** Keys the suites present, by name, with the scopes each holds. */
@@ -247,6 +249,9 @@ async function build(
       a2aAgents: [AGENT, ...(options.otherAgents ?? [])],
       agUi: agUi ?? {},
       ...(options.hiddenModels === undefined ? {} : { hiddenModels: options.hiddenModels }),
+      ...(options.describeRunWorker === undefined
+        ? {}
+        : { describeRunWorker: options.describeRunWorker }),
     });
   let restarted = false;
   return {
@@ -347,6 +352,7 @@ export function aliceHandlerOver(bureau: AgUiBureau): Handler {
     mayAccess: mayAccessOwnedResource,
     ownerOf: async () => 'api-key:alice',
     hiddenModels: async () => undefined,
+    tasks: {},
   };
   const mount = createAgUiMount(
     bureau,

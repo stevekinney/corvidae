@@ -102,6 +102,24 @@ export class RunStalledEvent extends Event {
   }
 }
 
+/**
+ * What a run waits for its paired Worker for began, changed or ended (COR-3671), as the host that
+ * runs it reported it. It names the run and says nothing else, so whoever may read the run reads
+ * the wait there, in the words meant for that reader.
+ */
+export class RunWaitChangedEvent extends Event {
+  /** The event kind, as the event feed publishes it. */
+  static readonly type = 'run.wait-changed' as const;
+
+  /** The run's identifier. */
+  readonly runId: string;
+
+  constructor(runId: string) {
+    super(RunWaitChangedEvent.type);
+    this.runId = runId;
+  }
+}
+
 /** What a loop report said: the toolbox's `loop-warning`, or the `loop-blocked` that refused a call. */
 export type RunLoopLevel = 'warning' | 'blocked';
 
@@ -1553,6 +1571,8 @@ export interface BureauEventMap extends EventMap {
   [SteeringAppliedRecordedEvent.type]: SteeringAppliedRecordedEvent;
   /** A hook of a run's plan threw (COR-2097). */
   [HookPlanFailedRecordedEvent.type]: HookPlanFailedRecordedEvent;
+  /** What a run waits for its paired Worker for began, changed or ended (COR-3671). */
+  [RunWaitChangedEvent.type]: RunWaitChangedEvent;
   /** A run stopped making progress outside a declared wait (COR-2526). */
   [RunStalledEvent.type]: RunStalledEvent;
   /** A run's toolbox reported a loop (COR-2526). */

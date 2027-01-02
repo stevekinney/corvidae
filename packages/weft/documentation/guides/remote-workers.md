@@ -368,6 +368,8 @@ Once cancellation has been requested, the task is never retried, whatever happen
 
 Cancelling a task does not cancel its workflow, which can catch the failure and go on. Known problem: a workflow that catches the failure of a deferred or remote activity, starts another one, and then restarts can stay `running` even after that second activity completes. This applies to any such caught failure, not only a cancellation.
 
+To give up on a task only while no worker has it, call `WeftServer.cancelQueuedTask(operationId, { onlyIf, reason })` instead. It checks the task in the same write that ends it, so it never stops work that a worker has just taken, and its answer says which happened: `cancelled`, `held`, `taken-before`, `ended` or `not-found`. With `onlyIf: 'never-taken'` it ends only a task that no worker ever had, and with `onlyIf: 'not-held'` also one that a worker had and that is queued again. It answers `cancelled` for a task that was canceled before the call too, which a worker may have had, so read the workflow's own result to learn what ended it. An activity's own `retry` creates a new task for each try, and no worker has had that new task yet, so a caller that needs to know about earlier tries has to keep track of them itself.
+
 An activity observes cancellation the same way on both transports:
 
 ```typescript

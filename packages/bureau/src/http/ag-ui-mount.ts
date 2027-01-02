@@ -120,7 +120,8 @@ import {
 import { type AgUiA2uiDeclaration, a2uiDeclarationOf } from './ag-ui-surface-source.ts';
 import { ownerOfPrincipal, type OwnerAccessPredicate } from './owner-predicate.ts';
 import { type SaysHowRunsBegin, starterOf } from '../run-starter.ts';
-import { mayReadPlanBilling, type PlanReaderHost } from './served-task-usage.ts';
+import { failureAsRead } from '../run-worker.ts';
+import { mayReadPlanBilling, type TaskReaderHost } from './served-task-usage.ts';
 import { createAgUiLiveFeedRegistry } from './ag-ui-live-feed.ts';
 
 /** `createBureauHandler`'s `agUi` option. Omitted, nothing is mounted. */
@@ -215,7 +216,7 @@ export type AgUiBureau = Pick<Bureau, 'addEventListener' | 'removeEventListener'
  * (`ag-ui-session-owner.ts`), so the lookup takes only the records that are not read in hand.
  */
 export type AgUiAuthorization = BureauWorkspaceHost &
-  PlanReaderHost & {
+  TaskReaderHost & {
     readonly mayAccess: OwnerAccessPredicate;
     readonly ownerOf: (resource: {
       readonly kind: 'run' | 'review';
@@ -310,6 +311,8 @@ export function createAgUiMount(
     liveBufferSize: options.liveBufferSize ?? DEFAULT_AG_UI_LIVE_BUFFER_SIZE,
     keepAliveMs: options.keepAliveIntervalMs ?? DEFAULT_AG_UI_KEEP_ALIVE_INTERVAL_MS,
     readsPlan: (principal) => mayReadPlanBilling(authorization, principal),
+    failureAsRead: (principal, runId, message) =>
+      failureAsRead(authorization, principal, runId, message),
     liveFeeds,
   };
   const now = (): number => (bureau.displayClock ?? runtime.clock).now();
@@ -514,6 +517,7 @@ export function createAgUiMount(
       owner: authorized.owner,
       viewerIsOwner: ownerOfPrincipal(principal) === authorized.owner,
       readsPlan: () => environment.readsPlan(principal),
+      reader: principal,
       replay: 'open-step',
       ...(resumeCursor === undefined ? {} : { resumeCursor }),
       messagesSnapshot: true,
@@ -559,6 +563,7 @@ export function createAgUiMount(
           owner,
           viewerIsOwner: ownerOfPrincipal(principal) === owner,
           readsPlan: () => environment.readsPlan(principal),
+          reader: principal,
           replay: 'open-step',
           ...(resumeCursor === undefined ? {} : { resumeCursor }),
           messagesSnapshot: true,
@@ -575,6 +580,7 @@ export function createAgUiMount(
         owner,
         viewerIsOwner: ownerOfPrincipal(principal) === owner,
         readsPlan: () => environment.readsPlan(principal),
+        reader: principal,
         parentRunId: child.parentRunId,
         child,
         replay: 'open-step',
@@ -589,6 +595,7 @@ export function createAgUiMount(
       owner,
       viewerIsOwner: ownerOfPrincipal(principal) === owner,
       readsPlan: () => environment.readsPlan(principal),
+      reader: principal,
       replay: 'open-step',
       ...(resumeCursor === undefined ? {} : { resumeCursor }),
       messagesSnapshot: true,
@@ -938,6 +945,7 @@ export function createAgUiMount(
                 owner,
                 viewerIsOwner: true,
                 readsPlan: () => environment.readsPlan(principal),
+                reader: principal,
                 replay: 'beginning',
                 messagesSnapshot: false,
                 ...(a2ui === undefined ? {} : { a2ui }),
@@ -1019,6 +1027,7 @@ export function createAgUiMount(
       owner,
       viewerIsOwner: true,
       readsPlan: () => environment.readsPlan(principal),
+      reader: principal,
       replay: 'beginning',
       messagesSnapshot: false,
       ...(a2ui === undefined ? {} : { a2ui }),

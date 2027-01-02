@@ -650,6 +650,16 @@ export class WorkerRegistry {
     ).health;
   }
 
+  /**
+   * When the drain that holds a connected worker back began, by its own marker or by one of its
+   * deployment or build. `undefined` for a worker that takes work, or that isn't connected. Two
+   * looks that find different times know that the worker took work in between, or was drained again.
+   */
+  workerDrainStartedAt(workerId: string): number | undefined {
+    const worker = this.#workers.get(workerId);
+    return worker && drainRecordForWorker(worker, this.#drainStates)?.startedAt;
+  }
+
   get #drainStates(): DrainStates {
     return { deployments: this.#deploymentDrainStates, builds: this.#buildDrainStates };
   }

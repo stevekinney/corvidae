@@ -582,6 +582,18 @@ export function createWorkerEnrollment(options: WorkerEnrollmentOptions) {
   }
 
   /**
+   * Who paired an installation last and what they call it, whatever became of the pairing (COR-3671),
+   * for what an old run says to them. `undefined` for a row that is gone; rejects for one that can't
+   * be read.
+   */
+  async function pairedBy(
+    installationId: string,
+  ): Promise<{ readonly owner: string; readonly label: string } | undefined> {
+    const held = await read(pairingKey(installationId), pairingRow);
+    return held && { owner: held.row.responsible.owner, label: held.row.label };
+  }
+
+  /**
    * Revokes whatever the record holds now. It names no generation, so a Worker that keeps rotating is
    * read again until the revocation wins.
    */
@@ -956,6 +968,7 @@ export function createWorkerEnrollment(options: WorkerEnrollmentOptions) {
     exchange,
     connecting,
     pairingOf,
+    pairedBy,
   };
 }
 

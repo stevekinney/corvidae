@@ -6,6 +6,12 @@
 import type { Principal } from '@lostgradient/backchannel';
 
 import type { HiddenModel } from '../agent-models.ts';
+import {
+  describedFailure,
+  describedRunWorker,
+  type RunWorkerDescription,
+  type RunWorkerReaderHost,
+} from '../run-worker.ts';
 import type { TaskView } from '../task-registry.ts';
 import type { TaskUsage } from '../task-usage.ts';
 
@@ -41,27 +47,47 @@ export async function servedTaskUsage(
   return { ...usage, billing: [...new Set(billing)].toSorted() };
 }
 
-/** Task views as `principal` may read them, ready for the wire. The caller is judged once. */
+/** What judges how a caller reads a task: its plan, and the paired Worker its run uses (COR-3671). */
+export type TaskReaderHost = PlanReaderHost & RunWorkerReaderHost;
+
+/** Task views as `principal` may read them, ready for the wire. Their plan is judged once. */
 export async function servedTaskViews(
-  host: PlanReaderHost,
+  host: TaskReaderHost,
   principal: Principal,
   views: readonly TaskView[],
 ) {
   let judged: Promise<boolean> | undefined;
   const readsPlan = (): Promise<boolean> => (judged ??= mayReadPlanBilling(host, principal));
-  return Promise.all(views.map((view) => serve(view, readsPlan)));
+  return Promise.all(
+    views.map(async (view) =>
+      serve(view, readsPlan, await describedRunWorker(host, principal, view.id)),
+    ),
+  );
 }
 
 /** One task view as `principal` may read it, ready for the wire. */
-export function servedTaskView(host: PlanReaderHost, principal: Principal, view: TaskView) {
-  return serve(view, () => mayReadPlanBilling(host, principal));
+export async function servedTaskView(host: TaskReaderHost, principal: Principal, view: TaskView) {
+  const described = await describedRunWorker(host, principal, view.id);
+  return serve(view, () => mayReadPlanBilling(host, principal), described);
 }
 
-async function serve(view: TaskView, readsPlan: () => Promise<boolean>) {
+async function serve(
+  view: TaskView,
+  readsPlan: () => Promise<boolean>,
+  described: RunWorkerDescription,
+) {
   const usage = view.usage === null ? null : await servedTaskUsage(view.usage, readsPlan);
   const { billing, ...rest } = usage ?? {};
+  // The task was read before what it waits for, so one that is over by then waits for nothing.
+  const waiting = view.status === 'working' ? described.waiting : undefined;
   return {
     ...view,
+    statusMessage:
+      view.status === 'failed'
+        ? describedFailure(view.statusMessage, described)
+        : view.statusMessage,
+    ...(described.worker === undefined ? {} : { worker: { ...described.worker } }),
+    ...(waiting === undefined ? {} : { waiting: { ...waiting } }),
     openWaits: [...view.openWaits],
     attention: [...view.attention],
     usage:
