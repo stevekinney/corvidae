@@ -1091,6 +1091,12 @@
     right: 0;
   }
 
+  .cinder-code-block--floating-meta .cinder-code-block__language {
+    padding: var(--cinder-space-0-5) var(--cinder-space-1-5);
+    border-radius: var(--cinder-radius-sm);
+    background: var(--cinder-surface-raised);
+  }
+
   /* Copy is transparent at rest, like the message actions; only hover and focus paint it. */
   .cinder-code-block--floating-meta .cinder-code-block__meta .cinder-copy-button {
     inline-size: var(--_cinder-code-block-float-size);

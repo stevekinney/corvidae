@@ -23,7 +23,7 @@
   }
 
   .cinder-quota-meter__figure {
-    font-weight: var(--cinder-font-semibold);
+    font-weight: 300;
     font-variant-numeric: tabular-nums;
   }
 
