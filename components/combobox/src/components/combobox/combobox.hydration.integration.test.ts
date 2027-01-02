@@ -6,6 +6,7 @@
  * popup-specific attributes (`aria-controls`, `aria-activedescendant`) are only
  * emitted while the listbox exists.
  */
+import * as matchers from '@testing-library/jest-dom/matchers';
 import { describe, expect, mock, test } from 'bun:test';
 import { tick } from 'svelte';
 
@@ -17,6 +18,7 @@ import {
 } from '@lostgradient/testing';
 
 setupHappyDom();
+expect.extend(matchers);
 
 const { reactiveProps } = await import('./reactive-props.fixture.svelte.ts');
 const { default: Combobox } = await import('./combobox.svelte');
@@ -180,8 +182,26 @@ describe('Combobox hydration', () => {
 
 const pickerProps = { ...chosenProps, presentation: 'picker' as const };
 const pickerHtml = await renderSvelteOnServer(sourcePath, pickerProps);
+const labelledPickerHtml = await renderSvelteOnServer(sourcePath, {
+  id: 'country',
+  name: 'country',
+  options: fruits,
+  presentation: 'picker',
+  placeholder: 'Choose',
+  'aria-label': 'Fallback',
+  'aria-labelledby': 'country-status country-label',
+});
 
 describe('Combobox picker hydration', () => {
+  test('the native fallback carries external label references before its fallback name', () => {
+    document.body.innerHTML = `<span id="country-status">United States</span><span id="country-label">Country</span>${labelledPickerHtml}`;
+    const fallback = document.querySelector<HTMLInputElement>('.cinder-_option-none');
+    expect(fallback?.getAttribute('aria-labelledby')).toBe('country-status country-label');
+    expect(fallback).toHaveAccessibleName('United States Country');
+    expect(document.querySelector('#country-panel')).toHaveAccessibleName('United States Country');
+    document.body.innerHTML = '';
+  });
+
   test('a named list is served as one group of radios, closed and with no search', () => {
     document.body.innerHTML = pickerHtml;
     const radios = [...document.querySelectorAll<HTMLInputElement>('#fruit-panel [name="fruit"]')];

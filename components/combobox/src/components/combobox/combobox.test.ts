@@ -123,6 +123,37 @@ describe('Combobox', () => {
     },
   );
 
+  test.each([
+    ['input', false],
+    ['input', true],
+    ['picker', false],
+    ['picker', true],
+  ] as const)(
+    'names the open %s popup from external labels with fallback=%s',
+    async (presentation, fallback) => {
+      document.body.insertAdjacentHTML(
+        'beforeend',
+        '<span id="country-status">United States</span><span id="country-label">Country</span>',
+      );
+      render(Combobox, {
+        id: 'country',
+        options: fruits,
+        presentation,
+        ...(fallback ? { label: 'Visible fallback', 'aria-label': 'Fallback' } : {}),
+        'aria-labelledby': 'country-status country-label',
+      });
+      const control = document.querySelector('#country')!;
+      if (presentation === 'picker') await fireEvent.click(control);
+      else await fireEvent.focus(control);
+      await waitForListbox();
+      for (const selector of ['#country-panel', '#country-listbox']) {
+        const element = document.querySelector(selector);
+        expect(element).toHaveAttribute('aria-labelledby', 'country-status country-label');
+        expect(element).toHaveAccessibleName('United States Country');
+      }
+    },
+  );
+
   // The type requires `options`, but an untyped mount without them always drew an empty field.
   test('mounts without `options`', () => {
     const { container } = renderIntoContainer(Combobox, {
