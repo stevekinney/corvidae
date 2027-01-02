@@ -68,6 +68,22 @@ async function multiSelectParts(cell: Locator): Promise<Parts> {
 
 const sizes = ['sm', 'md', 'lg'] as const;
 
+test('the summary fits whole selected names and counts what does not fit', async ({ browser }) => {
+  const page = await openTrailing(browser, 'light');
+  const field = page.getByTestId('summary-fit');
+  const summary = field.locator('.cinder-multi-select__summary');
+  const visibleText = () => summary.evaluate((element) => element.textContent?.trim());
+  await field.evaluate((element) => (element.style.inlineSize = '50rem'));
+  await expect
+    .poll(visibleText)
+    .toBe('Design, Engineering, Research, An exceptionally long selected team name');
+  await field.evaluate((element) => (element.style.inlineSize = '12rem'));
+  await expect.poll(visibleText).toMatch(/^Design(?:, Engineering)? \+[23]$/);
+  await field.evaluate((element) => (element.style.inlineSize = '5rem'));
+  await expect.poll(visibleText).toBe('+4');
+  await page.context().close();
+});
+
 for (const theme of ['light', 'dark'] as const) {
   test.describe(`MultiSelect trailing controls, ${theme}`, () => {
     let page: Page;
