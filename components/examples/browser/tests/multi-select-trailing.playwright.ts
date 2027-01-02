@@ -257,7 +257,9 @@ test.describe('MultiSelect trailing controls, pointer', () => {
         'aria-expanded',
         'true',
       );
-      await expect(cell.locator('.cinder-multi-select__summary')).toHaveText('Design +2');
+      await expect(cell.locator('.cinder-multi-select__summary')).toHaveText(
+        'Design, Engineering, Research',
+      );
     } finally {
       await page.context().close();
     }
