@@ -258,7 +258,7 @@ describe('JsonDiffViewer markers and accessibility', () => {
     expect(container.querySelector('.cinder-json-diff-viewer.custom-class')).not.toBeNull();
   });
 
-  test('paging and disclosure controls keep a touch target and a chevron', () => {
+  test('paging and disclosure controls keep a touch target and a chevron', async () => {
     const many = Array.from({ length: 250 }, (_, index) => index);
     const { container } = render(JsonDiffViewer, {
       before: { kept: 1, many, runs: [0, 1].map((run) => ({ run, values: many.slice(0, 150) })) },
@@ -268,6 +268,7 @@ describe('JsonDiffViewer markers and accessibility', () => {
         runs: [0, 1].map((run) => ({ run: run + 5, values: many.slice(0, 150).map((v) => v + 1) })),
       },
     });
+    await fireEvent.click(buttonNamed(container, /^Show 250 changes$/));
     const controls = buttons(container);
     // The paging control, the unchanged disclosure and a render-budget control are all present.
     const names = controls.map((button) => button.textContent?.replace(/\s+/g, ' ').trim());
