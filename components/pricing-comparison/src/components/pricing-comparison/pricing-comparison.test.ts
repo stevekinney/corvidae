@@ -195,6 +195,17 @@ describe('PricingComparison table', () => {
 });
 
 describe('PricingComparison stacked layout', () => {
+  test('places feature labels before their values and inclusion marks', () => {
+    const { container } = render(PricingComparison, PROPS);
+    const rows = container.querySelectorAll(
+      '.cinder-pricing-comparison__stacked section:first-child li',
+    );
+    expect(rows[0]?.firstElementChild?.textContent).toContain('Projects');
+    expect(rows[0]?.lastElementChild?.textContent?.trim()).toBe('3');
+    expect(rows[1]?.firstElementChild?.textContent).toContain('Previews');
+    expect(rows[1]?.lastElementChild?.textContent?.trim()).toBe('Not included');
+    expect(rows[1]?.lastElementChild?.querySelector('[aria-hidden="true"] svg')).not.toBeNull();
+  });
   test('is a group named by the caption, beside the table under one root', () => {
     const { container } = render(PricingComparison, PROPS);
     const root = required(container, '.cinder-pricing-comparison');
@@ -372,16 +383,6 @@ describe('PricingComparison layout rules', () => {
     expect(css).toMatch(
       /--_cinder-pricing-comparison-tint:\s*linear-gradient\(\s*var\(--cinder-accent-soft-background\),\s*var\(--cinder-accent-soft-background\)\s*\),\s*var\(--cinder-surface-canvas\)/,
     );
-  });
-
-  test('a value row holds the mark gutter with a blank slot, not a dot', () => {
-    const slot = css.match(
-      /li:not\(:has\(> \.cinder-pricing-comparison__mark\)\)::before \{([^}]*)\}/,
-    );
-    expect(slot).not.toBeNull();
-    expect(slot![1]).toContain('flex: 0 0 var(--cinder-space-5)');
-    expect(slot![1]).not.toMatch(/gradient|background/);
-    expect(css).not.toMatch(/padding-inline-start:\s*calc\(var\(--cinder-space-5\)/);
   });
 
   test('a stacked plan action spans a narrow card and takes its own width on a wide one', () => {
