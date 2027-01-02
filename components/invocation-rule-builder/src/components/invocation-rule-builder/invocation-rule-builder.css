@@ -380,6 +380,29 @@
     }
   }
 
+  @container cinder-invocation-rule-builder-rule (max-inline-size: 24rem) {
+    .cinder-invocation-rule-builder__rule[data-irb-editing]
+      .cinder-invocation-rule-builder__rule-header {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) repeat(3, auto);
+    }
+
+    .cinder-invocation-rule-builder__rule[data-irb-editing]
+      .cinder-invocation-rule-builder__rule-name,
+    .cinder-invocation-rule-builder__rule[data-irb-editing]
+      .cinder-invocation-rule-builder__rule-name-input {
+      grid-column: 1 / -1;
+    }
+
+    .cinder-invocation-rule-builder__rule[data-irb-editing] [data-irb-rule-edit] {
+      grid-column: 2;
+    }
+
+    .cinder-invocation-rule-builder__rule[data-irb-editing] [data-irb-kind='condition'] {
+      grid-template-columns: minmax(0, max-content) minmax(0, max-content) minmax(0, 1fr);
+    }
+  }
+
   /* ---- The editor ---- */
 
   .cinder-invocation-rule-builder__editor {
