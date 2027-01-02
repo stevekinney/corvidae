@@ -1061,7 +1061,7 @@
         <!-- ===== Hero ===== -->
         <div class="dx-hero">
           <div class="dx__inner">
-            <p class="dx-category">{component.categoryLabel}</p>
+            <p class="dx-category">{activeCatalogEntry?.category ?? component.categoryLabel}</p>
             <!-- A long name breaks between its words on a phone, never inside one. -->
             <h1 id="component-name">
               {#each component.name.split(/(?<=[a-z\d])(?=[A-Z])/) as word, index (index)}{#if index > 0}<wbr
