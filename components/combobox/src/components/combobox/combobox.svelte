@@ -887,6 +887,7 @@
     triggerRef: panelAnchor,
     role: 'group' as const,
     ...(panelLabel ? { label: panelLabel } : {}),
+    ...(ariaLabelledBy ? { ariaLabelledby: ariaLabelledBy } : {}),
     focusManagement: 'preserve' as const,
     wireTriggerAria: false,
     closeOnEscape: false,
@@ -1022,7 +1023,7 @@
       checked
       disabled={resolvedDisabled}
       aria-label={placeholder || panelLabel}
-      aria-labelledby={placeholder || panelLabel ? undefined : context?.labelId}
+      aria-labelledby={ariaLabelledBy ?? (placeholder || panelLabel ? undefined : context?.labelId)}
     />
   {/if}
   <ul
@@ -1031,6 +1032,7 @@
     role={native ? 'presentation' : 'listbox'}
     class="cinder-combobox__listbox cinder-anchored-scroller"
     aria-label={native ? undefined : (label ?? (ariaLabel?.trim() || undefined))}
+    aria-labelledby={native ? undefined : ariaLabelledBy}
     hidden={filteredOptions.length === 0 || undefined}
   >
     {#each optionSections as section (section.group ?? '')}
