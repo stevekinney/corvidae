@@ -258,7 +258,7 @@
       pageStep={x.pageStep ?? ((x.step ?? 1) || (maximum(x) - minimum(x)) / 100) * 10}
       valueText={x.valueText ?? String}
       displayValue={x.displayValue ?? String}
-      disabled={disabled || !!gesture}
+      {disabled}
       onValueChange={(next) => previewAxis('x', next)}
       onValueCommit={(next) => finishAxis('x', next)}
       onValueCancel={(next) => finishAxis('x', next, true)}
@@ -274,7 +274,7 @@
       pageStep={y.pageStep ?? ((y.step ?? 1) || (maximum(y) - minimum(y)) / 100) * 10}
       valueText={y.valueText ?? String}
       displayValue={y.displayValue ?? String}
-      disabled={disabled || !!gesture}
+      {disabled}
       onValueChange={(next) => previewAxis('y', next)}
       onValueCommit={(next) => finishAxis('y', next)}
       onValueCancel={(next) => finishAxis('y', next, true)}

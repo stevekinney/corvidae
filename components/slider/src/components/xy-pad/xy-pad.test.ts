@@ -119,6 +119,19 @@ function point(target: Node, type: string, clientX: number, clientY: number, shi
   );
 }
 
+test('pointer interaction keeps the focused axis enabled and retains successive values', async () => {
+  const { surface, getByRole, onValueCommit } = mount();
+  const horizontal = getByRole('slider', { name: 'Horizontal' }) as HTMLInputElement;
+  await point(surface, 'pointerdown', 84, 34);
+  expect(document.activeElement).toBe(horizontal);
+  expect(horizontal.disabled).toBe(false);
+  await point(document, 'pointerup', 84, 34);
+  await point(surface, 'pointerdown', 34, 84);
+  await point(document, 'pointermove', 59, 59);
+  await point(document, 'pointerup', 59, 59);
+  expect(onValueCommit).toHaveBeenLastCalledWith({ x: 0, y: 150 });
+});
+
 for (const value of [
   { x: -1, y: 100 },
   { x: 1, y: 200 },

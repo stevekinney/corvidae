@@ -141,11 +141,25 @@ describe('GuidanceRegion', () => {
     expect(example).toContain('style="display: inline-flex;"');
   });
 
-  test('the canonical example wires expanded state to its button', async () => {
+  test('the canonical example opens on request and can be replayed after dismissal', async () => {
     const { container } = render(GuidanceExample);
     const button = requiredInstance(container.querySelector('button'), HTMLButtonElement);
+    expect(container.textContent).not.toContain('Start by exploring the workspace.');
+    await fireEvent.click(button);
     await waitFor(() => expect(button.getAttribute('aria-expanded')).toBe('true'));
     expect(button.parentElement?.hasAttribute('aria-expanded')).toBe(false);
+    await fireEvent.click(
+      requiredInstance(
+        document.querySelector('button[aria-label="Got it"]') ??
+          [...document.querySelectorAll('button')].find((element) =>
+            element.textContent?.includes('Got it'),
+          ),
+        HTMLButtonElement,
+      ),
+    );
+    await waitFor(() => expect(document.activeElement).toBe(button));
+    await fireEvent.click(button);
+    await waitFor(() => expect(button.getAttribute('aria-expanded')).toBe('true'));
   });
 
   test('resetAll restores focus to the active connected anchor before cleanup', async () => {

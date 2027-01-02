@@ -149,6 +149,7 @@ const PREVIEW_RECIPES: Readonly<Record<string, PreviewRecipe>> = {
   footer: { prefersFeaturedExample: true },
   form: { prefersFeaturedExample: true },
   'guidance-region': { prefersFeaturedExample: true },
+  'xy-pad': { prefersFeaturedExample: true },
   'plan-summary': { prefersFeaturedExample: true },
   'restart-state': { prefersFeaturedExample: true },
   'skip-link': { prefersFeaturedExample: true },
