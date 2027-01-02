@@ -58,6 +58,7 @@ export const appFixtureDeclarations = {
   'selection-popover': ['assertion'],
   'setting-row': ['assertion'],
   'shared-surfaces': ['assertion'],
+  'sheet-resize': ['assertion'],
   sidebar: ['assertion'],
   'speed-dial-fit': ['assertion'],
   'simple-fields': ['assertion'],

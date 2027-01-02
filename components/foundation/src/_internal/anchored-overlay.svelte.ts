@@ -24,6 +24,14 @@ export type AnchoredOverlayOptions = {
   /** Constrain the floating panel to the available block space on its resolved side. */
   size?: () => boolean;
   sizeMaxBlockSize?: () => string;
+  /**
+   * With `size`, for a panel that scrolls itself once its content is taller than its cap (`scrolls`
+   * says when). The cap is the stylesheet's own limit or the room there is, whichever is less, but
+   * never under this many pixels while the content fills them and the screen has them: on a side
+   * with less room the panel covers some of its anchor instead of scrolling in a sliver. `0` keeps
+   * it off the anchor.
+   */
+  sizeMinBlockSize?: () => number;
   widthMode?: () => AnchoredOverlayWidthMode;
   /** `undefined` leaves the choice to the helper: `absolute` inside a dialog, else `fixed`. */
   strategy?: () => 'fixed' | 'absolute' | undefined;
@@ -197,7 +205,13 @@ function cacheFloatingUiModule(
 }
 
 /** A panel's `style` attribute as the measurements found it, and as they last left it. */
-type Measuring = { count: number; found: string | null; left: string | null | undefined };
+type Measuring = {
+  count: number;
+  found: string | null;
+  left: string | null | undefined;
+  /** How far a panel measured without its cap was scrolled, which that height can cut short. */
+  scrollTop?: number | undefined;
+};
 
 const measuring = new WeakMap<HTMLElement, Measuring>();
 
@@ -220,6 +234,9 @@ function putBack(panel: HTMLElement, state: Measuring): void {
   if (panel.getAttribute('style') === state.left) {
     if (state.found === null) panel.removeAttribute('style');
     else panel.style.cssText = state.found;
+  }
+  if (state.scrollTop !== undefined && panel.scrollTop !== state.scrollTop) {
+    panel.scrollTop = state.scrollTop;
   }
   state.left = undefined;
 }
@@ -267,6 +284,9 @@ const SETTLING_ROUNDS = 12;
  *
  * The panel's own `style` is put back exactly afterwards, since a template may ignore the position
  * (a docked sheet). A panel that is not laid out has no size to settle, so it is left alone.
+ *
+ * `uncapped` takes an earlier cap off first, so the side is chosen by what the panel would hold and
+ * not by what it was last cut to.
  */
 async function measureAsWritten<T extends { x: number; y: number }>(
   panel: HTMLElement,
@@ -274,13 +294,16 @@ async function measureAsWritten<T extends { x: number; y: number }>(
   widthStyle: string,
   compute: () => Promise<T>,
   isCurrent: () => boolean,
+  uncapped: boolean,
 ): Promise<T> {
   if (panel.offsetWidth === 0 && panel.offsetHeight === 0) return compute();
-  const state = measuring.get(panel) ?? { count: 0, found: null, left: undefined };
+  const state: Measuring = measuring.get(panel) ?? { count: 0, found: null, left: undefined };
   measuring.set(panel, state);
+  if (state.count === 0) state.scrollTop = uncapped ? panel.scrollTop : undefined;
   state.count += 1;
   try {
     writeWhileMeasuring(panel, () => {
+      if (uncapped) panel.style.removeProperty('max-block-size');
       const origin = panel.style.left === '' ? 'left: 0px; top: 0px;' : '';
       panel.style.cssText += `; position: ${strategy}; ${origin} ${widthStyle}`;
     });
@@ -304,6 +327,7 @@ export function createAnchoredOverlay(options: AnchoredOverlayOptions) {
   let positionReady = $state(false);
   let positionStyle = $state('');
   let availableHeightStyle = $state('');
+  let scrolls = $state(false);
   let resolvedPlacement = $state<Placement>(options.placement?.() ?? DEFAULT_PLACEMENT);
 
   /**
@@ -328,6 +352,7 @@ export function createAnchoredOverlay(options: AnchoredOverlayOptions) {
       positionReady = false;
       positionStyle = '';
       availableHeightStyle = '';
+      scrolls = false;
       arrowStyle = '';
       resolvedPlacement = options.placement?.() ?? DEFAULT_PLACEMENT;
       // Release the lock on CLOSE, which is the real session boundary. See the
@@ -359,9 +384,11 @@ export function createAnchoredOverlay(options: AnchoredOverlayOptions) {
     // whose trigger is not what filters it may cover that trigger when nothing else shows an option.
     const fitsAvailableSpace = panel.classList.contains(FITS_AVAILABLE_SPACE_CLASS);
     const coversWhenCramped = panel.classList.contains(COVERS_WHEN_CRAMPED_CLASS);
-    const coversAnchor =
-      panel.classList.contains(COVERS_ANCHOR_CLASS) && panel.closest('dialog') !== null;
+    const staysWhole = panel.classList.contains(COVERS_ANCHOR_CLASS);
+    const coversAnchor = staysWhole && panel.closest('dialog') !== null;
     const sizeEnabled = fitsAvailableSpace || (options.size?.() ?? false);
+    const minimumBlockSize = options.sizeMinBlockSize?.();
+    const scrollsItself = sizeEnabled && !fitsAvailableSpace && minimumBlockSize !== undefined;
     const sizeMaxBlockSize = options.sizeMaxBlockSize?.() ?? '100%';
     const widthMode = options.widthMode?.() ?? 'content';
     const strategyOverride = options.strategy?.();
@@ -401,8 +428,10 @@ export function createAnchoredOverlay(options: AnchoredOverlayOptions) {
       const updatePosition = async () => {
         if (cancelled) return;
         const currentGeneration = ++generation;
-        // Whether the room on this side is less than one option and what stands around it.
+        // Whether the room on this side is less than one option and what stands around it, or less
+        // than the least height a panel that scrolls itself is given.
         let cramped = false;
+        let overflows = false;
         if (!sizeEnabled) {
           availableHeightStyle = '';
           panel.style.removeProperty('max-block-size');
@@ -463,6 +492,30 @@ export function createAnchoredOverlay(options: AnchoredOverlayOptions) {
                     scroller.scrollTop = scrollTop;
                     return;
                   }
+                  if (scrollsItself) {
+                    // The inline cap outranks the stylesheet's own limit, so it has to keep to it.
+                    panel.style.removeProperty('max-block-size');
+                    const limit = getStylesheetHeightLimit(panel);
+                    panel.style.maxBlockSize = 'none';
+                    const whole = panel.offsetHeight;
+                    // A calendar is asked to stay whole, as far as the screen lets it.
+                    const floor = Math.min(
+                      staysWhole ? Infinity : minimumBlockSize,
+                      whole,
+                      limit,
+                      window.innerHeight - 2 * DEFAULT_SHIFT_PADDING,
+                    );
+                    cramped = floor > availableHeight;
+                    const cap = Math.max(floor, Math.min(limit, availableHeight), 0);
+                    availableHeightStyle = getAnchoredOverlayAvailableHeightStyle(cap);
+                    panel.style.maxBlockSize = availableHeightStyle;
+                    // Asked under the cap: a list inside the panel may have shrunk to it, and
+                    // scroll by itself.
+                    panel.style.overflowY = 'auto';
+                    overflows = whole - cap >= 1 && panel.scrollHeight - panel.clientHeight >= 1;
+                    panel.style.removeProperty('overflow-y');
+                    return;
+                  }
                   availableHeightStyle = applyAnchoredOverlayMaxBlockSize(
                     panel,
                     availableHeight,
@@ -478,7 +531,7 @@ export function createAnchoredOverlay(options: AnchoredOverlayOptions) {
         // so it leaves the screen with it when the dialog scrolls.
         const shiftOptions = () => {
           const coverAnchor =
-            (coversAnchor || (coversWhenCramped && cramped)) &&
+            (coversAnchor || ((coversWhenCramped || scrollsItself) && cramped)) &&
             /^(top|bottom)/.test(activePlacement);
           return {
             ...getAnchoredOverlayCollisionOptions(boundary, shiftPadding),
@@ -487,7 +540,7 @@ export function createAnchoredOverlay(options: AnchoredOverlayOptions) {
           };
         };
         // Read late where it turns on the room `size` found just before.
-        middleware.push(shift(coversWhenCramped ? shiftOptions : shiftOptions()));
+        middleware.push(shift(coversWhenCramped || scrollsItself ? shiftOptions : shiftOptions()));
         if (sizing && slidesFirst) middleware.push(sizing);
         if (arrowVisible && arrow) {
           middleware.push(arrowMiddleware({ element: arrow, padding: arrowPadding }));
@@ -503,6 +556,7 @@ export function createAnchoredOverlay(options: AnchoredOverlayOptions) {
             () =>
               computePosition(anchor, panel, { placement: activePlacement, middleware, strategy }),
             () => isAnchoredOverlayWriteCurrent(currentGeneration, generation, cancelled),
+            scrollsItself,
           );
         } catch {
           if (cancelled || currentGeneration !== generation) return;
@@ -523,6 +577,7 @@ export function createAnchoredOverlay(options: AnchoredOverlayOptions) {
         ]
           .filter(Boolean)
           .join(' ');
+        scrolls = overflows;
         resolvedPlacement = result.placement;
         if (lockPlacement && lockedPlacement === undefined) {
           lockedPlacement = result.placement;
@@ -593,6 +648,10 @@ export function createAnchoredOverlay(options: AnchoredOverlayOptions) {
     },
     get positionStyle() {
       return positionStyle;
+    },
+    /** With `sizeMinBlockSize`: whether the content is taller than the panel, which has to scroll. */
+    get scrolls() {
+      return scrolls;
     },
     get resolvedPlacement() {
       return resolvedPlacement;

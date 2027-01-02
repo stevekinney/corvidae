@@ -67,7 +67,9 @@
     pointer-events: auto;
     opacity: 1;
     /* The sheet is full width: the anchored panel's own cap would otherwise leave a strip of page
-     * beside it, and every component that docks a Popover had to repeat this reset. */
+     * beside it, and every component that docks a Popover had to repeat this reset. The floor
+     * outranks a width the panel's own `class` gives it for when it is anchored. */
+    min-inline-size: 100%;
     max-inline-size: none;
     /* Its top edge is the strong tier: the default tier is near-invisible over a light page, and
      * the shadow alone left the sheet's edge unmarked there (it read as an edge only in dark). */
@@ -233,12 +235,23 @@
     }
   }
 
-  /* A panel taller than its room scrolls. An arrow hangs outside the box, so a panel that draws one
-     cannot clip. */
+  /* A served panel taller than its room scrolls. An arrow hangs outside the box, so a panel that
+     draws one cannot clip. */
   .cinder-popover[popover]:not([data-cinder-arrow]) {
     overflow-y: auto;
     /* Firefox does not scroll to a Tabbed-to control that is mostly in view. */
     scroll-padding-block: var(--cinder-space-6);
+  }
+
+  /* Any other panel scrolls only while it holds more than it has the room to show, and draws no
+     arrow then. */
+  .cinder-popover[data-cinder-scrolls] {
+    overflow-y: auto;
+    scroll-padding-block: var(--cinder-space-6) calc(var(--cinder-space-6) + var(--cinder-space-3));
+  }
+
+  .cinder-popover[data-cinder-scrolls] > .cinder-popover__arrow {
+    display: none;
   }
 
   /* A WebKit press on a glyph inside the trigger leaves Tab starting from the glyph, which skips the
@@ -586,7 +599,7 @@
       position-try-fallbacks: none;
       inset: auto 0 0;
       inline-size: 100%;
-      min-inline-size: 0;
+      min-inline-size: 100%;
       max-inline-size: none;
       margin: 0;
       max-block-size: max(min(16rem, 100dvh), 90dvh);

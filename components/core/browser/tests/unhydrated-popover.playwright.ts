@@ -1064,8 +1064,8 @@ test.describe('review findings', { tag: CHROMIUM }, () => {
     const title = page.locator('.cinder-popover__sheet-title');
     await expect(title).toHaveCSS('position', 'relative');
     expect(await coveredOnTheWayBack(page, /Every row/u)).toBe(0);
-    // Given room, it sticks again.
-    await resizeAndSettle(page, { width: DESKTOP_WIDTH / 2, height: 1600 });
+    // Given room, and still narrow enough for a sheet, it sticks again.
+    await resizeAndSettle(page, { width: 600, height: 1600 });
     await expect(title).toHaveCSS('position', 'sticky');
   });
 });

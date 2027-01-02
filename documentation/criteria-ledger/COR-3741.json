@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3741",
+  "branch": "steve/cor-3718-sheet-search-dial",
+  "checkedAt": "79c17ac0bb812b9b1f1731a4e369a5f8e0d5f451",
+  "briefVersion": "ee84b42cd4a7",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "status": "met-on-branch",
+      "evidence": "components/examples/src/components/speed-dial/speed-dial.test.ts: with the positioning delayed by 30 ms, 33 of 72 tests fail on the base and none after the repair."
+    },
+    {
+      "id": "AC-2",
+      "status": "met-on-branch",
+      "evidence": "components/examples/src/components/speed-dial/speed-dial.test.ts: flushQueuedFocus waits until no open toolbar is aria-hidden, with no deadline of its own. With a dial that closes itself on that click, the glyph test fails."
+    },
+    {
+      "id": "AC-3",
+      "status": "met-on-branch",
+      "evidence": "components/json-schema-editor/browser/tests/editors-json-schema-state.playwright.ts five times over on a Sprite: 50 passed in Chromium. Cause: the page scrolled smoothly to the field just filled, and a press during that scroll was lost. Pull request 2200, merged in here, removed that scrolling."
+    }
+  ]
+}

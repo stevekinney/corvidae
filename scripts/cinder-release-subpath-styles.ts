@@ -1,7 +1,8 @@
 /**
  * Builds the named import of every component subpath of an installed release with Vite, as an
  * application writes it (`import { Button } from '@lostgradient/cinder/button'`), and fails for any
- * that lost its styles.
+ * that lost its styles, or those of a component it draws: 0.37.1's Combobox picker had none of its
+ * search field's, so Chromium drew its own clear button beside Cinder's (COR-3740).
  *
  *   bun cinder-release-subpath-styles.ts <package>   (in a directory where the release is installed)
  *
@@ -21,6 +22,7 @@ type OutputChunk = {
   name: string;
   isEntry: boolean;
   imports: string[];
+  modules: Record<string, unknown>;
   viteMetadata?: { importedCss: Set<string> };
 };
 type BuildResult = { output: (OutputAsset | OutputChunk)[] };
@@ -128,37 +130,77 @@ const chunks = new Map(
   output.flatMap((file) => (file.type === 'chunk' ? [[file.fileName, file] as const] : [])),
 );
 
-/** The CSS a page that loads `chunk` gets: its own and that of every chunk it imports. */
-function stylesOf(chunk: OutputChunk): string {
-  const pending = [chunk];
-  const seen = new Set(pending);
-  const files = new Set<string>();
-  for (const next of pending) {
-    for (const file of next.viteMetadata?.importedCss ?? []) files.add(file);
+/** `chunk` and every chunk it imports. */
+function loadedWith(chunk: OutputChunk): OutputChunk[] {
+  const loaded = new Set([chunk]);
+  // A set yields what is added to it while it is read.
+  for (const next of loaded) {
     for (const name of next.imports) {
       const imported = chunks.get(name);
-      if (imported === undefined || seen.has(imported)) continue;
-      seen.add(imported);
-      pending.push(imported);
+      if (imported !== undefined) loaded.add(imported);
     }
   }
+  return [...loaded];
+}
+
+/** The CSS a page that loads `chunk` gets. */
+function stylesOf(chunk: OutputChunk): string {
+  const files = new Set(
+    loadedWith(chunk).flatMap((loaded) => [...(loaded.viteMetadata?.importedCss ?? [])]),
+  );
   return [...files].map((file) => assets.get(file) ?? '').join('\n');
 }
 
+/** The code a page that loads `chunk` gets. */
+function modulesOf(chunk: OutputChunk): string[] {
+  return loadedWith(chunk).flatMap((loaded) => Object.keys(loaded.modules));
+}
+
+/** The class each stylesheet of the release declares first, by its component's directory. */
+const classNames = new Map<string, string | undefined>();
+function classOfDirectory(directory: string): string | undefined {
+  if (!classNames.has(directory)) {
+    const stylesheet = join(directory, `${basename(directory)}.css`);
+    classNames.set(
+      directory,
+      existsSync(stylesheet) ? firstClass(readFileSync(stylesheet, 'utf8')) : undefined,
+    );
+  }
+  return classNames.get(directory);
+}
+
 const failures: string[] = [];
+let composed = 0;
 for (const [subpath, { specifier, exportName, className }] of components) {
   const chunk = output.find(
     (file): file is OutputChunk => file.type === 'chunk' && file.isEntry && file.name === subpath,
   );
   if (chunk === undefined) throw new Error(`Vite built no entry for ${subpath}.`);
   const css = stylesOf(chunk);
-  if (!new RegExp(String.raw`\.${className}(?![\w-])`).test(css)) {
-    failures.push(`import { ${exportName} } from '${specifier}' has no .${className}`);
+  const wanted = new Set([className]);
+  // A component drawn inside this one, such as the picker's search field, needs its own styles too.
+  for (const module of modulesOf(chunk)) {
+    const path = module.split('?', 1)[0] ?? module;
+    if (!path.endsWith('.svelte')) continue;
+    const name = classOfDirectory(dirname(path));
+    if (name !== undefined) wanted.add(name);
   }
+  composed += wanted.size - 1;
+  for (const name of wanted) {
+    if (!new RegExp(String.raw`\.${name}(?![\w-])`).test(css)) {
+      failures.push(`import { ${exportName} } from '${specifier}' has no .${name}`);
+    }
+  }
+}
+// None means the bundler names its modules another way and this check stopped looking inside.
+if (process.argv[2] === 'cinder' && composed === 0) {
+  throw new Error('Found no component drawn inside another.');
 }
 if (failures.length > 0) {
   throw new Error(
-    `${failures.length} of ${components.size} component subpaths lost their styles:\n${failures.join('\n')}`,
+    `${components.size} component subpaths of ${packageName} lost ${failures.length} stylesheets:\n${failures.join('\n')}`,
   );
 }
-console.log(`${components.size} component subpaths of ${packageName} keep their styles in Vite`);
+console.log(
+  `${components.size} component subpaths of ${packageName} keep their styles in Vite, and those of the ${composed} components they draw`,
+);

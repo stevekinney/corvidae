@@ -76,6 +76,10 @@
     onOpenChange?.(nextOpen);
   }
 
+  // Pixels. With less room than this on either side, a panel that took the focus covers some of its
+  // trigger. One that left the focus there never does: the person is still using the trigger.
+  const SMALLEST_SCROLLING_PANEL = 192;
+
   const FOCUSABLE_SELECTOR =
     'details > summary:first-of-type, button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])';
 
@@ -93,10 +97,18 @@
     return null;
   }
 
-  type SheetForm = 'anchored' | 'drawer' | 'docked';
   const sheetBreakpoint = $derived(readViewportBreakpoint(sheetBelow, 'Popover', 'sheetBelow'));
   const narrowViewport = useViewportBelow(() => sheetBreakpoint);
-  let sheetForm = $state<SheetForm>('anchored');
+  // Both are settled once for each opening, below.
+  let inDrawer = $state(false);
+  let mayDock = $state(false);
+  // Docking only restyles the panel, so it follows the viewport while the panel is open, as
+  // Dropdown and MultiSelect do (COR-3718). The Drawer draws the content in another element, and
+  // going in or out of it would lose the focus, the text and the scrolling in there. So a popover
+  // that opened in a Drawer stays in it, and one that did not docks its own panel.
+  const sheetForm: 'anchored' | 'drawer' | 'docked' = $derived(
+    inDrawer ? 'drawer' : mayDock && narrowViewport.current ? 'docked' : 'anchored',
+  );
   const drawerTitle = $derived(label ?? 'Popover');
 
   // The Drawer owns initial focus in the sheet, and it honors an autofocused
@@ -342,7 +354,7 @@
       lastPositionStyle = '';
       // The bottom Drawer reports its own exit (below): this anchored
       // lifecycle had no panel to wait on, so it finished at once.
-      if (sheetForm === 'drawer') return;
+      if (inDrawer) return;
       // Lets a consumer composing Popover (e.g. Combobox's listbox/empty-state
       // panels) decouple its own wrapping `{#if}` from the live open state
       // (CIN-376 round 20 review): a composed `{#if listboxVisible}` keyed
@@ -352,31 +364,35 @@
     },
   });
 
-  // Choose the form once per open session, after the trigger has bound.
-  // Below `sheetBelow` outside a modal, a focus-taking popover uses the
-  // bottom Drawer. A popover that preserves trigger focus docks its own
-  // panel, since a modal Drawer would make the trigger inert.
-  let sheetFormChosen = false;
+  // Settled once per open session, after the trigger has bound. A popover inside a modal never
+  // becomes a sheet. Elsewhere one that takes focus and opens below `sheetBelow` uses the bottom
+  // Drawer. A popover that preserves trigger focus docks its own panel, since a modal Drawer would
+  // make the trigger inert.
+  let sheetChosen = false;
   $effect.pre(() => {
     if (!open) {
-      sheetFormChosen = false;
+      sheetChosen = false;
       return;
     }
-    if (sheetFormChosen) return;
+    if (sheetChosen) return;
     // Read the DOM without caching the positioning anchor before the snippet
     // updates. Its button can become enabled in the same render that opens it.
     const anchor = resolveTriggerAnchor() ?? triggerWrapper;
     if (!anchor) return;
-    sheetForm = untrack(() => {
-      if (!narrowViewport.current || anchorIsInModalDialog(anchor)) return 'anchored';
+    untrack(() => {
+      mayDock = !anchorIsInModalDialog(anchor);
       // A served panel is never drawn a second time, so it docks itself and no Drawer replaces it.
-      return focusManagement === 'panel' && !served ? 'drawer' : 'docked';
+      inDrawer = mayDock && narrowViewport.current && focusManagement === 'panel' && !served;
     });
-    sheetFormChosen = true;
+    sheetChosen = true;
   });
-  // Read by the open lifecycle, which must not run again when an open panel's form is chosen late:
-  // its teardown would take focus back to the trigger.
-  const inDrawer = $derived(sheetForm === 'drawer');
+  // The Close button leaves with the sheet. Focus on it goes to the panel first, where it would
+  // otherwise fall to the page.
+  $effect.pre(() => {
+    if (sheetForm !== 'anchored') return;
+    const panel = untrack(() => panelElement);
+    if (panel?.querySelector(':scope > .cinder-popover__sheet-close:focus')) panel.focus();
+  });
   // A panel the stylesheet still places is docked by the stylesheet too.
   const dockedByScript = $derived(sheetForm === 'docked' && !stylesheetPlaced);
   /** How much of the top of a docked sheet its title or Close button lies over. */
@@ -400,9 +416,6 @@
     observer.observe(panel);
     return () => observer.disconnect();
   };
-
-  // Whether a served panel is capped and scrolls: a scripted one that draws an arrow cannot clip.
-  const scrollsItself = $derived(stylesheetPlaced || dockedByScript || !arrowVisible);
 
   // A browser without popovers reads `:popover-open` as an invalid selector.
   function isShowing(panel: HTMLElement): boolean {
@@ -487,11 +500,12 @@
     // `open` read, no spurious effect invalidation on ordinary closes.
     open: () => exitState.renderPanel && !stylesheetPlaced,
     anchor: () => resolvedAnchorElement,
-    // A served panel opens in the top layer, inside a dialog too, where only `fixed` holds; and it
-    // cannot run off the screen, where nothing could scroll to it.
+    // A served panel opens in the top layer, inside a dialog too, where only `fixed` holds.
     strategy: () => (served ? 'fixed' : undefined),
-    size: () => served && !arrowVisible,
-    sizeMaxBlockSize: () => '28rem',
+    // The panel is never taller than the room it has, or what ran off the screen could not be
+    // scrolled to: a phone turned on its side leaves less of it than most panels need (COR-3718).
+    size: () => true,
+    sizeMinBlockSize: () => (focusManagement === 'panel' ? SMALLEST_SCROLLING_PANEL : 0),
     panel: () => panelElement,
     arrow: () => arrowElement,
     placement: () => placement as Placement,
@@ -521,6 +535,55 @@
     }
   });
   const resolvedPositionStyle = $derived(anchoredOverlay.positionStyle || lastPositionStyle);
+
+  // Whether the panel beside its trigger holds more than it has the room to show. An arrow hangs
+  // outside the box, so a panel that scrolls draws none.
+  const contentCut = $derived(sheetForm === 'anchored' && anchoredOverlay.scrolls);
+  // Whether a served panel clips and scrolls: one that draws an arrow does so only when it must.
+  const scrollsItself = $derived(stylesheetPlaced || dockedByScript || !arrowVisible || contentCut);
+  // With nothing in it that takes focus, the scrolling panel does, so the keyboard can scroll it.
+  $effect(() => {
+    if (!panelElement) return;
+    panelElement.tabIndex = contentCut && !findFirstFocusable(panelElement) ? 0 : -1;
+  });
+
+  // A window that grows gives a docked sheet room for all of its content before the panel goes back
+  // to its trigger, where it is capped again. The browser takes the scrolling away in between, so
+  // the panel is scrolled back once it has the form and the size that go with the window.
+  let scrolledTo = 0;
+  let scrolledAtHeight = 0;
+  let drawnForm: typeof sheetForm | undefined;
+  let scrollsBack = false;
+  $effect(() => {
+    const panel = panelElement;
+    if (!panel) return;
+    const keepPlace = () => {
+      const { scrollTop, scrollHeight, clientHeight } = panel;
+      // A panel of another height, scrolled less and to its very end, was moved there by its size
+      // and not by a person.
+      const cutShort = scrollTop < scrolledTo && scrollTop + clientHeight >= scrollHeight - 1;
+      if (cutShort && clientHeight !== scrolledAtHeight) return;
+      scrolledTo = scrollTop;
+      scrolledAtHeight = clientHeight;
+      scrollsBack = false;
+    };
+    panel.addEventListener('scroll', keepPlace, { passive: true });
+    return () => panel.removeEventListener('scroll', keepPlace);
+  });
+  $effect(() => {
+    if (!open) {
+      scrolledTo = 0;
+      drawnForm = undefined;
+      scrollsBack = false;
+      return;
+    }
+    if (drawnForm !== undefined && drawnForm !== sheetForm) scrollsBack = scrolledTo > 0;
+    drawnForm = sheetForm;
+    // The anchored panel's cap arrives with its position.
+    void resolvedPositionStyle;
+    const panel = untrack(() => panelElement);
+    if (scrollsBack && panel) panel.scrollTop = scrolledTo;
+  });
 
   // True once the mount has reached the DOM.
   let mountRendered = $state(false);
@@ -815,6 +878,7 @@
     data-cinder-closing={exitState.isClosing ? '' : undefined}
     data-cinder-has-position={!stylesheetPlaced && resolvedPositionStyle ? '' : undefined}
     data-cinder-sheet={dockedByScript ? 'docked' : undefined}
+    data-cinder-scrolls={contentCut ? '' : undefined}
     data-cinder-title-scrolls={titleCover?.scrolls ? '' : undefined}
     style:--_cinder-popover-title-cover={titleCover && `${titleCover.pixels}px`}
     style={stylesheetPlaced
@@ -830,7 +894,7 @@
     {@render children()}
     {@render arrow()}
   </div>
-{:else if sheetForm === 'drawer'}
+{:else if inDrawer}
   <Drawer
     bind:open={() => open, setOpen}
     placement="bottom"
@@ -879,13 +943,20 @@
         ? undefined
         : 'true'}
       inert={exitState.isClosing ? true : undefined}
-      class={classNames('cinder-_floating-surface', 'cinder-popover', className)}
+      class={classNames(
+        'cinder-_floating-surface',
+        'cinder-popover',
+        contentCut && 'cinder-_scroll-fade',
+        className,
+      )}
+      {@attach contentCut ? overflowFade() : undefined}
       data-cinder-portal-owner={`${panelId}-scope`}
       data-cinder-placement={anchoredOverlay.resolvedPlacement}
       data-cinder-position-ready={anchoredOverlay.positionReady}
       data-cinder-closing={exitState.isClosing ? '' : undefined}
       data-cinder-has-position={resolvedPositionStyle ? '' : undefined}
       data-cinder-sheet={sheetForm === 'docked' ? 'docked' : undefined}
+      data-cinder-scrolls={contentCut ? '' : undefined}
       style={sheetForm === 'docked' ? undefined : resolvedPositionStyle}
       tabindex="-1"
     >

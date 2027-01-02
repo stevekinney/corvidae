@@ -116,6 +116,97 @@ describe('Popover sheetBelow', () => {
     expect(document.body.querySelector('dialog.cinder-drawer')).toBeNull();
   });
 
+  const field = createRawSnippet(() => ({
+    render: () => `<input aria-label="Name" />`,
+    setup: () => {},
+  }));
+
+  /** The panel in the form asked for, once the viewport has chosen it. */
+  async function panelAs(form: 'docked' | 'anchored'): Promise<HTMLElement> {
+    await waitFor(() => {
+      const drawn = document.body
+        .querySelector('.cinder-popover')
+        ?.getAttribute('data-cinder-sheet');
+      if ((drawn ?? 'anchored') !== form) throw new Error(`the panel is ${drawn ?? 'anchored'}`);
+    });
+    return document.body.querySelector<HTMLElement>('.cinder-popover')!;
+  }
+
+  for (const lazy of [true, false]) {
+    test(`an open popover docks when the viewport narrows, and goes back, as one element (lazy: ${lazy})`, async () => {
+      setTestViewportWidth(1280);
+      const changes: boolean[] = [];
+      openPopover({
+        lazy,
+        children: field,
+        onOpenChange: (open: boolean) => changes.push(open),
+      });
+      const panel = await panelAs('anchored');
+      const input = panel.querySelector('input')!;
+      await waitFor(() => {
+        if (document.activeElement !== input) throw new Error('the field is not focused');
+      });
+      input.value = 'Ada';
+
+      for (const [width, form] of [
+        [320, 'docked'],
+        [1280, 'anchored'],
+        [320, 'docked'],
+      ] as const) {
+        setTestViewportWidth(width);
+        expect(await panelAs(form)).toBe(panel);
+        expect(panel.querySelector('input')).toBe(input);
+        expect(document.activeElement).toBe(input);
+        expect(input.value).toBe('Ada');
+        expect(panel.querySelectorAll('.cinder-popover__sheet-close').length).toBe(
+          form === 'docked' ? 1 : 0,
+        );
+      }
+      expect(document.body.querySelector('dialog.cinder-drawer')).toBeNull();
+      expect(changes).toEqual([]);
+    });
+  }
+
+  test('focus on the Close button goes to the panel when the sheet returns to its trigger', async () => {
+    setTestViewportWidth(1280);
+    openPopover({ focusManagement: 'preserve', role: 'group' });
+    await panelAs('anchored');
+    setTestViewportWidth(375);
+    const panel = await panelAs('docked');
+    panel.querySelector<HTMLButtonElement>('.cinder-popover__sheet-close')!.focus();
+
+    setTestViewportWidth(1280);
+    await panelAs('anchored');
+    expect(document.activeElement).toBe(panel);
+  });
+
+  test('a popover that opened in the bottom Drawer stays in it when the viewport grows', async () => {
+    setTestViewportWidth(1280);
+    const { rerender } = openPopover({ open: false, lazy: true, children: field });
+    setTestViewportWidth(375);
+    await rerender({ open: true });
+    await waitFor(() => {
+      if (!document.body.querySelector('dialog.cinder-drawer input')) throw new Error('no drawer');
+    });
+    const input = document.body.querySelector<HTMLInputElement>('dialog.cinder-drawer input')!;
+    input.value = 'Ada';
+
+    setTestViewportWidth(1280);
+    await waitFor(() => {
+      if (window.innerWidth !== 1280) throw new Error('the viewport has not grown');
+    });
+    expect(document.body.querySelector('dialog.cinder-drawer input')).toBe(input);
+    expect(document.body.querySelector('.cinder-popover')).toBeNull();
+  });
+
+  test('sheetBelow={false} keeps an open popover anchored when the viewport narrows', async () => {
+    setTestViewportWidth(1280);
+    openPopover({ sheetBelow: false });
+    const panel = await panelAs('anchored');
+    setTestViewportWidth(320);
+    expect(await panelAs('anchored')).toBe(panel);
+  });
+
   test('a docked sheet is headed by the label of the control that opened it', async () => {
     setTestViewportWidth(375);
     openPopover({ focusManagement: 'preserve', role: 'group', label: 'Time zone' });

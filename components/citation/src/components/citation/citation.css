@@ -112,6 +112,9 @@
   .cinder-citation--in-place .cinder-citation__panel {
     max-block-size: none;
     overflow-y: visible;
+    /* There is no surface whose inset the rows could reach into. Past its paragraph a row can leave
+       the screen, which makes the page scroll sideways. */
+    margin-inline: 0;
   }
 
   /* Citation owns a compact sheet contract while Popover/Drawer continue to own modal focus,

@@ -4,6 +4,8 @@
   import Button from '@lostgradient/button/components/button/button.svelte';
   import Tooltip from '@lostgradient/tooltip/components/tooltip/tooltip.svelte';
   import { focusOpenedNote } from './approval-card-state.ts';
+  // ToolCallPanel draws this toggle and not the card, so the toggle brings its own styles.
+  import './approval-card.css';
 
   type ApprovalCardNoteToggleProps = {
     /** Whether Deny and Approve are on their way, which turns the control off. */

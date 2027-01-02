@@ -76,6 +76,8 @@ Use Popover for rich, interactive contextual content anchored to a trigger — h
 - **`"panel"` (default):** Focus moves to the first focusable element inside the panel when it opens. Use this when the panel contains a form field or search input that needs immediate keyboard access (date pickers, filter panels, inline editors).
 - **`"preserve"`:** Focus stays on the trigger after the panel opens. Use this for content-first panels (account settings, help text, status details) where the user is reading, not immediately interacting.
 
+A panel beside its trigger is never taller than the room on its side, nor than its own `max-block-size` (28rem unless your `class` sets one), and scrolls when its content is. Where neither side has 192 pixels of room, a panel that took the focus covers some of its trigger; with `focusManagement="preserve"` it never does.
+
 A Popover whose trigger is inside an open modal dialog, including a bottom sheet, stays anchored to that trigger at every viewport width. A panel in the server HTML docks where the text below says it opens a `Drawer`.
 
 ## Props
@@ -85,7 +87,7 @@ A Popover whose trigger is inside an open modal dialog, including a bottom sheet
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `ariaLabelledby` | `string` | no | — | Id of an element labelling the panel. Wins over `label`. |
-| `arrowVisible` | `boolean` | no | — | Render a directional arrow on the panel. Default `false`. |
+| `arrowVisible` | `boolean` | no | — | Render a directional arrow on the panel, except while its content has to scroll. Default `false`. |
 | `class` | `string` | no | — | Extra class merged onto `.cinder-popover`. |
 | `closeButtonVisible` | `boolean` | no | `true` | Whether the phone sheet draws its own X. The anchored panel never has one. Pass `false` when the content ends in its own way out, such as a Done button, so the sheet does not offer two. |
 | `closeOnEscape` | `boolean` | no | — | Whether Escape closes the Popover. Default `true`. Set `false` when a parent composite widget (e.g. Combobox) owns Escape for the whole interaction, so the Popover does not shadow the parent's handler while its panel is open. |
@@ -98,7 +100,7 @@ A Popover whose trigger is inside an open modal dialog, including a bottom sheet
 | `placement` | `"top"` \| `"bottom"` \| `"left"` \| `"right"` \| `"top-start"` \| `"top-end"` \| `"bottom-start"` \| `"bottom-end"` \| `"right-start"` \| `"right-end"` \| `"left-start"` \| `"left-end"` | no | — | Anchor placement. Default `'bottom-start'`. |
 | `portalScopeClass` | `string` | no | — | Extra class merged onto the portaled scope wrapper, which a served panel does not have. |
 | `role` | `"dialog"` \| `"group"` \| `"listbox"` | no | — | ARIA role for the panel. Default `'dialog'`. |
-| `sheetBelow` | `string` \| `false` | no | — | Viewport width below which the popover opens as a bottom sheet instead of a panel anchored to its trigger. The choice is made when the popover opens. With `focusManagement: 'panel'` the content renders in a modal `Drawer` at its bottom placement, which owns focus, Escape, and dismissal; with `'preserve'` (focus stays on the trigger, as in Combobox) the panel itself docks to the bottom edge and keeps every other behavior. A simple CSS length such as `'640px'`, or `false` to always anchor. Default `'640px'`. |
+| `sheetBelow` | `string` \| `false` | no | — | Viewport width below which the popover opens as a bottom sheet instead of a panel anchored to its trigger. With `focusManagement: 'panel'` the content renders in a modal `Drawer` at its bottom placement, which owns focus, Escape, and dismissal, and stays there until it closes; with `'preserve'` (focus stays on the trigger, as in Combobox) the panel itself docks to the bottom edge and keeps every other behavior. An open panel that is not in a `Drawer` docks when the viewport narrows past this width and goes back to its trigger when it widens. A simple CSS length such as `'640px'`, or `false` to always anchor. Default `'640px'`. |
 | `titleVisible` | `boolean` | no | — | Whether the docked phone sheet shows `label` as a visible heading. The heading tells a person which control the sheet belongs to once it has left the trigger; it is never drawn on the anchored panel, which sits against its trigger. Pass `false` when the label is only an accessible name (a generic "Guidance", say) so the sheet does not gain a heading the anchored panel lacks. Default `true`. |
 | `widthMode` | `"content"` \| `"match-anchor"` \| `"menu"` \| `"none"` | no | — | Floating panel width strategy. Default `'content'`. |
 | `wireTriggerAria` | `boolean` | no | — | Whether Popover owns trigger ARIA wiring. Default `true`. |

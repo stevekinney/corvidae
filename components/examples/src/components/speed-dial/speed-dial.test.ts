@@ -37,9 +37,19 @@ afterEach(() => {
   }
 });
 
-// load-proof: Svelte effects, event handlers and promise continuations settle in the microtask queue, so this turn only drains them and awaits no timer or IO
+/**
+ * Waits for the effects of an event, and for an open dial to be placed. Until its positioner has
+ * answered, an open dial is `aria-hidden` and `inert`, so no query by role finds it or its actions.
+ * A dial that is closed has nothing to wait for.
+ */
 async function flushQueuedFocus(): Promise<void> {
+  // load-proof: Svelte effects, event handlers and promise continuations settle in the microtask queue, so this turn only drains them and awaits no timer or IO
   await new Promise((resolve) => setTimeout(resolve, 0));
+  await waitFor(() =>
+    expect(
+      document.querySelectorAll('[role="toolbar"][data-cinder-open][aria-hidden="true"]').length,
+    ).toBe(0),
+  );
 }
 
 function dispatchTransitionBoundary(
