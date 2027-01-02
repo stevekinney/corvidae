@@ -1771,7 +1771,7 @@ describe('InvocationRuleBuilder', () => {
       const other = container.querySelector<HTMLElement>(
         '[data-irb-rule="r2"] [data-irb-part="x"]',
       )!;
-      await fireEvent.click(other!);
+      await fireEvent.click(other);
       expect(other.getAttribute('aria-expanded')).toBe('true');
       expect(editor().querySelector<HTMLInputElement>('[id$="-editor-value"]')!.value).toBe('two');
 
