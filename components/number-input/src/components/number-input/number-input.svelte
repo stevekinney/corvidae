@@ -4,8 +4,8 @@
 
 <script lang="ts">
   import { default as Input } from '@lostgradient/input/components/input/index.ts';
-  import Minus from '@lucide/svelte/icons/minus';
-  import Plus from '@lucide/svelte/icons/plus';
+  import ChevronDown from '@lucide/svelte/icons/chevron-down';
+  import ChevronUp from '@lucide/svelte/icons/chevron-up';
   import type { NumberInputProps } from './number-input.types.ts';
   import { onMount, untrack } from 'svelte';
 
@@ -561,26 +561,28 @@
 </script>
 
 {#snippet steppers()}
-  <button
-    type="button"
-    class="cinder-number-input__stepper cinder-number-input__stepper--decrement"
-    aria-label={`Decrement${stepperLabelSuffix}`}
-    disabled={decrementDisabled}
-    tabindex="-1"
-    onclick={() => stepController.stepBy('decrement')}
-  >
-    <Minus class="cinder-icon-sm" aria-hidden="true" />
-  </button>
-  <button
-    type="button"
-    class="cinder-number-input__stepper cinder-number-input__stepper--increment"
-    aria-label={`Increment${stepperLabelSuffix}`}
-    disabled={incrementDisabled}
-    tabindex="-1"
-    onclick={() => stepController.stepBy('increment')}
-  >
-    <Plus class="cinder-icon-sm" aria-hidden="true" />
-  </button>
+  <span class="cinder-number-input__steppers">
+    <button
+      type="button"
+      class="cinder-number-input__stepper cinder-number-input__stepper--increment"
+      aria-label={`Increment${stepperLabelSuffix}`}
+      disabled={incrementDisabled}
+      tabindex="-1"
+      onclick={() => stepController.stepBy('increment')}
+    >
+      <ChevronUp class="cinder-icon-sm" aria-hidden="true" />
+    </button>
+    <button
+      type="button"
+      class="cinder-number-input__stepper cinder-number-input__stepper--decrement"
+      aria-label={`Decrement${stepperLabelSuffix}`}
+      disabled={decrementDisabled}
+      tabindex="-1"
+      onclick={() => stepController.stepBy('decrement')}
+    >
+      <ChevronDown class="cinder-icon-sm" aria-hidden="true" />
+    </button>
+  </span>
 {/snippet}
 
 {#snippet trailingContent()}

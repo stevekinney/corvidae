@@ -419,6 +419,34 @@ describe('a value entered before hydration survives it', () => {
     expect(onValueChange).not.toHaveBeenCalled();
   });
 
+  test('a unit changed before hydration keeps the stored duration', async () => {
+    const form = serve('duration');
+    control<HTMLSelectElement>(form, 'select').value = 's';
+    const written: { value?: unknown; unit?: unknown } = {};
+    await start('duration', form, {
+      get value() {
+        return 'value' in written ? written.value : 60_000;
+      },
+      set value(next: unknown) {
+        written.value = next;
+      },
+      get unit() {
+        return written.unit;
+      },
+      set unit(next: unknown) {
+        written.unit = next;
+      },
+    });
+    expect(written.value ?? 60_000).toBe(60_000);
+    expect(written.unit).toBe('s');
+    expect(byName(submitted(form))).toEqual(
+      byName([
+        ['d', '60'],
+        ['d.unit', 's'],
+      ]),
+    );
+  });
+
   test('an unnamed DurationField reads typed text in the locale its number input uses', async () => {
     const form = serve('durationGerman');
     control(form, '.cinder-number-input__input').value = '2,5';

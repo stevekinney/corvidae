@@ -133,6 +133,8 @@
   let reorderAfterReopen = $state(false);
   let openedAtLeastOnce = $state(false);
   let triggerElement = $state<HTMLButtonElement | null>(null);
+  let summaryElement = $state<HTMLSpanElement | null>(null);
+  let visibleLabelCount = $state<number | null>(null);
   let controlElement = $state<HTMLDivElement | null>(null);
   let clearElement = $state<HTMLButtonElement | null>(null);
   let panelElement = $state<HTMLDivElement | null>(null);
@@ -193,19 +195,55 @@
     if (!listboxLabelledBy) return filterLabelHintId;
     return `${listboxLabelledBy} ${filterLabelHintId}`;
   });
-  // The trigger names what is chosen, so the value is never hidden behind a count: the first
-  // selection's label, then "+N" for the rest ("Engineering +2"). A long label is cut with an
-  // ellipsis by the summary's truncation, and the count stays visible after it.
-  const triggerSummary = $derived.by(() => {
-    const firstSelectedId = uniqueSelectedIds[0];
-    if (firstSelectedId === undefined) return { text: placeholder, more: 0, all: undefined };
-    const firstLabel = items.find((item) => item.id === firstSelectedId)?.label ?? '';
-    // Every chosen label, for the hover title: "+1" alone never says what else is selected.
-    const all = uniqueSelectedIds
-      .map((selectedId) => items.find((item) => item.id === selectedId)?.label)
-      .filter((itemLabel): itemLabel is string => !!itemLabel)
-      .join(', ');
-    return { text: firstLabel, more: selectedCount - 1, all: selectedCount > 1 ? all : undefined };
+  const selectedLabels = $derived(
+    uniqueSelectedIds.map(
+      (selectedId) => items.find((item) => item.id === selectedId)?.label ?? '',
+    ),
+  );
+  const summaryCandidates = $derived(
+    selectedLabels.map((_, index) => {
+      const count = index + 1;
+      const remaining = selectedLabels.length - count;
+      return `${selectedLabels.slice(0, count).join(', ')}${remaining ? ` +${remaining}` : ''}`;
+    }),
+  );
+  const summaryText = $derived(
+    selectedCount === 0
+      ? placeholder
+      : visibleLabelCount === null
+        ? (summaryCandidates[0] ?? placeholder)
+        : visibleLabelCount === 0
+          ? `+${selectedCount}`
+          : (summaryCandidates[visibleLabelCount - 1] ?? `+${selectedCount}`),
+  );
+
+  $effect(() => {
+    const summary = summaryElement;
+    const candidateLabels = summaryCandidates;
+    if (!summary || typeof ResizeObserver === 'undefined') return;
+    const measure = () => {
+      const available = summary.clientWidth;
+      const candidates = controlElement?.querySelectorAll<HTMLElement>('[data-summary-candidate]');
+      let count = 0;
+      candidates?.forEach((candidate, index) => {
+        if (
+          candidate.textContent === candidateLabels[index] &&
+          candidate.offsetWidth <= available
+        ) {
+          count = index + 1;
+        }
+      });
+      visibleLabelCount = count;
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(summary);
+    controlElement
+      ?.querySelectorAll<HTMLElement>('[data-summary-candidate]')
+      .forEach((candidate) => {
+        observer.observe(candidate);
+      });
+    measure();
+    return () => observer.disconnect();
   });
   const emptyListMessage = $derived(filterable ? 'No matching options' : 'No options');
   // COR-499: one status description outside the listbox, mirroring
@@ -602,17 +640,20 @@
       onclick={() => (open ? closeMenu() : openMenu())}
       onkeydown={handleTriggerKeydown}
     >
-      <!-- The summary names the first selection and counts the rest ("Engineering +2"): the label
-           truncates, the count never does. -->
-      <span class="cinder-multi-select__summary" title={triggerSummary.all}
-        ><span class="cinder-multi-select__summary-text cinder-_truncate"
-          >{triggerSummary.text}</span
-        >{#if triggerSummary.more > 0}<span class="cinder-multi-select__summary-count"
-            >&nbsp;+{triggerSummary.more}</span
-          >{/if}</span
+      <span
+        bind:this={summaryElement}
+        class="cinder-multi-select__summary"
+        title={selectedLabels.join(', ')}
       >
+        {summaryText}
+      </span>
       <span class="cinder-_field-chevron cinder-multi-select__chevron" aria-hidden="true"></span>
     </button>
+    {#each summaryCandidates as candidate, index (index)}
+      <span class="cinder-multi-select__summary-measure" data-summary-candidate aria-hidden="true"
+        >{candidate}</span
+      >
+    {/each}
 
     {#if selectedCount > 0 && !field.disabled && !readonly}
       <button

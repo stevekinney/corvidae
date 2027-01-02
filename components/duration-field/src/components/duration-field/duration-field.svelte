@@ -80,7 +80,9 @@
         shownUnit = servedUnit.value;
         unit = shownUnit;
       }
-      value = number === null ? null : toMilliseconds(number, shownUnit, integer, units);
+      if (isEdited(servedNumber)) {
+        value = number === null ? null : toMilliseconds(number, shownUnit, integer, units);
+      }
       taken = true;
     });
   }

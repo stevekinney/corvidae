@@ -134,49 +134,13 @@
   }
 
   .cinder-file-upload__actions > .cinder-file-upload__folder {
-    min-block-size: 2.75rem;
-    border-radius: var(--cinder-radius-md);
-    font-size: inherit;
+    min-block-size: var(--cinder-control-height-sm);
   }
 
   .cinder-file-upload__reading {
     margin: 0;
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-sm);
-  }
-
-  .cinder-file-upload__button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: var(--cinder-button-radius-md);
-    background: var(--cinder-accent-solid);
-    color: var(--cinder-accent-contrast);
-    min-block-size: 2.75rem;
-    padding-inline: var(--cinder-space-4);
-    padding-block: var(--cinder-space-2);
-    font-weight: var(--cinder-font-semibold);
-    border: 0;
-    cursor: pointer;
-  }
-
-  /* The button answers a pointer and a press as a primary Button does. */
-  .cinder-file-upload__button:not(:disabled):hover {
-    background: var(--cinder-accent-solid-hover);
-  }
-
-  .cinder-file-upload__button:not(:disabled):active {
-    background: var(--cinder-accent-solid-active);
-  }
-
-  .cinder-file-upload__button:disabled {
-    cursor: not-allowed;
-  }
-
-  .cinder-file-upload__button:focus-visible {
-    outline: var(--cinder-ring-width) solid transparent;
-    /* The button is a solid accent fill: gap, then ring (COR-1498). */
-    box-shadow: var(--_cinder-focus-ring-filled-shadow);
   }
 
   .cinder-file-upload__hint {

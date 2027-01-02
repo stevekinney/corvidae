@@ -567,15 +567,17 @@
 {/snippet}
 
 {#snippet browseButton()}
-  <button
+  <Button
     type="button"
+    variant="secondary"
+    size="sm"
     class="cinder-file-upload__button"
     disabled={field.disabled}
     aria-describedby={field.describedBy}
     onclick={openPicker}
   >
     {browseLabel}
-  </button>
+  </Button>
 {/snippet}
 
 {#snippet folderButton(size: 'sm' | 'md')}

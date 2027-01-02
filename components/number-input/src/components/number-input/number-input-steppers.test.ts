@@ -14,6 +14,18 @@ import NumberInput from './number-input.svelte';
 afterEach(cleanupNumberInput);
 
 describe('Stepper buttons and keyboard', () => {
+  test('a stacked increment respects its step and maximum', async () => {
+    const { container } = render(NumberInput, {
+      props: { id: 'n', value: 3, min: 1, max: 5, step: 2, locale: 'en-US' },
+    });
+    getIncrement(container).click();
+    await tick();
+    expect(getInput(container).value).toBe('5');
+    expect(getIncrement(container).disabled).toBe(true);
+    getDecrement(container).click();
+    await tick();
+    expect(getInput(container).value).toBe('3');
+  });
   test('Increment button fires onValueChange(value+step)', () => {
     const calls: Array<number | null> = [];
     const { container } = render(NumberInput, {
@@ -299,30 +311,7 @@ describe('Stepper at its bound and disabled frame', () => {
     );
     // The dividers inside the frame are dashed with it, matching the unit select beside a duration.
     expect(css).toMatch(
-      /\.cinder-input-group:has\(> \.cinder-number-input__input:disabled\) \.cinder-number-input__stepper \{\s*border-inline-start-style: dashed;/,
-    );
-  });
-});
-
-describe('Stepper corner', () => {
-  // Loupe audit round three, 2026-12-16: the round-two disabled fill is a square box on the last
-  // stepper, so it painted over the group's rounded right corner and broke the edge of the field.
-  // The increment stepper takes the group's radius less its border. Layout does not resolve here,
-  // so the declaration is read from the stylesheet.
-  test('the increment stepper rounds its outer corners so a fill stays inside the frame', async () => {
-    const css = await Bun.file(new URL('./number-input.css', import.meta.url)).text();
-    const rule = css.match(/\.cinder-number-input__stepper--increment \{[^}]*\}/)?.[0] ?? '';
-    expect(rule).toContain(
-      '--_end-radius: calc(var(--cinder-control-radius) - var(--cinder-border-width));',
-    );
-    expect(rule).toContain('--_start-radius: 0;');
-    expect(rule).toContain(
-      'border-radius: var(--_start-radius) var(--_end-radius) var(--_end-radius) var(--_start-radius);',
-    );
-    // Bun lowers logical corner radii to `:lang()` selectors, so the right-to-left corners are the
-    // physical values swapped under `[dir='rtl']`.
-    expect(css).toMatch(
-      /stepper--increment:where\(\s*:is\(\[dir='rtl'\], \[dir='rtl'\] \*\)[^{]*\) \{\s*border-radius: var\(--_end-radius\) var\(--_start-radius\)/,
+      /\.cinder-input-group:has\(> \.cinder-number-input__input:disabled\) \.cinder-number-input__steppers \{\s*border-inline-start-style: dashed;/,
     );
   });
 });

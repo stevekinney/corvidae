@@ -980,12 +980,6 @@ describe('filled controls paint a gap before the ring (COR-1498)', () => {
       selector: '.cinder-selection-popover__submit:focus-visible',
       expected: FILLED_BOX_SHADOW,
     },
-    {
-      name: 'FileUpload browse button',
-      source: css('../components/file-upload/file-upload.css'),
-      selector: '.cinder-file-upload__button:focus-visible',
-      expected: FILLED_BOX_SHADOW,
-    },
   ];
 
   for (const { name, source, selector, expected } of cases) {

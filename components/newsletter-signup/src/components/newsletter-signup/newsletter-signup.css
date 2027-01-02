@@ -64,6 +64,25 @@
     gap: var(--cinder-space-2);
   }
 
+  .cinder-newsletter-signup[data-cinder-layout='inline'] .cinder-newsletter-signup__form {
+    flex-wrap: nowrap;
+    gap: 0;
+  }
+
+  .cinder-newsletter-signup[data-cinder-layout='inline']
+    .cinder-newsletter-signup__field
+    .cinder-input {
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
+  }
+
+  .cinder-newsletter-signup[data-cinder-layout='inline']
+    .cinder-newsletter-signup__form
+    > .cinder-button {
+    border-start-start-radius: 0;
+    border-end-start-radius: 0;
+  }
+
   /* A stacked button sits under the field and starts where it does. */
   .cinder-newsletter-signup[data-cinder-layout='stacked'] .cinder-newsletter-signup__form {
     align-items: flex-start;

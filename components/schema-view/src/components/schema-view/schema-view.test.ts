@@ -354,7 +354,7 @@ describe('SchemaView', () => {
     const label = requiredInstance(field.querySelector('.cinder-schema-view__label'), HTMLElement);
     expect(label.title).toBe(label.textContent);
     expect(label.textContent?.length).toBeGreaterThan(40);
-    // The asterisk ends the label's own text flow, so a long label never strands it on the first line.
+    // The dot ends the label's own text flow, so a long label never strands it on the first line.
     expect(label.lastElementChild?.getAttribute('aria-label')).toBe('Required');
     const css = readFileSync(new URL('./schema-view.css', import.meta.url), 'utf8');
     const labelRule = /\.cinder-schema-view__label\s*\{([^}]*)\}/s.exec(css)?.[1] ?? '';
@@ -362,7 +362,7 @@ describe('SchemaView', () => {
     expect(labelRule).not.toContain('text-overflow');
   });
 
-  test('the table carries a key to the required asterisk, and a table with no required field has none', () => {
+  test('the table carries a key to the required dot, and a table with no required field has none', () => {
     const { container } = render(SchemaView, { schema: longValuesSchema });
     expect(container.querySelector('.cinder-schema-view__legend')?.textContent?.trim()).toBe(
       'Required',
@@ -616,7 +616,7 @@ describe('SchemaView on a tool page', () => {
 });
 
 describe('SchemaView required marker flow', () => {
-  test('the asterisk sits inside the label, so a wrapped name keeps it after the last word', () => {
+  test('the dot sits inside the label, so a wrapped name keeps it after the last word', () => {
     const { container } = render(SchemaView, {
       schema: {
         type: 'object',

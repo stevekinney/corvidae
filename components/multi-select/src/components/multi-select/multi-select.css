@@ -141,20 +141,20 @@
   }
 
   .cinder-multi-select__summary {
+    position: relative;
     display: flex;
     flex: 1 1 auto;
     min-width: 0;
     font-size: max(var(--cinder-text-sm), var(--_cinder-field-text-floor));
+    white-space: nowrap;
   }
 
-  /* The first label gives way to an ellipsis; the "+N" after it keeps its room. */
-  .cinder-multi-select__summary-text {
-    min-inline-size: 0;
-  }
-
-  .cinder-multi-select__summary-count {
-    flex: none;
-    color: var(--cinder-text-muted);
+  .cinder-multi-select__summary-measure {
+    position: absolute;
+    inline-size: max-content;
+    visibility: hidden;
+    white-space: nowrap;
+    font-size: max(var(--cinder-text-sm), var(--_cinder-field-text-floor));
   }
 
   /* Laid out in the control's cell, one 4px icon gap before the chevron. A fine pointer hits its

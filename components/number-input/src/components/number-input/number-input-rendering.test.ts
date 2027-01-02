@@ -22,11 +22,11 @@ test('renders a custom adornment before the steppers', () => {
 });
 
 describe('NumberInput unit and stepper order', () => {
-  test('orders the steppers minus then plus', () => {
+  test('orders the stacked steppers increment then decrement', () => {
     const { container } = render(NumberInput, { props: { id: 'n', value: 2 } });
     const steppers = [...container.querySelectorAll('.cinder-number-input__stepper')];
 
-    expect(steppers).toEqual([getDecrement(container), getIncrement(container)]);
+    expect(steppers).toEqual([getIncrement(container), getDecrement(container)]);
   });
 
   test('places the unit right after the number, before the steppers, with the number set against it', async () => {
@@ -36,7 +36,7 @@ describe('NumberInput unit and stepper order', () => {
     });
     const adornment = container.querySelector('.cinder-number-input__adornment');
 
-    expect(adornment?.nextElementSibling).toBe(getDecrement(container));
+    expect(adornment?.nextElementSibling).toBe(getDecrement(container).parentElement);
     expect(adornment?.parentElement?.previousElementSibling).toBe(getInput(container));
     // One alignment for every NumberInput: no end-aligned number remains, and a unit's text area
     // is sized to its value so the unit follows the digits.
@@ -85,7 +85,7 @@ describe('NumberInput basics', () => {
       /\.cinder-input-group:has\(> \.cinder-number-input__input\)\s*> \.cinder-input-group__trailing\s*\{[^}]*gap:\s*0;[^}]*padding-inline:\s*0;/,
     );
     expect(css).toMatch(
-      /\.cinder-number-input\[data-invalid\]\s+\.cinder-number-input__stepper\s*\{[^}]*border-inline-start-color:\s*var\(--cinder-control-border-invalid\);/,
+      /\.cinder-number-input\[data-invalid\]\s+\.cinder-number-input__steppers\s*\{[^}]*border-inline-start-color:\s*var\(--cinder-control-border-invalid\);/,
     );
     expect(css).not.toMatch(
       /\.cinder-input-group:has\(> \.cinder-number-input__input\[aria-invalid='true'\]\)\s*\{/,
@@ -122,13 +122,13 @@ describe('NumberInput basics', () => {
   test('names its own fixed width, so a parent can add it to the text the slot must show', async () => {
     const css = await Bun.file(new URL('./number-input.css', import.meta.url)).text();
 
-    expect(css).toMatch(/--_cinder-number-input-stepper-size:\s*2\.25rem;/);
+    expect(css).toMatch(/--_cinder-number-input-stepper-size:\s*1\.5rem;/);
     expect(css).toMatch(
-      /--_cinder-number-input-chrome:\s*calc\(\s*2\s*\*\s*var\(--_cinder-number-input-stepper-size\)\s*\+\s*2px\s*\+\s*var\(--cinder-space-3\)\s*\+\s*var\(--cinder-space-2\)\s*\);/,
+      /--_cinder-number-input-chrome:\s*calc\(\s*var\(--_cinder-number-input-stepper-size\)\s*\+\s*2px\s*\+\s*var\(--cinder-space-3\)\s*\+\s*var\(--cinder-space-2\)\s*\);/,
     );
     // One figure for the stepper: the painted width and the sum both read it.
     expect(css).toMatch(
-      /\.cinder-number-input__stepper\s*\{[^}]*inline-size:\s*var\(--_cinder-number-input-stepper-size\);/,
+      /\.cinder-number-input__steppers\s*\{[^}]*flex:\s*0 0 var\(--_cinder-number-input-stepper-size\);/,
     );
     expect(css).not.toMatch(/inline-size:\s*2\.25rem/);
   });
@@ -221,8 +221,8 @@ describe('NumberInput basics', () => {
   test('renders Lucide icons for the stepper controls', () => {
     const { container } = render(NumberInput, { props: { id: 'n', value: 2 } });
 
-    expect(getIncrement(container).querySelector('svg.lucide-plus')).not.toBeNull();
-    expect(getDecrement(container).querySelector('svg.lucide-minus')).not.toBeNull();
+    expect(getIncrement(container).querySelector('svg.lucide-chevron-up')).not.toBeNull();
+    expect(getDecrement(container).querySelector('svg.lucide-chevron-down')).not.toBeNull();
     expect(getIncrement(container).textContent?.trim()).toBe('');
     expect(getDecrement(container).textContent?.trim()).toBe('');
   });

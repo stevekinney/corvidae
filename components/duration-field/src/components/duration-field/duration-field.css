@@ -22,7 +22,7 @@
      * label, input and then a description or an error, and bottom alignment would drop the unit to
      * the foot of that column whenever a hint or error is present. */
     align-items: flex-start;
-    gap: var(--cinder-space-2);
+    gap: 0;
   }
 
   /* A visible label sits above the number's input; the unit has none, so it starts one label line
@@ -83,6 +83,17 @@
     --_cinder-painted-height-sm: var(--cinder-control-height-sm);
     --_cinder-painted-height-md: var(--cinder-control-height-md);
     --_cinder-painted-height-lg: var(--cinder-control-height-lg);
+  }
+
+  .cinder-duration-field:not([data-cinder-fixed-unit]) .cinder-number-input {
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
+  }
+
+  .cinder-duration-field:not([data-cinder-fixed-unit]) .cinder-select {
+    border-start-start-radius: 0;
+    border-end-start-radius: 0;
+    margin-inline-start: -1px;
   }
 
   .cinder-duration-field[data-cinder-fixed-unit] {

@@ -59,6 +59,22 @@ describe('DurationField', () => {
     expect(unitOf(container).value).toBe('s');
   });
 
+  test('changing units keeps the duration and submits the displayed number and unit', async () => {
+    const onValueChange = mock();
+    const { container } = render(DurationField, {
+      props: { id: 'timeout', name: 'timeout', value: 90_000, onValueChange },
+    });
+    const form = document.createElement('form');
+    form.append(container);
+    document.body.append(form);
+    await fireEvent.change(unitOf(container), { target: { value: 'min' } });
+    expect(numberOf(container).value).toBe('1.5');
+    expect(onValueChange).not.toHaveBeenCalled();
+    const submitted = new FormData(form);
+    expect(submitted.get('timeout')).toBe('1.5');
+    expect(submitted.get('timeout.unit')).toBe('min');
+  });
+
   test('reports milliseconds when the number or the unit changes', async () => {
     const onValueChange = mock();
     const { container } = render(DurationField, {

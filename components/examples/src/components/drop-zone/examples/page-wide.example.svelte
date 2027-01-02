@@ -1,7 +1,7 @@
 <script lang="ts" module>
   export const title = 'Page-wide drop and paste';
   export const description =
-    'Drag image files over the window to see the overlay, drop them anywhere, or paste a copied image. Dragging needs a pointer, so a Browse button beside the zone picks files by keyboard. Only the images the accept filter allows reach onFilesAccepted, and onReject names the rest.';
+    'DropZone listens for drops and paste across the page. FileUpload adds a picker and can also manage a file list.';
 </script>
 
 <script lang="ts">
@@ -32,15 +32,17 @@
   onReject={(rejected) => (problems = rejected.map((entry) => createEntry(entry.message)))}
 />
 
-<FileUpload
-  id={`${uid}-images`}
-  variant="button"
-  accept="image/*"
-  multiple
-  browseLabel="Browse images"
-  summary="Or drop or paste an image anywhere on this page."
-  onFilesAccepted={addFiles}
-/>
+<div class="page-wide-drop-target">
+  <p>Drop or paste an image anywhere on this page.</p>
+  <FileUpload
+    id={`${uid}-images`}
+    variant="button"
+    accept="image/*"
+    multiple
+    browseLabel="Browse images"
+    onFilesAccepted={addFiles}
+  />
+</div>
 
 {#each problems as problem (problem.id)}
   <p role="alert">{problem.text}</p>
@@ -53,3 +55,15 @@
     {/each}
   </ul>
 {/if}
+
+<style>
+  .page-wide-drop-target {
+    border: var(--cinder-border-width) dashed var(--cinder-border-control);
+    border-radius: var(--cinder-radius-lg);
+    padding: var(--cinder-space-4);
+  }
+
+  .page-wide-drop-target p {
+    margin: 0 0 var(--cinder-space-3);
+  }
+</style>

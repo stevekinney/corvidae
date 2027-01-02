@@ -33,7 +33,7 @@
     id={timeoutId}
     label="Timeout"
     base={30}
-    unit="seconds"
+    formatValue={(value) => `${value} seconds`}
     bind:override={timeoutOverride}
   >
     {#snippet children({ labelledBy, value, setOverride })}
@@ -42,6 +42,7 @@
         aria-labelledby={labelledBy}
         {value}
         min={1}
+        adornment="seconds"
         onValueChange={(next) => next !== null && setOverride(next)}
       />
     {/snippet}
