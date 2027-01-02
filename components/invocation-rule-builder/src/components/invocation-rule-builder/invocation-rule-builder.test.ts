@@ -1523,6 +1523,17 @@ describe('InvocationRuleBuilder', () => {
   });
 
   describe('the editor', () => {
+    test('rule editing starts from a compact summary and returns focus on close', async () => {
+      const { container } = renderKept([makeRule()]);
+      expect(container.querySelector('[data-irb-part]')).toBeNull();
+      const edit = container.querySelector<HTMLElement>('[aria-label="Edit PR Review Rule"]');
+      expect(edit).not.toBeNull();
+      await fireEvent.click(edit!);
+      expect(container.querySelector('[data-irb-part="c1"]')).not.toBeNull();
+      await fireEvent.click(edit!);
+      await waitFor(() => expect(document.activeElement).toBe(edit));
+    });
+
     test('pressing a condition opens its editor, and pressing it again closes it', async () => {
       const { container } = renderBuilder([makeRule()]);
       const part = container.querySelector<HTMLElement>('[data-irb-part="c1"]')!;
