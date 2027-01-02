@@ -6,22 +6,6 @@ Option group headings follow Cinder’s [group label pattern](../../../../core/d
 
 ## Usage
 
-For a narrow picker, use `widthMode="menu"` to let the anchored panel fit its choices. The default `match-anchor` keeps the panel the trigger's width; `content` and `none` use Popover's other width strategies. A picker docks as a sheet on small screens unless `sheetBelow={false}` is set. To compose a name from existing text, pass space-separated IDs in `aria-labelledby`; their order determines the accessible name for either presentation.
-
-```svelte
-<span id="phone-label">Phone</span>
-<span id="country-status">United States</span>
-<div style="inline-size: 6rem;">
-  <Combobox
-    id="country"
-    presentation="picker"
-    aria-labelledby="phone-label country-status"
-    widthMode="menu"
-    options={countries}
-  />
-</div>
-```
-
 ```svelte
 <script lang="ts">
   import { Combobox } from '@lostgradient/cinder';
@@ -40,6 +24,27 @@ For a narrow picker, use `widthMode="menu"` to let the anchored panel fit its ch
     {options}
     value="pro"
     disabled
+  />
+</div>
+```
+
+For a narrow picker, use `widthMode="menu"` to let the anchored panel fit its choices. The default `match-anchor` keeps the panel the trigger's width; `content` and `none` use Popover's other width strategies. A picker docks as a sheet on small screens unless `sheetBelow={false}` is set. To compose a name from existing text, pass space-separated IDs in `aria-labelledby`; their order determines the accessible name for either presentation.
+
+```svelte
+<script lang="ts">
+  import { Combobox } from '@lostgradient/cinder';
+  const countries = [{ value: 'us', label: 'United States of America', meta: '+1' }];
+</script>
+
+<span id="phone-label">Phone</span>
+<span id="country-status">United States</span>
+<div style="inline-size: 6rem;">
+  <Combobox
+    id="country"
+    presentation="picker"
+    aria-labelledby="phone-label country-status"
+    widthMode="menu"
+    options={countries}
   />
 </div>
 ```

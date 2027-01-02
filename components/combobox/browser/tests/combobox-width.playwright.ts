@@ -1,9 +1,10 @@
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test } from '@playwright/test';
 
 for (const width of [375, 1426]) {
   test(`compact anchored panels fit at ${width}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await page.goto(`${fixtureRoute('combobox')}&width=1`);
 
     for (const id of ['width-input', 'width-default']) {
