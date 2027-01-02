@@ -35,6 +35,51 @@ async function expectActiveCell(page: Page, rowIndex: number, columnIndex: numbe
 }
 
 test.describe('DataGrid selection keyboard behavior', () => {
+  test('drag and shift-click select cells without selecting browser text', async ({
+    componentPage,
+  }) => {
+    const page = await componentPage.open({
+      entry: getEntry('data-grid'),
+      theme: lightTheme,
+      viewport: desktopViewport,
+      fixtureName: 'assertion',
+    });
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: {
+          writeText: (text: string) => {
+            Reflect.set(window, '__cinderDataGridCopiedText', text);
+            return Promise.resolve();
+          },
+        },
+      });
+    });
+    const first = cellAt(page, 0, 0);
+    const last = cellAt(page, 1, 1);
+    const start = (await first.boundingBox())!;
+    const end = (await last.boundingBox())!;
+    await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(end.x + end.width / 2, end.y + end.height / 2, { steps: 5 });
+    await page.mouse.up();
+    await expect(
+      page.locator(`${ordersExample} [role="gridcell"][aria-selected="true"]`),
+    ).toHaveCount(4);
+    expect(await page.evaluate(() => window.getSelection()?.toString())).toBe('');
+    await page.keyboard.press('Control+C');
+    await expect
+      .poll(() => page.evaluate(() => Reflect.get(window, '__cinderDataGridCopiedText')))
+      .toBe('ORD-1001\tAda Lovelace\nORD-1002\tGrace Hopper');
+    await expect(page.locator(`${ordersExample} [role="status"]`)).toHaveText('Copied 4 cells');
+    await first.click();
+    await last.click({ modifiers: ['Shift'] });
+    expect(await page.evaluate(() => window.getSelection()?.toString())).toBe('');
+    await page.keyboard.press('Control+C');
+    await expect
+      .poll(() => page.evaluate(() => Reflect.get(window, '__cinderDataGridCopiedText')))
+      .toBe('ORD-1001\tAda Lovelace\nORD-1002\tGrace Hopper');
+  });
   test('supports range selection, spreadsheet navigation, copy, and axe-clean selected state', async ({
     componentPage,
   }) => {
