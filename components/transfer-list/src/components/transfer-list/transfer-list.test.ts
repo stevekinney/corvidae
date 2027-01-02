@@ -6,7 +6,8 @@ import type { TransferListItem } from './transfer-list.types.ts';
 
 setupHappyDom();
 
-const { cleanup, fireEvent, render, screen, within } = await import('@testing-library/svelte');
+const { cleanup, fireEvent, render, screen, waitFor, within } =
+  await import('@testing-library/svelte');
 const { default: TransferList } = await import('./transfer-list.svelte');
 const { default: TransferListFixture } = await import('./transfer-list.fixture.svelte');
 
@@ -170,7 +171,9 @@ describe('TransferList', () => {
     expect(onValueChange).toHaveBeenLastCalledWith(['admin', 'read', 'write']);
     await fireEvent.keyDown(list, { key: 'ArrowUp', shiftKey: true });
     expect(onValueChange).toHaveBeenLastCalledWith(['admin', 'read']);
-    expect(screen.getByRole('alert').textContent).toContain('2 items selected');
+    await waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toContain('2 items selected'),
+    );
     expect(onValueChange).toHaveBeenCalledTimes(3);
   });
 
