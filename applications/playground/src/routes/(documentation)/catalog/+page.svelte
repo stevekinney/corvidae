@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Link } from '@lostgradient/cinder';
   import type { SidebarDocumentData } from '../../../native-document-data.ts';
   import {
     catalogComponentHref,
@@ -41,9 +42,9 @@
                   {#each family.options.length > 0 ? family.options : family.components as component (component.id)}
                     <div>
                       <dt>
-                        <a href={catalogComponentHref(component.id)}>
+                        <Link href={catalogComponentHref(component.id)}>
                           {catalogComponentLabel(component)}
-                        </a>
+                        </Link>
                       </dt>
                       <dd>{component.description}</dd>
                     </div>
@@ -81,6 +82,11 @@
     padding: 0;
     margin-block: var(--cinder-space-1) 0;
     list-style: none;
+  }
+
+  .catalog-categories a {
+    color: var(--cinder-accent-text);
+    text-underline-offset: 0.15em;
   }
 
   .catalog-category {

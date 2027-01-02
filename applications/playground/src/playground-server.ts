@@ -77,7 +77,7 @@ import {
   setManifestCache,
   setManifestPromise,
 } from './manifest-cache.ts';
-import type { ComponentDocumentData, DocumentServices } from './native-document-data.ts';
+import type { ComponentDocumentData } from './native-document-data.ts';
 import { createNativeDocuments, loopbackOrigins } from './native-documents.ts';
 import { PLAYGROUND_ROOT, PLAYGROUND_TEMP_ROOT, REPOSITORY_ROOT } from './playground-paths.ts';
 import { createHttpServerOnAvailablePort, resolvePreferredPort } from './port-scanner.ts';
@@ -1041,17 +1041,7 @@ const documentServices = {
     fixtureBundle: handleFixtureBundleRoute,
     themeWorker: handleThemeBuilderBundleRoute,
   },
-} satisfies Omit<
-  DocumentServices,
-  | 'loadLanding'
-  | 'loadGuide'
-  | 'loadMcpServer'
-  | 'loadTypography'
-  | 'liveReload'
-  | 'liveRevision'
-  | 'exampleVersions'
-  | 'documentedComponents'
->;
+} satisfies Parameters<typeof createNativeDocuments>[0];
 // The server scans for a free port, so the addresses follow the one it bound.
 let listeningPort = PORT;
 const nativeDocuments = createNativeDocuments(documentServices, false, () =>

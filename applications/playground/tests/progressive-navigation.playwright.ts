@@ -6,7 +6,7 @@
  * hydration, history and scroll, focus and announcement, the native fallback, and the guard
  * that keeps a superseded navigation from touching the page.
  */
-import { expect, test, type Page, type Request, type Route } from '@playwright/test';
+import { expect, test, type Locator, type Page, type Request, type Route } from '@playwright/test';
 
 const WARMED_DOCUMENTS = ['/', '/page/button', '/page/chat', '/page/alert'];
 
@@ -41,6 +41,15 @@ async function sidebarLink(page: Page, name: string) {
     await family.locator('summary').click();
   }
   return link;
+}
+
+async function clickSidebarLink(
+  page: Page,
+  name: string,
+  options?: Parameters<Locator['click']>[0],
+) {
+  const link = await sidebarLink(page, name);
+  await link.click(options);
 }
 
 /** True for the `fetch` the navigator makes, false for a real document navigation. */
@@ -159,7 +168,7 @@ test.describe('in-page navigation', () => {
     await hydratedHeading(page, 'Button');
     await markDocument(page);
 
-    await (await sidebarLink(page, 'chat')).click();
+    await clickSidebarLink(page, 'chat');
 
     await expect(page).toHaveURL(/\/page\/chat$/);
     await hydratedHeading(page, 'Chat');
@@ -175,7 +184,7 @@ test.describe('in-page navigation', () => {
   test('the new page hydrates and its interactive controls work', async ({ page }) => {
     await page.goto('/page/button');
     await hydratedHeading(page, 'Button');
-    await (await sidebarLink(page, 'alert')).click();
+    await clickSidebarLink(page, 'alert');
     await hydratedHeading(page, 'Alert');
     await expect(page.locator('#app[data-playground-controls-hydrated]')).toHaveCount(1);
     // Component search is live Svelte on the new page.
@@ -199,7 +208,8 @@ test.describe('in-page navigation', () => {
   }) => {
     await page.goto('/page/tooltip');
     await hydratedHeading(page, 'Tooltip');
-    await (await sidebarLink(page, 'tooltip')).focus();
+    const tooltipLink = await sidebarLink(page, 'tooltip');
+    await tooltipLink.focus();
     for (let step = 0; step < 25; step += 1) {
       await page.keyboard.press('Shift+Tab');
       const overlap = await page.evaluate(() => {
@@ -223,12 +233,12 @@ test.describe('in-page navigation', () => {
     await expect(page.locator('nav.dx-nav')).toHaveCSS('position', 'fixed');
     expect(await liveStylesheetHrefs(page)).not.toEqual(expect.arrayContaining(chatOnlyPaths));
 
-    await (await sidebarLink(page, 'chat')).click();
+    await clickSidebarLink(page, 'chat');
     await hydratedHeading(page, 'Chat');
     await expect(page.locator('nav.dx-nav')).toHaveCSS('position', 'fixed');
     expect(await liveStylesheetHrefs(page)).toEqual(expect.arrayContaining(chatOnlyPaths));
 
-    await (await sidebarLink(page, 'button')).click();
+    await clickSidebarLink(page, 'button');
     await hydratedHeading(page, 'Button');
     const afterReturn = await liveStylesheetHrefs(page);
     for (const href of chatOnlyPaths) expect(afterReturn).not.toContain(href);
@@ -244,7 +254,7 @@ test.describe('in-page navigation', () => {
     const scrolled = await page.evaluate(() => window.scrollY);
     expect(scrolled).toBeGreaterThan(0);
 
-    await (await sidebarLink(page, 'chat')).click();
+    await clickSidebarLink(page, 'chat');
     await hydratedHeading(page, 'Chat');
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
 
@@ -265,7 +275,7 @@ test.describe('in-page navigation', () => {
     await page.goto('/page/button');
     await hydratedHeading(page, 'Button');
 
-    await (await sidebarLink(page, 'chat')).click();
+    await clickSidebarLink(page, 'chat');
     await hydratedHeading(page, 'Chat');
 
     await expect(page.locator('#app h1').first()).toBeFocused();
@@ -283,18 +293,18 @@ test.describe('in-page navigation', () => {
 
     await page.goto('/page/button');
     await hydratedHeading(page, 'Button');
-    await (await sidebarLink(page, 'alert')).click();
+    await clickSidebarLink(page, 'alert');
     await hydratedHeading(page, 'Alert');
-    await (await sidebarLink(page, 'button')).click();
+    await clickSidebarLink(page, 'button');
     await hydratedHeading(page, 'Button');
     // One full cycle has run, so every module-level listener (the navigator's, the first
     // evaluation's) is registered. A leak would add listeners on every further cycle.
     const afterFirstCycle = await liveListeners();
 
     for (let cycle = 0; cycle < 3; cycle += 1) {
-      await (await sidebarLink(page, 'alert')).click();
+      await clickSidebarLink(page, 'alert');
       await hydratedHeading(page, 'Alert');
-      await (await sidebarLink(page, 'button')).click();
+      await clickSidebarLink(page, 'button');
       await hydratedHeading(page, 'Button');
     }
 
@@ -352,7 +362,7 @@ test.describe('native fallback', () => {
       else await route.continue();
     });
 
-    await (await sidebarLink(page, 'chat')).click();
+    await clickSidebarLink(page, 'chat');
 
     await expect(page).toHaveURL(/\/page\/chat$/);
     await hydratedHeading(page, 'Chat');
@@ -371,7 +381,7 @@ test.describe('native fallback', () => {
       } else await route.continue();
     });
 
-    await (await sidebarLink(page, 'chat')).click();
+    await clickSidebarLink(page, 'chat');
 
     await expect(page).toHaveURL(/\/page\/chat$/);
     await hydratedHeading(page, 'Chat');
@@ -394,7 +404,7 @@ test.describe('native fallback', () => {
       } else await route.continue();
     });
 
-    await (await sidebarLink(page, 'chat')).click();
+    await clickSidebarLink(page, 'chat');
 
     await expect(page).toHaveURL(/\/page\/chat$/);
     await hydratedHeading(page, 'Chat');
@@ -420,13 +430,13 @@ test.describe('native fallback', () => {
         (window as unknown as Record<string, boolean[]>)['__claimedClicks']!.slice(),
       );
 
-    await (await sidebarLink(page, 'chat')).click({ modifiers: ['ControlOrMeta'] });
-    await (await sidebarLink(page, 'chat')).click({ modifiers: ['Shift'] });
-    await (await sidebarLink(page, 'chat')).click({ modifiers: ['Alt'] });
+    await clickSidebarLink(page, 'chat', { modifiers: ['ControlOrMeta'] });
+    await clickSidebarLink(page, 'chat', { modifiers: ['Shift'] });
+    await clickSidebarLink(page, 'chat', { modifiers: ['Alt'] });
     expect(await readClaims()).toEqual([false, false, false]);
 
     // A middle click is an auxclick, which the navigator does not listen to.
-    await (await sidebarLink(page, 'chat')).click({ button: 'middle' });
+    await clickSidebarLink(page, 'chat', { button: 'middle' });
     expect(await readClaims()).toHaveLength(3);
 
     await expect(page).toHaveURL(/\/page\/button$/);
@@ -434,7 +444,7 @@ test.describe('native fallback', () => {
     expect(await documentSurvived(page)).toBe(true);
 
     // The same link without a modifier is claimed, which is what the checks above rule out.
-    await (await sidebarLink(page, 'chat')).click();
+    await clickSidebarLink(page, 'chat');
     await hydratedHeading(page, 'Chat');
     const claims = await readClaims();
     expect(claims.at(-1)).toBe(true);
@@ -449,7 +459,7 @@ test.describe('native fallback', () => {
       link?.setAttribute('target', '_blank');
     });
     const opened = page.context().waitForEvent('page');
-    await (await sidebarLink(page, 'chat')).click();
+    await clickSidebarLink(page, 'chat');
     const popup = await opened;
     await popup.close();
     await expect(page).toHaveURL(/\/page\/button$/);
@@ -484,9 +494,9 @@ test.describe('overlapping navigations', () => {
       (request) => new URL(request.url()).pathname === '/page/chat',
     );
 
-    await (await sidebarLink(page, 'chat')).click();
+    await clickSidebarLink(page, 'chat');
     await chatFetch;
-    await (await sidebarLink(page, 'alert')).click();
+    await clickSidebarLink(page, 'alert');
 
     await expect(page).toHaveURL(/\/page\/alert$/);
     await hydratedHeading(page, 'Alert');
@@ -513,7 +523,7 @@ test.describe('overlapping navigations', () => {
   test('a Back and Forward before the pending page responds never commits it', async ({ page }) => {
     await page.goto('/page/button');
     await hydratedHeading(page, 'Button');
-    await (await sidebarLink(page, 'chat')).click();
+    await clickSidebarLink(page, 'chat');
     await hydratedHeading(page, 'Chat');
     await markDocument(page);
     const titlesSeen: string[] = [];

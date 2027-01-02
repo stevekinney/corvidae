@@ -29,9 +29,9 @@ export const catalogSections = (catalog as CatalogCategory[]).map(({ title, grou
   title,
   group,
   id: slug(title),
-  families: families.map(({ title, components }) => ({
-    title,
-    id: slug(title),
+  families: families.map(({ title: familyTitle, components }) => ({
+    title: familyTitle,
+    id: slug(familyTitle),
     options: components.filter((component) => component.parent === undefined),
     components,
   })),
@@ -90,9 +90,9 @@ export function catalogNavigation(inventory: readonly string[]) {
       families: families
         .map((family) => ({
           ...family,
-          options: family.options.filter(({ id }) => available.has(id)),
+          options: family.options.filter((component) => available.has(component.id)),
         }))
-        .filter((family) => family.components.some(({ id }) => searchable.has(id))),
+        .filter((family) => family.components.some((component) => searchable.has(component.id))),
     }))
     .filter((section) => section.families.length > 0);
 }

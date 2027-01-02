@@ -13,6 +13,7 @@
     CopyButton,
     Input,
     Kbd,
+    Link,
     Segment,
     SegmentedControl,
     Select,
@@ -1823,15 +1824,15 @@
                   <h2 class="dx-section__title">Related</h2>
                   {#if activeCatalogEntry !== undefined}
                     <p>
-                      <a href={catalogFamilyHref(activeCatalogEntry.family)}
-                        >Compare {activeCatalogEntry.family.title.toLowerCase()}</a
+                      <Link href={catalogFamilyHref(activeCatalogEntry.family)}
+                        >Compare {activeCatalogEntry.family.title.toLowerCase()}</Link
                       >
                     </p>
                     {#if activeCatalogEntry.component.parent !== undefined}
                       <p>
-                        <a href={catalogComponentHref(activeCatalogEntry.component.parent)}>
+                        <Link href={catalogComponentHref(activeCatalogEntry.component.parent)}>
                           See {componentLabel(activeCatalogEntry.component.parent)} composition
-                        </a>
+                        </Link>
                       </p>
                     {/if}
                   {/if}
@@ -2083,7 +2084,7 @@
       {#if part.inline}
         <code>{part.reference ?? catalogComponentLabel(part)}</code>
       {:else}
-        <a href={catalogComponentHref(part.id)}>{catalogComponentLabel(part)}</a>
+        <Link href={catalogComponentHref(part.id)}>{catalogComponentLabel(part)}</Link>
       {/if}
     </dt>
     <dd>

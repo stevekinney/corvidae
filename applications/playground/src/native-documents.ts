@@ -63,18 +63,7 @@ async function loadSidebar() {
 }
 
 export function createNativeDocuments(
-  services: Omit<
-    DocumentServices,
-    | 'loadLanding'
-    | 'loadCatalog'
-    | 'loadGuide'
-    | 'loadMcpServer'
-    | 'loadTypography'
-    | 'liveReload'
-    | 'liveRevision'
-    | 'exampleVersions'
-    | 'documentedComponents'
-  >,
+  services: Pick<DocumentServices, 'endpoints' | 'renderFixture' | 'loadComponent'>,
   prerendering = false,
   /**
    * Every address the documents answer at, the first being where any other is redirected to. A
