@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
+import { localDefinitions } from './json-schema-editor-references.ts';
 import { createEditorState } from './json-schema-editor-state.svelte.ts';
 import type { JsonSchemaEditorChangeEvent, JsonSchemaValue } from './json-schema-editor-types.ts';
 
@@ -180,6 +181,21 @@ describe('createEditorState — form commits', () => {
 });
 
 describe('createEditorState — undo / redo / revert', () => {
+  test('undo and redo preserve an escaped local reference', () => {
+    const original: JsonSchemaValue = {
+      type: 'object',
+      properties: { item: { type: 'string' } },
+      $defs: { 'a/b~c': { type: 'string' } },
+    };
+    const state = createEditorState({ schema: original });
+    const pointer = localDefinitions(original)[0]!.value;
+    const changed = { ...original, properties: { item: { $ref: pointer } } };
+    state.commitFromForm(changed, { label: 'edit reference' });
+    state.undo();
+    expect(state.committedSchema).toEqual(original);
+    state.redo();
+    expect(state.committedSchema).toEqual(changed);
+  });
   test('synchronise replaces the committed schema without changing the initial baseline', () => {
     const state = createEditorState({ schema: { type: 'string' } });
 

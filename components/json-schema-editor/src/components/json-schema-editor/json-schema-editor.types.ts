@@ -122,3 +122,30 @@ export type JsonSchemaEditorReadonlyProps = Omit<
 };
 
 export type JsonSchemaEditorProps = JsonSchemaEditorEditableProps | JsonSchemaEditorReadonlyProps;
+
+/** Component-specific props for the generated public schema and documentation. */
+export type JsonSchemaEditorSchemaProps = Omit<JsonSchemaEditorCommonProps, 'id'> & {
+  /** Required for editing and optional for the read-only projection. */
+  id?: string;
+  /**
+   * Schema to edit or display. Read-only mode also accepts absent and non-object values.
+   * @schemaPermissive
+   */
+  schema?: unknown;
+  /** Initial schema for an uncontrolled editor. */
+  defaultSchema?: JsonSchemaValue | string;
+  /** Observe an accepted schema change. */
+  onSchemaChange?: (event: JsonSchemaEditorChangeEvent) => void;
+  /** Maximum number of nested levels projected in read-only mode. */
+  maxDepth?: number;
+  /** Label for the raw schema document in read-only mode. */
+  rawLabel?: string;
+  /** Present read-only fields as a table or unframed rows. */
+  layout?: 'table' | 'rows';
+  /** Placement of the raw document in read-only mode. */
+  raw?: 'collapsed' | 'beside' | 'none';
+  /** Label shown when the read-only schema has no fields. */
+  emptyLabel?: string;
+  /** Optional note below the read-only fields. */
+  caption?: string;
+};

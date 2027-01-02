@@ -638,7 +638,7 @@ describe('SchemaView on a tool page', () => {
       readonly: true,
       schema: '{"type":"object","properties":{"city":{"type":"string"}}}',
     });
-    expect(getByText('city')).not.toBeNull();
+    expect(getByText('City')).not.toBeNull();
   });
   test('the tool input is the shared grid: a required Search text and an optional Limit', () => {
     const { container } = render(SchemaView, {

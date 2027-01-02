@@ -182,6 +182,32 @@ describe('JsonSchemaEditor — Diff tab source contract', () => {
 describe('JsonSchemaEditor — Diff tab Badge indicator', () => {
   afterEach(() => cleanup());
 
+  test('opens on the fields table and keeps only the nested selected editor open', async () => {
+    render(JsonSchemaEditorImplementation, {
+      props: {
+        id: 'fields-first',
+        schema: {
+          type: 'object',
+          properties: {
+            account: { type: 'object', properties: { name: { type: 'string' } } },
+            active: { type: 'boolean' },
+          },
+        },
+      },
+    });
+
+    expect(screen.getByRole('tab', { name: 'Fields' }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('table', { name: 'Schema properties' })).not.toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'Title' })).toBeNull();
+    await fireEvent.click(screen.getByRole('button', { name: 'Expand account property' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Expand name property' }));
+    expect(screen.getAllByRole('textbox', { name: 'Name', exact: true })).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Edit account property' })).not.toBeNull();
+    await fireEvent.click(screen.getByRole('button', { name: 'Expand active property' }));
+    expect(screen.getAllByRole('textbox', { name: 'Name', exact: true })).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Edit account property' })).toBeNull();
+  });
+
   /** Wait a macrotask so debounced state work and Svelte effects settle. */
   function flushEffects(): Promise<void> {
     return new Promise<void>((resolve) => setTimeout(resolve, 0));

@@ -47,6 +47,7 @@
   import type { EnumDraft } from './enum-editor.svelte';
   import FormView from './form-view.svelte';
   import { createEditorState } from './json-schema-editor-state.svelte.ts';
+  import { localDefinitions } from './json-schema-editor-references.ts';
   import JsonSchemaToolbar from './json-schema-toolbar.svelte';
   import type { JsonSchemaEditorEditableProps } from './json-schema-editor.types.ts';
   import { normaliseSchemaInput } from './json-schema-validator.ts';
@@ -107,18 +108,7 @@
   let enumDrafts = $state<Record<string, Record<number, EnumDraft>>>({});
   let enumDraftHistoryRevision = $state(0);
   const editorState = createEditorState(stateOptions);
-  const definitions = $derived.by(() => {
-    const schema = editorState.committedSchema;
-    if (typeof schema !== 'object' || schema === null) return [];
-    return (['$defs', 'definitions'] as const).flatMap((keyword) => {
-      const entries = schema[keyword];
-      if (typeof entries !== 'object' || entries === null || Array.isArray(entries)) return [];
-      return Object.keys(entries).map((name) => ({
-        label: name,
-        value: `#/${keyword}/${encodeURIComponent(name.replaceAll('~', '~0').replaceAll('/', '~1'))}`,
-      }));
-    });
-  });
+  const definitions = $derived(localDefinitions(editorState.committedSchema));
   setContext('json-schema-editor-definitions', () => definitions);
   let selectedField = $state<string | undefined>();
   setContext('json-schema-editor-selection', {
@@ -140,7 +130,9 @@
       committed !== null &&
       !Array.isArray(committed) &&
       (committed.type === 'object' ||
-        (committed.type === undefined && committed.properties !== undefined))
+        (variant === 'document' &&
+          committed.type === undefined &&
+          committed.properties !== undefined))
       ? committed
       : undefined;
   });

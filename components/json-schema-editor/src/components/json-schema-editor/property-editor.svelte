@@ -45,6 +45,7 @@
   import Input from '@lostgradient/input/components/input/input.svelte';
 
   import { reconcileCompositionBranchKeys } from './composition-branch-keys.ts';
+  import { matchesLocalDefinition } from './json-schema-editor-references.ts';
   import {
     buildEnumPatch,
     detectEnumSource,
@@ -704,10 +705,7 @@
             value={objectValue.$ref}
             options={referenceOptions}
             customValueAllowed
-            filter={(option, query) =>
-              `${option.label} ${option.value}`
-                .toLocaleLowerCase()
-                .includes(query.toLocaleLowerCase())}
+            filter={matchesLocalDefinition}
             disabled={readonly}
             onValueChange={(next) => patch({ $ref: next }, { label: 'edit reference' })}
           />
