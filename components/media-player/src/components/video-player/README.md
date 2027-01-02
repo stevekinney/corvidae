@@ -45,8 +45,8 @@ The seek slider spans the player. Playback controls sit at the start of the row 
 | `poster` | `string` | no | — | Image shown before playback starts. |
 | `posterTime` | `number` | no | — | Second of the video to show before playback starts, once its length is known, so the first frame is not blank. It moves only what is shown: `currentTime`, the seek track, and the first play still start from `currentTime`. Ignored when `poster` is set. A negative, `NaN` or infinite value is ignored too: the player does not seek. A value past the end of the video shows the last frame. |
 | `src` | `string` | yes | — | Media source. Only `https:`, `http:`, and `blob:` URLs load; any other scheme renders the unavailable state. |
-| `tracks` | `VideoPlayerTrack[]` | no | — | Native WebVTT caption and subtitle tracks. Only the first default is selected. |
 | `actions` | `(opaque)` | no | — | Content drawn last in the controls row, given the current position. Not expressible in JSON Schema; see the component types for the signature. |
+| `tracks` | `(opaque)` | no | — | Native WebVTT caption and subtitle tracks. Only the first default is selected. Not expressible in JSON Schema; see the component types for the signature. |
 
 <!-- generated:props:end -->
 

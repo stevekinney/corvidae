@@ -58,7 +58,7 @@ The `difference` mode uses the same framing and offset as the wipe. Identical op
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `class` | `string` | no | — | Custom class merged with `.cinder-image-compare`. |
-| `mode` | `"side-by-side"` \| `"wipe"` \| `"difference"` | no | `"side-by-side"` | Shows synchronized panes, a draggable wipe, or a visual difference. |
+| `mode` | `"side-by-side"` \| `"wipe"` \| `"difference"` | no | `"side-by-side"` | `side-by-side` shows the two in panes that scroll together, stacked when the container is narrow. `wipe` overlays them, with `before` shown up to a divider the reader drags. `difference` overlays them with difference blending so unchanged opaque pixels are black. |
 | `position` | `number` | no | `0.5` | The wipe's position, from 0 (all `after`) to 1 (all `before`): the share of the frame's width that shows `before`. Bindable. Values outside 0 to 1 are clamped. |
 | `after` | `(opaque)` | yes | — | The later image: the end pane side by side, the full layer under the wipe. Not expressible in JSON Schema; see the component types for the signature. |
 | `before` | `(opaque)` | yes | — | The earlier image: the start pane side by side, the clipped layer in the wipe. Not expressible in JSON Schema; see the component types for the signature. |
