@@ -6,16 +6,17 @@
 
 <script lang="ts">
   import { Progress, Text } from '@lostgradient/cinder';
+  const uid = $props.id();
 </script>
 
 <div style="display: grid; gap: 0.25rem; max-inline-size: 32rem;">
   <div style="display: flex; justify-content: space-between; gap: 1rem;">
-    <Text variant="caption" id="upload-progress-label">Uploading photo (3 of 5)</Text>
+    <Text variant="caption" id="{uid}-upload-progress-label">Uploading files (3 of 5)</Text>
     <Text variant="caption">60%</Text>
   </div>
   <Progress
     value={60}
-    label="Uploading photo, 60 percent complete"
-    ariaLabelledby="upload-progress-label"
+    label="Uploading files, 60 percent complete"
+    ariaLabelledby="{uid}-upload-progress-label"
   />
 </div>

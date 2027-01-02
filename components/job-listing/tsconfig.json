@@ -1,8 +1,0 @@
-{
-  "extends": "@lostgradient/typescript/browser.json",
-  "compilerOptions": {
-    "types": ["bun"]
-  },
-  "include": ["src", "../../packages/component-tooling/src/test/jest-dom-matchers.d.ts"],
-  "exclude": ["node_modules", "coverage", "fixtures", "**/build/**"]
-}

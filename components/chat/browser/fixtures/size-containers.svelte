@@ -34,7 +34,6 @@
     Hero,
     Inspector,
     InspectorRow,
-    JobListing,
     JsonDiffViewer,
     JsonViewer,
     KanbanBoard,
@@ -170,7 +169,6 @@
     </InspectorRow>
   </Inspector>
 {/snippet}
-{#snippet jobListing()}<JobListing items={[{ id: 'j', title: 'Writer', href: '#' }]} />{/snippet}
 {#snippet jsonDiffViewer()}<JsonDiffViewer before={{ a: 1 }} after={{ a: 2 }} />{/snippet}
 {#snippet jsonViewer()}<JsonViewer value={{ a: 1 }} />{/snippet}
 {#snippet kanbanBoard()}
@@ -284,7 +282,6 @@
   {@render row('grid', grid)}
   {@render row('hero', hero)}
   {@render row('inspector', inspector)}
-  {@render row('job-listing', jobListing)}
   {@render row('json-diff-viewer', jsonDiffViewer)}
   {@render row('json-viewer', jsonViewer)}
   {@render row('kanban-board', kanbanBoard)}

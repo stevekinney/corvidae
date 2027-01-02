@@ -2,6 +2,8 @@
 
 Chronological stream of entries: a plain ordered list for user-facing activity, or an operator-facing append-only log region with follow-latest scrolling.
 
+The operational log example follows new activity in a live region. For a static chronological rail, see the [Timeline vertical example](../../../../timeline/src/components/timeline/README.md).
+
 See the [chronological display boundary decision](https://github.com/stevekinney/cinder/blob/main/docs/decisions/chronological-display-boundaries.md) for the boundary between user-facing activity, static history, and execution state.
 
 ## Usage

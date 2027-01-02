@@ -198,7 +198,7 @@ describe('chat navigation rail mechanics', () => {
     expect(source).toContain('observer.unobserve(row)');
     expect(source).toContain('railMessageIds');
     expect(source).toContain("querySelectorAll<HTMLElement>('[data-message-id]')");
-    expect(source).toContain("!row.closest('.chat-sub-session')");
+    expect(source).toContain("!row.closest('.conversation-transcript')");
     expect(source).toContain('visibleMessageIds.delete(removedId)');
     expect(source).toContain('const activeNow = untrack(() => activeMessageId);');
     expect(source).toContain('const visibleMessageIds = new Set<string>()');

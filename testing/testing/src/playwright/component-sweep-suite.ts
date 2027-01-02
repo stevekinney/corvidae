@@ -8,7 +8,7 @@ import type { ComponentPageFixture } from './component-page-fixture.ts';
 const CHAT_FIXTURE_TIME = new Date('2026-11-24T15:30:00.000Z');
 
 export function capturePageFor(componentPage: ComponentPageFixture, slug: string) {
-  if (slug !== 'chat' && slug !== 'chat-sub-session') return componentPage;
+  if (slug !== 'chat' && slug !== 'conversation-transcript') return componentPage;
   return {
     open: async (args: Parameters<typeof componentPage.open>[0]) => {
       const onPage = args.onPage;

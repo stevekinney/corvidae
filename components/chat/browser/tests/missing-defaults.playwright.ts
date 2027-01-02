@@ -12,7 +12,7 @@ const viewports = [
 ] as const satisfies readonly Viewport[];
 const missingComponents = [
   'chat-navigation-rail',
-  'chat-sub-session',
+  'conversation-transcript',
   'citation',
   'code-location',
   'donut-chart',
@@ -81,7 +81,7 @@ const oracles: Record<(typeof missingComponents)[number], Oracle> = {
       'Review the release checklist',
     );
   },
-  'chat-sub-session': async (page) => {
+  'conversation-transcript': async (page) => {
     await expect(page.getByRole('log', { name: 'Delegated task transcript' })).toContainText(
       'Inspect the delegated task',
     );

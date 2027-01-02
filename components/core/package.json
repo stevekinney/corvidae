@@ -166,7 +166,6 @@
     "@lostgradient/input": "workspace:*",
     "@lostgradient/inspector": "workspace:*",
     "@lostgradient/invocation-rule-builder": "workspace:*",
-    "@lostgradient/job-listing": "workspace:*",
     "@lostgradient/json-diff-viewer": "workspace:*",
     "@lostgradient/json-editor": "workspace:*",
     "@lostgradient/json-schema-editor": "workspace:*",

@@ -1,15 +1,15 @@
-# ChatSubSession
+# ConversationTranscript
 
-Render a reduced, bounded child-session transcript inline without adding another composer or full Chat layout.
+Render a bounded child conversation inside its parent turn without adding another composer or full Chat layout. Set `live` while the child is running; omit it for historical content.
 
 ## Usage
 
 ```svelte
 <script lang="ts">
-  import { ChatSubSession } from '@lostgradient/chat';
+  import { ConversationTranscript } from '@lostgradient/chat';
 </script>
 
-<ChatSubSession conversation={childConversation} live={childSessionRunning} />
+<ConversationTranscript conversation={childConversation} live={childSessionRunning} />
 ```
 
 ## Props

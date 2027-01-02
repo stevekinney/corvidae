@@ -351,7 +351,7 @@ describe('buildComponentDocumentation', () => {
       'chat-conversation-header',
       'chat-conversation-list',
       'chat-navigation-rail',
-      'chat-sub-session',
+      'conversation-transcript',
     ]);
     expect(failures).toEqual([]);
   });

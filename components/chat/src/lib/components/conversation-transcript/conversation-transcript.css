@@ -1,7 +1,7 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
 
 @layer cinder.components {
-  .chat-sub-session {
+  .conversation-transcript {
     --cinder-chat-font-size: 0.8125rem;
     --_cinder-chat-text-4xs: clamp(
       0.625rem,
@@ -28,7 +28,7 @@
     background: var(--cinder-surface-inset);
   }
 
-  .chat-sub-session-heading {
+  .conversation-transcript-heading {
     margin: 0;
     padding: var(--cinder-space-2) var(--cinder-space-3) var(--cinder-space-1);
     color: var(--cinder-text-muted);
@@ -39,23 +39,23 @@
   /* The scroller is the focusable viewport itself and the section clips nothing, so the viewport's
    * focus ring is never cut by an ancestor. The cap holds several messages (a tool call and its
    * result with a reply), so a transcript is not cut to its first two rows. */
-  .chat-sub-session-viewport {
+  .conversation-transcript-viewport {
     max-block-size: 12rem;
     overflow: auto;
     padding: var(--cinder-space-2) var(--cinder-space-3);
   }
 
-  .chat-sub-session-live .chat-message {
-    animation: chat-sub-session-live 1.2s ease-in-out infinite alternate;
+  .conversation-transcript-live .chat-message {
+    animation: conversation-transcript-live 1.2s ease-in-out infinite alternate;
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .chat-sub-session-live .chat-message {
+    .conversation-transcript-live .chat-message {
       animation: none;
     }
   }
 
-  @keyframes chat-sub-session-live {
+  @keyframes conversation-transcript-live {
     from {
       opacity: 0.8;
     }

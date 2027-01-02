@@ -4,7 +4,7 @@ const read = (path: string): Promise<string> => Bun.file(new URL(path, import.me
 
 describe('round 4 layout pins', () => {
   test('a sub-session keeps a reading measure and its label clears the focus ring', async () => {
-    const css = await read('./chat-sub-session.css');
+    const css = await read('./conversation-transcript.css');
     expect(css).toContain('max-inline-size: var(--cinder-content-width-reading);');
     expect(css).toContain(
       'padding: var(--cinder-space-2) var(--cinder-space-3) var(--cinder-space-1);',

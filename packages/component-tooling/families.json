@@ -168,7 +168,6 @@
       "guidance-region",
       "inline-confirm",
       "inspector",
-      "job-listing",
       "json-editor",
       "json-viewer",
       "key-value-editor",
@@ -843,7 +842,6 @@
         "input",
         "inspector",
         "invocation-rule-builder",
-        "job-listing",
         "json-diff-viewer",
         "json-editor",
         "json-schema-editor",
@@ -1771,13 +1769,6 @@
         "select",
         "sortable-list"
       ],
-      "modules": []
-    },
-    "job-listing": {
-      "kind": "family",
-      "layer": 4,
-      "components": ["job-listing"],
-      "dependencies": ["badge", "foundation", "section"],
       "modules": []
     },
     "json-diff-viewer": {

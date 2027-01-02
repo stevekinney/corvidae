@@ -15,8 +15,14 @@ describe('chat sub-session data contract', () => {
   });
 
   test('keeps the nested transcript reduced, bounded, and live-only animated', async () => {
-    const source = await readFile(new URL('./chat-sub-session.svelte', import.meta.url), 'utf8');
-    const stylesheet = await readFile(new URL('./chat-sub-session.css', import.meta.url), 'utf8');
+    const source = await readFile(
+      new URL('./conversation-transcript.svelte', import.meta.url),
+      'utf8',
+    );
+    const stylesheet = await readFile(
+      new URL('./conversation-transcript.css', import.meta.url),
+      'utf8',
+    );
     expect(stylesheet).toContain('--cinder-chat-font-size: 0.8125rem');
     expect(stylesheet).toContain('--_cinder-chat-text-3xs:');
     expect(stylesheet).toContain('--_cinder-chat-text-xs:');
@@ -24,19 +30,19 @@ describe('chat sub-session data contract', () => {
     expect(stylesheet).toContain('--_cinder-chat-text-base:');
     expect(stylesheet).toContain('--_cinder-chat-text-lg:');
     // The cap and the scroll sit on the focusable viewport; the section must not clip its ring.
-    const sectionRule = /\.chat-sub-session \{[^}]*\}/.exec(stylesheet)?.[0] ?? '';
+    const sectionRule = /\.conversation-transcript \{[^}]*\}/.exec(stylesheet)?.[0] ?? '';
     expect(sectionRule).not.toMatch(/overflow:\s*hidden/);
     expect(sectionRule).not.toContain('max-block-size');
-    const viewportRule = /\.chat-sub-session-viewport \{[^}]*\}/.exec(stylesheet)?.[0] ?? '';
+    const viewportRule = /\.conversation-transcript-viewport \{[^}]*\}/.exec(stylesheet)?.[0] ?? '';
     expect(viewportRule).toContain('max-block-size: 12rem');
     expect(viewportRule).toContain('overflow: auto');
     expect(stylesheet).not.toContain('mask-image');
-    expect(stylesheet).not.toContain('.chat-sub-session::after');
-    expect(source).toContain("{ 'chat-sub-session-live': live }");
-    expect(stylesheet).toContain('.chat-sub-session-live .chat-message');
+    expect(stylesheet).not.toContain('.conversation-transcript::after');
+    expect(source).toContain("{ 'conversation-transcript-live': live }");
+    expect(stylesheet).toContain('.conversation-transcript-live .chat-message');
     expect(stylesheet).toContain('prefers-reduced-motion');
     expect(source).toContain('role="log"');
-    expect(source).toContain('class="chat-sub-session-viewport"');
+    expect(source).toContain('class="conversation-transcript-viewport"');
     expect(source).toContain('the labelled transcript log must be keyboard-scrollable');
     expect(source).toContain('tabindex="0"');
     expect(source).not.toContain('tabindex={0}');
@@ -44,7 +50,10 @@ describe('chat sub-session data contract', () => {
   });
 
   test('pairs tool calls with their results in the default nested transcript', async () => {
-    const source = await readFile(new URL('./chat-sub-session.svelte', import.meta.url), 'utf8');
+    const source = await readFile(
+      new URL('./conversation-transcript.svelte', import.meta.url),
+      'utf8',
+    );
     expect(source).toContain('pairToolCallsWithResults(messages)');
     expect(source).toContain('new Map(toolCallPairs.map((pair) => [pair.call, pair] as const))');
     expect(source).toContain('toolCallPairsByCall.get(message.toolCall)');
@@ -90,10 +99,16 @@ describe('chat sub-session data contract', () => {
 
 describe('chat sub-session nesting cue', () => {
   test('the left rule uses the control edge and a heading names the nesting when given', async () => {
-    const stylesheet = await readFile(new URL('./chat-sub-session.css', import.meta.url), 'utf8');
-    const sectionRule = /\.chat-sub-session \{[^}]*\}/.exec(stylesheet)?.[0] ?? '';
+    const stylesheet = await readFile(
+      new URL('./conversation-transcript.css', import.meta.url),
+      'utf8',
+    );
+    const sectionRule = /\.conversation-transcript \{[^}]*\}/.exec(stylesheet)?.[0] ?? '';
     expect(sectionRule).toContain('border-inline-start: 2px solid var(--cinder-border-control)');
-    const source = await readFile(new URL('./chat-sub-session.svelte', import.meta.url), 'utf8');
-    expect(source).toContain('class="chat-sub-session-heading"');
+    const source = await readFile(
+      new URL('./conversation-transcript.svelte', import.meta.url),
+      'utf8',
+    );
+    expect(source).toContain('class="conversation-transcript-heading"');
   });
 });

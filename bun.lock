@@ -1479,7 +1479,6 @@
         "@lostgradient/input": "workspace:*",
         "@lostgradient/inspector": "workspace:*",
         "@lostgradient/invocation-rule-builder": "workspace:*",
-        "@lostgradient/job-listing": "workspace:*",
         "@lostgradient/json-diff-viewer": "workspace:*",
         "@lostgradient/json-editor": "workspace:*",
         "@lostgradient/json-schema-editor": "workspace:*",
@@ -2776,27 +2775,6 @@
         "@testing-library/svelte": "catalog:",
         "@types/bun": "catalog:",
         "ajv": "catalog:",
-        "oxlint": "catalog:",
-        "oxlint-tsgolint": "catalog:",
-        "svelte-check": "catalog:",
-        "typescript": "catalog:",
-      },
-    },
-    "components/job-listing": {
-      "name": "@lostgradient/job-listing",
-      "dependencies": {
-        "@lostgradient/badge": "workspace:*",
-        "@lostgradient/foundation": "workspace:*",
-        "@lostgradient/section": "workspace:*",
-        "@lucide/svelte": "catalog:",
-        "svelte": "catalog:",
-      },
-      "devDependencies": {
-        "@lostgradient/component-tooling": "workspace:*",
-        "@lostgradient/testing": "workspace:*",
-        "@lostgradient/typescript": "workspace:*",
-        "@testing-library/svelte": "catalog:",
-        "@types/bun": "catalog:",
         "oxlint": "catalog:",
         "oxlint-tsgolint": "catalog:",
         "svelte-check": "catalog:",
@@ -7457,8 +7435,6 @@
     "@lostgradient/interborough-plugin": ["@lostgradient/interborough-plugin@workspace:packages/interborough-plugin"],
 
     "@lostgradient/invocation-rule-builder": ["@lostgradient/invocation-rule-builder@workspace:components/invocation-rule-builder"],
-
-    "@lostgradient/job-listing": ["@lostgradient/job-listing@workspace:components/job-listing"],
 
     "@lostgradient/json-diff-viewer": ["@lostgradient/json-diff-viewer@workspace:components/json-diff-viewer"],
 

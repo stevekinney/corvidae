@@ -1,13 +1,14 @@
 <script lang="ts" module>
-  export const title = 'Nested session transcript';
-  export const description = 'A reduced child conversation rendered inside its parent workflow.';
+  export const title = 'Deployment check transcript';
+  export const description =
+    'A child conversation inside its parent turn, shown live and as history.';
 </script>
 
 <script lang="ts">
   import {
     appendAssistantMessage,
     appendUserMessage,
-    ChatSubSession,
+    ConversationTranscript,
     createConversation,
   } from '@lostgradient/chat';
 
@@ -19,19 +20,19 @@
     now: () => '2026-01-15T09:30:00.000Z',
   };
 
-  let conversation = createConversation({ id: 'nested-example' });
-  conversation = appendUserMessage(
-    conversation,
+  const initialConversation = appendUserMessage(
+    createConversation({ id: 'nested-example' }),
     'Inspect the deployment logs.',
     undefined,
     environment,
   );
-  conversation = appendAssistantMessage(
-    conversation,
+  const conversation = appendAssistantMessage(
+    initialConversation,
     'The deployment completed without errors.',
     undefined,
     environment,
   );
 </script>
 
-<ChatSubSession {conversation} heading="Sub-session: deployment check" />
+<ConversationTranscript {conversation} heading="Deployment check in progress" live />
+<ConversationTranscript {conversation} heading="Completed deployment check" />

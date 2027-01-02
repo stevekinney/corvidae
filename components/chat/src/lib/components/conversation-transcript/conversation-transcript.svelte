@@ -1,12 +1,12 @@
 <script lang="ts" module>
-  import type { ChatSubSessionProps } from './chat-sub-session.types.ts';
-  export type { ChatSubSessionProps };
+  import type { ConversationTranscriptProps } from './conversation-transcript.types.ts';
+  export type { ConversationTranscriptProps };
 </script>
 
 <script lang="ts">
   import { getMessages, pairToolCallsWithResults } from '../chat/utilities/index.ts';
   import ChatMessage from '../chat/message/chat-message.svelte';
-  import './chat-sub-session.css';
+  import './conversation-transcript.css';
 
   let {
     conversation,
@@ -14,7 +14,7 @@
     label = 'Nested session transcript',
     heading,
     row,
-  }: ChatSubSessionProps = $props();
+  }: ConversationTranscriptProps = $props();
   const messages = $derived(getMessages(conversation));
   const instanceId = $props.id();
   const toolCallPairs = $derived(pairToolCallsWithResults(messages));
@@ -26,13 +26,13 @@
   );
 </script>
 
-<section class={['chat-sub-session', { 'chat-sub-session-live': live }]}>
+<section class={['conversation-transcript', { 'conversation-transcript-live': live }]}>
   {#if heading}
-    <p class="chat-sub-session-heading">{heading}</p>
+    <p class="conversation-transcript-heading">{heading}</p>
   {/if}
   <!-- svelte-ignore a11y_no_noninteractive_tabindex (the labelled transcript log must be keyboard-scrollable) -->
   <div
-    class="chat-sub-session-viewport"
+    class="conversation-transcript-viewport"
     role="log"
     tabindex="0"
     aria-label={label}

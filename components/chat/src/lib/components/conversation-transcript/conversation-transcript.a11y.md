@@ -1,4 +1,4 @@
-# ChatSubSession design and accessibility review
+# ConversationTranscript design and accessibility review
 
 ## Design review
 

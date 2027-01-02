@@ -47,7 +47,6 @@ const ROWS: readonly { row: string; root: string; shrunk?: number }[] = [
   { row: 'grid', root: '.cinder-grid' },
   { row: 'hero', root: '.cinder-hero' },
   { row: 'inspector', root: '.cinder-inspector' },
-  { row: 'job-listing', root: '.cinder-job-listing' },
   { row: 'json-diff-viewer', root: '.cinder-json-diff-viewer' },
   { row: 'json-viewer', root: '.cinder-json-viewer' },
   { row: 'kanban-board', root: '.cinder-kanban-board' },

@@ -4,6 +4,8 @@
 
 Shows a person's current plan: its name and price, where it stands, what it includes and a button to manage it. It takes plain data and form actions, so it works with any payment service.
 
+Use [PricingCard](../../../../pricing-card/src/components/pricing-card/README.md) to present an offer and start checkout; use `PlanSummary` after subscription to show renewal and management.
+
 ## Usage
 
 ```svelte

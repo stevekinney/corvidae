@@ -18,6 +18,6 @@ export const chatAppFixtureDeclarations = {
   'chat-navigation-rail': ['assertion'],
   'size-containers': ['assertion'],
   'chat-stress': ['assertion'],
-  'chat-sub-session': ['assertion'],
+  'conversation-transcript': ['assertion'],
   'chat-tool-rows': ['assertion'],
 } as const satisfies Record<string, readonly string[]>;

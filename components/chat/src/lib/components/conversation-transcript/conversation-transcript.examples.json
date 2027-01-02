@@ -1,0 +1,13 @@
+{
+  "$schema": "../../schemas/examples.schema.json",
+  "component": "conversation-transcript",
+  "import": "@lostgradient/chat",
+  "examples": [
+    {
+      "id": "basic",
+      "title": "Deployment check transcript",
+      "description": "A child conversation inside its parent turn, shown live and as history.",
+      "code": "<script lang=\"ts\">\n  import {\n    appendAssistantMessage,\n    appendUserMessage,\n    ConversationTranscript,\n    createConversation,\n  } from '@lostgradient/chat';\n\n  // Number messages in order and give the transcript a fixed time, rather than random ids and\n  // the clock, so every render of this example, including the static export's, is identical.\n  let messageCount = 0;\n  const environment = {\n    randomId: () => `message-${(messageCount += 1)}`,\n    now: () => '2026-01-15T09:30:00.000Z',\n  };\n\n  const initialConversation = appendUserMessage(\n    createConversation({ id: 'nested-example' }),\n    'Inspect the deployment logs.',\n    undefined,\n    environment,\n  );\n  const conversation = appendAssistantMessage(\n    initialConversation,\n    'The deployment completed without errors.',\n    undefined,\n    environment,\n  );\n</script>\n\n<ConversationTranscript {conversation} heading=\"Deployment check in progress\" live />\n<ConversationTranscript {conversation} heading=\"Completed deployment check\" />\n"
+    }
+  ]
+}

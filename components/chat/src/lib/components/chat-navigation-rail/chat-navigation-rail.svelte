@@ -234,7 +234,8 @@
       const railMessageIds = new Set(userMessages.map(({ message }) => message.id));
       const rows = [...observedViewport.querySelectorAll<HTMLElement>('[data-message-id]')].filter(
         (row) =>
-          railMessageIds.has(row.dataset['messageId'] ?? '') && !row.closest('.chat-sub-session'),
+          railMessageIds.has(row.dataset['messageId'] ?? '') &&
+          !row.closest('.conversation-transcript'),
       );
       const current = new Set(rows);
       for (const row of observed) {

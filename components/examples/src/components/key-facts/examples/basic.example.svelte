@@ -23,3 +23,13 @@
     { icon: price, label: 'Price', value: '$$' },
   ]}
 />
+
+<KeyFacts
+  label="Build details"
+  labelsVisible
+  items={[
+    { label: 'Build', value: 'Release candidate', href: 'https://example.com/build' },
+    { label: 'Environment', value: 'Staging' },
+    { label: 'Duration', value: '4 minutes' },
+  ]}
+/>

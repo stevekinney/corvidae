@@ -1,6 +1,6 @@
 <script lang="ts">
   import {
-    ChatSubSession,
+    ConversationTranscript,
     appendAssistantMessage,
     appendUserMessage,
     createConversation,
@@ -12,4 +12,4 @@
   );
 </script>
 
-<ChatSubSession {conversation} live label="Delegated task transcript" />
+<ConversationTranscript {conversation} live label="Delegated task transcript" />

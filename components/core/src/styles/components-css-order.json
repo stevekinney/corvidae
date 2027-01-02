@@ -144,7 +144,6 @@
   "../components/tab-panel/tab-panel.css",
   "../components/tabs/tabs.css",
   "../components/json-schema-editor/json-schema-editor.css",
-  "../components/job-listing/job-listing.css",
   "@lostgradient/foundation/components/json-highlight.css",
   "../components/json-diff-viewer/json-diff-viewer.css",
   "../components/capability-gate/capability-gate.css",

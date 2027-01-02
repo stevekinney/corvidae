@@ -73,7 +73,7 @@ export const CHAT_COMPONENT_NAMES: readonly string[] = [
   'chat-conversation-header',
   'chat-conversation-list',
   'chat-navigation-rail',
-  'chat-sub-session',
+  'conversation-transcript',
 ];
 
 /** Every Editor component the playground documents, in sorted order. */

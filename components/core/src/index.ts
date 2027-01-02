@@ -781,14 +781,6 @@ export type {
   InvocationRuleValueChoice,
 } from '@lostgradient/invocation-rule-builder/components/invocation-rule-builder/index.ts';
 
-export { default as JobListing } from '@lostgradient/job-listing/components/job-listing/index.ts';
-export type {
-  JobListingGroupBy,
-  JobListingHeadingLevel,
-  JobListingItem,
-  JobListingProps,
-} from '@lostgradient/job-listing/components/job-listing/index.ts';
-
 export { default as JsonDiffViewer } from '@lostgradient/json-diff-viewer/components/json-diff-viewer/index.ts';
 export type { JsonDiffViewerProps } from '@lostgradient/json-diff-viewer/components/json-diff-viewer/index.ts';
 

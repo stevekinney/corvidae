@@ -2,7 +2,7 @@
 
 Bounded measurement gauge for fluctuating values like battery, quota, CPU, and memory usage.
 
-Use `Meter` for static measurements with known bounds (`role="meter"`). Use `Progress` for task completion over time (`role="progressbar"`).
+Use `Meter` for static measurements with known bounds (`role="meter"`). Use [Progress](../../../../progress/src/components/progress/README.md) for task completion over time (`role="progressbar"`).
 
 ## Usage
 

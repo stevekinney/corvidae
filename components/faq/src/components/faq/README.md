@@ -4,6 +4,8 @@
 
 `Faq` presents a page's frequently asked questions and answers, folded into an accordion or printed as a list.
 
+The default accordion variant composes `Accordion` for disclosure. Set `presentation="list"` to show every answer at once, as in the three-column example. For rich answer content, compose `Accordion` directly.
+
 ## Usage
 
 ```svelte

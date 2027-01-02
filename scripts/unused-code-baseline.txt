@@ -1422,7 +1422,7 @@
 ["files","components/chat/src/lib/components/chat-conversation-list/examples/agent-activity-and-paging.example.svelte","components/chat/src/lib/components/chat-conversation-list/examples/agent-activity-and-paging.example.svelte"]
 ["files","components/chat/src/lib/components/chat-conversation-list/examples/basic.example.svelte","components/chat/src/lib/components/chat-conversation-list/examples/basic.example.svelte"]
 ["files","components/chat/src/lib/components/chat-navigation-rail/examples/basic.example.svelte","components/chat/src/lib/components/chat-navigation-rail/examples/basic.example.svelte"]
-["files","components/chat/src/lib/components/chat-sub-session/examples/basic.example.svelte","components/chat/src/lib/components/chat-sub-session/examples/basic.example.svelte"]
+["files","components/chat/src/lib/components/conversation-transcript/examples/basic.example.svelte","components/chat/src/lib/components/conversation-transcript/examples/basic.example.svelte"]
 ["files","components/chat/src/lib/components/chat/container/chat-container-fixtures.ts","components/chat/src/lib/components/chat/container/chat-container-fixtures.ts"]
 ["files","components/chat/src/lib/components/chat/examples/adapter-streaming.example.svelte","components/chat/src/lib/components/chat/examples/adapter-streaming.example.svelte"]
 ["files","components/chat/src/lib/components/chat/examples/basic.example.svelte","components/chat/src/lib/components/chat/examples/basic.example.svelte"]

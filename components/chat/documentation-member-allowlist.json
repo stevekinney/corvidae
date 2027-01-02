@@ -90,7 +90,7 @@
     ". ChatSessionRunInputOptions.messageId",
     ". ChatSessionRunInputReceipt.state",
     ". ChatStopGeneratingEvent.messageId",
-    ". ChatSubSessionProps.conversation",
+    ". ConversationTranscriptProps.conversation",
     ". ChatSubmitEvent.attachments",
     ". ChatSubmitEvent.message",
     ". ChatUnreadIndicatorChangeEvent.newMessageIndicatorVisible",

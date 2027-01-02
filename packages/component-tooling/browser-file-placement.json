@@ -94,7 +94,7 @@
     "testing/browser-fixtures/src/fixtures/chat-stress.svelte": "components/chat/browser/fixtures/chat-stress.svelte",
     "testing/browser-fixtures/src/fixtures/chat-stress/stress-cases.ts": "components/chat/browser/fixtures/chat-stress/stress-cases.ts",
     "testing/browser-fixtures/src/fixtures/chat-stress/stress-scenarios.ts": "components/chat/browser/fixtures/chat-stress/stress-scenarios.ts",
-    "testing/browser-fixtures/src/fixtures/chat-sub-session.svelte": "components/chat/browser/fixtures/chat-sub-session.svelte",
+    "testing/browser-fixtures/src/fixtures/conversation-transcript.svelte": "components/chat/browser/fixtures/conversation-transcript.svelte",
     "testing/browser-fixtures/src/fixtures/chat-tool-rows.svelte": "components/chat/browser/fixtures/chat-tool-rows.svelte",
     "testing/browser-fixtures/src/fixtures/checkbox-group.svelte": "components/core/browser/fixtures/checkbox-group.svelte",
     "testing/browser-fixtures/src/fixtures/checkbox.svelte": "components/checkbox/browser/fixtures/checkbox.svelte",

@@ -2,6 +2,8 @@
 
 Presents a single pricing plan with its name, price, feature list, an optional caveat line, and a call-to-action button, with a selectable/active state.
 
+Use `PricingCard` to offer a plan and start checkout. Use [PlanSummary](../../../../plan-summary/src/components/plan-summary/README.md) for a person's current subscription, renewal and management.
+
 ## Usage
 
 ```svelte

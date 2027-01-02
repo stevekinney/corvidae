@@ -3,7 +3,7 @@ import { findMissingStyleMarkers, type StyleMarker } from './style-markers.ts';
 
 const markers: readonly StyleMarker[] = [
   { marker: '.cinder-chat', source: 'chat.css' },
-  { marker: '.chat-sub-session-viewport', source: 'chat-sub-session.css' },
+  { marker: '.conversation-transcript-viewport', source: 'conversation-transcript.css' },
 ];
 
 describe('findMissingStyleMarkers', () => {
@@ -18,7 +18,7 @@ describe('findMissingStyleMarkers', () => {
       findMissingStyleMarkers(
         new Map([
           ['chat.css', '.cinder-chat {}'],
-          ['session.css', '.chat-sub-session-viewport {}'],
+          ['session.css', '.conversation-transcript-viewport {}'],
         ]),
         markers,
       ),

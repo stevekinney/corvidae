@@ -74,6 +74,11 @@
 
   const uid = $props.id();
   const submission = createFormSubmission();
+  const level = $derived(
+    Number.isFinite(Math.trunc(Number(headingLevel)))
+      ? Math.min(6, Math.max(1, Math.trunc(Number(headingLevel))))
+      : 3,
+  );
 
   // An ended plan includes nothing any more.
   const features = $derived(plan?.status === 'ended' ? [] : [...new Set(plan?.features ?? [])]);
@@ -90,7 +95,14 @@
     {#each Object.entries(formAction.fields ?? {}) as [name, value] (name)}
       <input type="hidden" {name} {value} />
     {/each}
-    <Button type="submit" {label} {variant} loading={submission.isPending(key)} {loadingStatus} />
+    <Button
+      type="submit"
+      {label}
+      {variant}
+      fullWidth
+      loading={submission.isPending(key)}
+      {loadingStatus}
+    />
   </form>
 {/snippet}
 
@@ -113,7 +125,17 @@
   data-cinder-status={plan?.status}
 >
   {#if plan}
-    <Card title={plan.name} {headingLevel} {...manageAction ? { footer: manageFooter } : {}}>
+    <Card {...manageAction ? { footer: manageFooter } : {}}>
+      {#snippet header()}
+        <div class="cinder-plan-summary__heading">
+          <svelte:element this={`h${level}`}>{plan.name}</svelte:element>
+          <span role="status"
+            ><Badge variant={STATUS_VARIANTS[plan.status]}
+              >{statusLabels[plan.status] ?? STATUS_LABELS[plan.status]}</Badge
+            ></span
+          >
+        </div>
+      {/snippet}
       <div class="cinder-plan-summary__body">
         <p class="cinder-plan-summary__price">
           {price.amount}{#if price.unit}<span
@@ -121,10 +143,7 @@
               data-cinder-separate={/^\s/.test(price.unit) ? undefined : ''}>{price.unit}</span
             >{/if}
         </p>
-        <div class="cinder-plan-summary__status" role="status">
-          <Badge variant={STATUS_VARIANTS[plan.status]}
-            >{statusLabels[plan.status] ?? STATUS_LABELS[plan.status]}</Badge
-          >
+        <div class="cinder-plan-summary__status" aria-live="polite">
           <span>{statusDescription(plan.status, plan.date)}</span>
         </div>
         {#if features.length > 0}

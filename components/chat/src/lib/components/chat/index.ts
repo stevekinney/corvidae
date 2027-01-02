@@ -15,8 +15,8 @@ import { CURRENT_SCHEMA_VERSION } from './schema-version.ts';
 export default Chat;
 export type { ChatNavigationRailProps } from '../chat-navigation-rail/chat-navigation-rail.types.ts';
 export { default as ChatNavigationRail } from '../chat-navigation-rail/index.ts';
-export type { ChatSubSessionProps } from '../chat-sub-session/chat-sub-session.types.ts';
-export { default as ChatSubSession } from '../chat-sub-session/index.ts';
+export type { ConversationTranscriptProps } from '../conversation-transcript/conversation-transcript.types.ts';
+export { default as ConversationTranscript } from '../conversation-transcript/index.ts';
 export { DEFAULT_CHAT_LABELS, resolveChatLabels } from './chat-labels.ts';
 export type { ChatLabels } from './chat-labels.ts';
 export type {

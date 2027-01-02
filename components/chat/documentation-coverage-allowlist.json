@@ -16,7 +16,7 @@
     ". ChatSessionController",
     ". ChatSessionControllerOptions",
     ". ChatSessionRunInput",
-    ". ChatSubSessionProps",
+    ". ConversationTranscriptProps",
     ". CodeRenderer",
     ". ConversationSummary",
     ". FuzzyFilterItem",

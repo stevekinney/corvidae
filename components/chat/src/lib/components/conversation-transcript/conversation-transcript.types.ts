@@ -1,7 +1,7 @@
 import type { Snippet } from 'svelte';
 import type { ConversationHistory, Message } from '../chat/conversation-model.ts';
 
-export type ChatSubSessionProps = {
+export type ConversationTranscriptProps = {
   conversation: ConversationHistory;
   /** Keeps the child transcript visually active while its owner is running. */
   live?: boolean;
