@@ -55,6 +55,7 @@ const JSON_DIFF_ELEMENT_BUDGET = 900;
 
 /** The elements a row showing a value creates: its item, marker, key and value. */
 const ELEMENTS_PER_ROW = 4;
+const ELEMENTS_PER_CHANGED_ROW = 6;
 
 /** The elements a row holding an open nested level creates besides that level: item, marker, key. */
 const ELEMENTS_PER_OPEN_ROW = 3;
@@ -218,13 +219,25 @@ function spendBudget(level: JsonDiffLevel, remaining: { elements: number }): voi
   for (const entry of level.changes.slice(0, JSON_DIFF_PAGE_SIZE)) {
     const { children } = entry;
     if (children === undefined) {
-      if (remaining.elements < ELEMENTS_PER_ROW) break;
-      remaining.elements -= ELEMENTS_PER_ROW;
+      const cost = entry.kind === 'changed' ? ELEMENTS_PER_CHANGED_ROW : ELEMENTS_PER_ROW;
+      if (remaining.elements < cost) break;
+      remaining.elements -= cost;
     } else if (
       remaining.elements >=
       ELEMENTS_PER_OPEN_ROW +
         ELEMENTS_PER_LEVEL +
-        Math.min(children.changes.length, JSON_DIFF_PAGE_SIZE) * ELEMENTS_PER_ROW
+        children.changes
+          .slice(0, JSON_DIFF_PAGE_SIZE)
+          .reduce(
+            (total, child) =>
+              total +
+              (child.children
+                ? ELEMENTS_PER_CLOSED_ROW
+                : child.kind === 'changed'
+                  ? ELEMENTS_PER_CHANGED_ROW
+                  : ELEMENTS_PER_ROW),
+            0,
+          )
     ) {
       remaining.elements -= ELEMENTS_PER_OPEN_ROW;
       spendBudget(children, remaining);

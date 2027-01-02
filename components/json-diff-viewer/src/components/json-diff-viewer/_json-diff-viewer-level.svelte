@@ -194,7 +194,7 @@
       <Self level={entry.children} />
     {:else if entry.kind === 'changed'}
       <span class="cinder-json-diff-viewer__value cinder-json-diff-viewer__comparison">
-        <span class="cinder-json-diff-viewer__before">Old: {entry.before ?? ''}</span>{' '}
+        <span class="cinder-json-diff-viewer__before">Old: {entry.before ?? ''}</span>
         <span class="cinder-json-diff-viewer__after">New: {entry.after ?? ''}</span>
       </span>
     {:else}

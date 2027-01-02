@@ -357,7 +357,7 @@ describe('JsonDiffViewer markers and accessibility', () => {
     test('matches a row holding a closed-level control only beside another control', () => {
       const run = (offset: number) =>
         Object.fromEntries(
-          Array.from({ length: 150 }, (_, index) => [`field-${index}`, offset + index]),
+          Array.from({ length: 100 }, (_, index) => [`field-${index}`, offset + index]),
         );
       const { container } = render(JsonDiffViewer, {
         before: { runs: [0, 1, 2, 3, 4].map((index) => run(index)) },
@@ -569,7 +569,7 @@ describe('JsonDiffViewer bounded rendering', () => {
 
     const { container } = render(JsonDiffViewer, { before, after });
     expect(container.querySelectorAll('*').length).toBeLessThanOrEqual(1000);
-    expect(rowsOfKind(container, 'changed')).toHaveLength(200);
+    expect(rowsOfKind(container, 'changed')).toHaveLength(148);
   });
 
   test('two 1 MB arrays create at most 1,000 elements before any control is used', () => {
@@ -579,27 +579,27 @@ describe('JsonDiffViewer bounded rendering', () => {
 
     const { container } = render(JsonDiffViewer, { before, after });
     expect(container.querySelectorAll('*').length).toBeLessThanOrEqual(1000);
-    expect(rowsOfKind(container, 'changed')).toHaveLength(200);
+    expect(rowsOfKind(container, 'changed')).toHaveLength(148);
   });
 
   test('holds entries past the first 200 behind a control that shows the next 200', async () => {
     const { before, after } = bigObjects();
     const { container } = render(JsonDiffViewer, { before, after });
 
-    const more = buttonNamedBy(container, 'Show 200 more changes, 11,800 not shown');
+    const more = buttonNamedBy(container, 'Show 200 more changes, 11,852 not shown');
     // The visible words say "more" and give the step only; the total lives in the name.
     const words = more.textContent?.replace(/\s+/g, ' ').trim() ?? '';
     expect(words).toBe('Show 200 more changes');
     await fireEvent.click(more);
-    expect(rowsOfKind(container, 'changed')).toHaveLength(400);
-    buttonNamedBy(container, 'Show 200 more changes, 11,600 not shown');
+    expect(rowsOfKind(container, 'changed')).toHaveLength(348);
+    buttonNamedBy(container, 'Show 200 more changes, 11,652 not shown');
   });
 
   test('names the last step by what remains, not by a full page', async () => {
     const before = Array.from({ length: 250 }, (_, index) => index);
     const after = before.map((value) => value + 1);
     const { container } = render(JsonDiffViewer, { before, after });
-    await fireEvent.click(buttonNamedBy(container, 'Show 50 more changes, 50 not shown'));
+    await fireEvent.click(buttonNamedBy(container, 'Show 102 more changes, 102 not shown'));
     expect(rowsOfKind(container, 'changed')).toHaveLength(250);
     expect(buttons(container)).toHaveLength(0);
   });
@@ -625,7 +625,7 @@ describe('JsonDiffViewer bounded rendering', () => {
   test('a level that outgrows the budget closes the nested levels it cannot afford, and opens them on request', async () => {
     const run = (offset: number) =>
       Object.fromEntries(
-        Array.from({ length: 150 }, (_, index) => [`field-${index}`, offset + index]),
+        Array.from({ length: 100 }, (_, index) => [`field-${index}`, offset + index]),
       );
     const before = { runs: [0, 1, 2, 3, 4].map((index) => run(index)) };
     const after = { runs: [0, 1, 2, 3, 4].map((index) => run(index + 1000)) };
@@ -633,17 +633,17 @@ describe('JsonDiffViewer bounded rendering', () => {
     const { container } = render(JsonDiffViewer, { before, after });
     expect(container.querySelectorAll('*').length).toBeLessThanOrEqual(1000);
     // The first run opens whole; each later one starts closed behind a control with its count.
-    expect(leafRowsOfKind(container, 'changed')).toHaveLength(150);
+    expect(leafRowsOfKind(container, 'changed')).toHaveLength(100);
     const closed = buttons(container).filter((button) =>
-      /^Show 150 changes$/.test(button.textContent?.replace(/\s+/g, ' ').trim() ?? ''),
+      /^Show 100 changes$/.test(button.textContent?.replace(/\s+/g, ' ').trim() ?? ''),
     );
     expect(closed).toHaveLength(4);
     for (const button of closed) expect(button.getAttribute('aria-expanded')).toBe('false');
 
     await fireEvent.click(requiredInstance(closed[0] ?? null, HTMLButtonElement));
     expect(closed[0]?.getAttribute('aria-expanded')).toBe('true');
-    expect(closed[0]?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Hide 150 changes');
-    expect(leafRowsOfKind(container, 'changed').length).toBeGreaterThan(150);
+    expect(closed[0]?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Hide 100 changes');
+    expect(leafRowsOfKind(container, 'changed').length).toBeGreaterThan(100);
   });
 
   test('nested changes in two 1 MB arrays of objects stay under 1,000 elements', async () => {
@@ -689,8 +689,8 @@ describe('JsonDiffViewer bounded rendering', () => {
     const before = { list: Array.from({ length: 300 }, (_, index) => index) };
     const after = { list: Array.from({ length: 300 }, (_, index) => index + 1) };
     const { container } = render(JsonDiffViewer, { before, after });
-    expect(leafRowsOfKind(container, 'changed')).toHaveLength(200);
-    buttonNamedBy(container, 'Show 100 more changes, 100 not shown');
+    expect(leafRowsOfKind(container, 'changed')).toHaveLength(0);
+    buttonNamedBy(container, 'Show 300 changes');
   });
 });
 
