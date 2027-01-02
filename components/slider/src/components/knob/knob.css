@@ -14,6 +14,11 @@
   }
   .cinder-knob__value {
     font-variant-numeric: tabular-nums;
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    text-align: center;
   }
   .cinder-knob__icon {
     display: inline-flex;
@@ -60,7 +65,7 @@
     top: 8%;
     left: calc(50% - 1px);
     width: 2px;
-    height: 32%;
+    height: 18%;
     background: currentColor;
   }
   /* The stops are written here rather than read from the shared focus-ring formula, which resolves

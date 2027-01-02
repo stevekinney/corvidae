@@ -1,7 +1,7 @@
 <script lang="ts" module>
   export const title = 'With language label and copy';
   export const description =
-    'Header shows the language and a copy-to-clipboard button. The block highlights with the highlighter an ancestor publishes through setCodeHighlighterContext — here, the playground publishes one — and renders plain code when none is published.';
+    'Hide the language label while retaining syntax highlighting and the copy action.';
 </script>
 
 <script lang="ts">
@@ -14,4 +14,4 @@ ORDER BY created_at DESC
 LIMIT 10;`;
 </script>
 
-<CodeBlock {code} language="sql" copyable />
+<CodeBlock {code} language="sql" languageLabelVisible={false} copyable />

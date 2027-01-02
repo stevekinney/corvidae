@@ -22,6 +22,7 @@
     datetime,
     timestamp,
     name,
+    nameVisible = true,
     class: className,
     children,
     ...rest
@@ -32,7 +33,9 @@
 
 <article {...rest} data-cinder-role={role} class={classNames('cinder-message', className)}>
   <header class="cinder-message__header">
-    <span class="cinder-message__name">{visibleName}</span>
+    <span class={classNames('cinder-message__name', !nameVisible && 'cinder-sr-only')}
+      >{visibleName}</span
+    >
     {#if datetime}
       <time class="cinder-message__time" {datetime}>{timestamp ?? datetime}</time>
     {/if}

@@ -38,6 +38,19 @@ describe('Message', () => {
     expect(container.querySelector('.cinder-message__name')?.textContent?.trim()).toBe('Aria');
   });
 
+  test('keeps a hidden author available to assistive technology', () => {
+    const { container } = render(Message, {
+      role: 'assistant',
+      name: 'Aria',
+      nameVisible: false,
+      children: snippet('hi'),
+    });
+    const name = container.querySelector('.cinder-message__name');
+    expect(name?.textContent).toBe('Aria');
+    expect(name?.classList.contains('cinder-sr-only')).toBe(true);
+    expect(name?.getAttribute('aria-hidden')).toBeNull();
+  });
+
   test('datetime renders inside a <time> with datetime attribute and falls back to datetime as display text', () => {
     const { container } = render(Message, {
       role: 'system',

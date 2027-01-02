@@ -194,7 +194,12 @@
               ></path>
             </g>{/if}</g
         >{/each}
-      <text x="100" y="96" text-anchor="middle" class="cinder-donut-chart__total">{totalLabel}</text
+      <text
+        x="100"
+        y={centerLabel ? 96 : 100}
+        dominant-baseline={centerLabel ? undefined : 'central'}
+        text-anchor="middle"
+        class="cinder-donut-chart__total">{totalLabel}</text
       >{#if centerLabel}<text x="100" y="116" text-anchor="middle" class="cinder-donut-chart__label"
           >{centerLabel}</text
         >{/if}

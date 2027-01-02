@@ -106,11 +106,6 @@
     return Object.hasOwn(values, tierId) ? values[tierId]! : false;
   }
 
-  /** Whether a value counts as included: `true`, or text that is not empty. */
-  function isIncluded(value: PricingComparisonValue): boolean {
-    return value === true || (typeof value === 'string' && value !== '');
-  }
-
   /**
    * Every group with every feature in it, included or not, so the plans stay comparable in the
    * stacked layout: a reader sees what a plan lacks without opening another card.
@@ -301,25 +296,25 @@
               <ul class="cinder-pricing-comparison__included">
                 {#each group.features as { feature, value } (feature.id)}
                   <li>
-                    {#if isIncluded(value) && typeof value === 'string'}
-                      <span
-                        >{feature.label}:
-                        <span class="cinder-pricing-comparison__value">{value}</span></span
-                      >
-                    {:else if value === true}
-                      <span aria-hidden="true" class="cinder-pricing-comparison__mark"
-                        ><Check /></span
-                      ><span>{feature.label}<VisuallyHidden>: {includedLabel}</VisuallyHidden></span
-                      >
-                    {:else}
-                      <span
-                        aria-hidden="true"
-                        class="cinder-pricing-comparison__mark"
-                        data-cinder-excluded=""><Minus /></span
-                      ><span class="cinder-pricing-comparison__not-included"
-                        >{feature.label}<VisuallyHidden>: {notIncludedLabel}</VisuallyHidden></span
-                      >
-                    {/if}
+                    <span
+                      class={value === false || value === ''
+                        ? 'cinder-pricing-comparison__not-included'
+                        : undefined}>{feature.label}<VisuallyHidden>:&#32;</VisuallyHidden></span
+                    ><span class="cinder-pricing-comparison__value">
+                      {#if typeof value === 'string' && value !== ''}
+                        {value}
+                      {:else if value === true}
+                        <span aria-hidden="true" class="cinder-pricing-comparison__mark"
+                          ><Check /></span
+                        ><VisuallyHidden>{includedLabel}</VisuallyHidden>
+                      {:else}
+                        <span
+                          aria-hidden="true"
+                          class="cinder-pricing-comparison__mark"
+                          data-cinder-excluded=""><Minus /></span
+                        ><VisuallyHidden>{notIncludedLabel}</VisuallyHidden>
+                      {/if}
+                    </span>
                   </li>
                 {/each}
               </ul>

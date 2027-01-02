@@ -12,9 +12,10 @@
 <GroupedList header="Wi-Fi" footer="Known networks join automatically.">
   <GroupedListItem href="/settings/home" leadingKind="icon">
     {#snippet leading()}<Wifi size={20} />{/snippet}
-    {#snippet title()}Home{/snippet}
-    {#snippet subtitle()}Connected{/snippet}
-    {#snippet trailing()}Strong{/snippet}
+    {#snippet title()}Home <span
+        style="color: var(--cinder-text-muted); font-size: var(--cinder-text-sm);"
+        >Connected, Strong</span
+      >{/snippet}
   </GroupedListItem>
   <GroupedListItem href="/settings/office" selected>
     {#snippet leading()}<Wifi size={20} />{/snippet}

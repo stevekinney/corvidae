@@ -24,6 +24,7 @@
 | `column` | `number` | no | — | Rendered only when `line` is also provided. |
 | `file` | `string` | yes | — |  |
 | `line` | `number` | no | — |  |
+| `lineEnd` | `number` | no | — | Inclusive end of a line range, shown when greater than line. |
 | `children` | `(opaque)` | no | — | A function or snippet prop. Its shape is not captured by the JSON schema; see the component types for the exact signature. |
 
 <!-- generated:props:end -->

@@ -200,10 +200,9 @@
     </svg>
     <span class="cinder-knob__dial"
       ><span class="cinder-knob__indicator" style:transform={`rotate(${fraction * 276 - 138}deg)`}
-      ></span></span
+      ></span>{#if valueVisible}<span class="cinder-knob__value" aria-hidden="true"
+          >{displayValue?.(current) ?? current}</span
+        >{/if}</span
     >
   </div>
-  <span class={valueVisible ? 'cinder-knob__value' : 'cinder-sr-only'}
-    >{displayValue?.(current) ?? current}</span
-  >
 </div>

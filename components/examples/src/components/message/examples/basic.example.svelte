@@ -10,4 +10,4 @@
   import { Message } from '@lostgradient/cinder';
 </script>
 
-<Message role="assistant" timestamp="10:00">How can I help?</Message>
+<Message role="assistant" nameVisible={false} timestamp="10:00">How can I help?</Message>
