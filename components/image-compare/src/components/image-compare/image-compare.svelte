@@ -119,13 +119,15 @@
 {/snippet}
 
 <div class={classNames('cinder-image-compare', customClassName)} data-cinder-mode={mode} {...rest}>
-  {#if mode === 'wipe'}
+  {#if mode === 'wipe' || mode === 'difference'}
     <!-- A frame wider than the viewport scrolls, so the viewport takes focus for keyboard scrolling. -->
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
     <div
       class="cinder-image-compare__viewport"
       role="region"
-      aria-label={`${before.label} and ${after.label}`}
+      aria-label={mode === 'difference'
+        ? `Difference between ${before.label} and ${after.label}`
+        : `${before.label} and ${after.label}`}
       tabindex="0"
     >
       <!-- Screenshots are physical pixels, so the wipe runs left to right in every direction. -->
@@ -144,7 +146,7 @@
         <div
           class="cinder-image-compare__layer"
           data-cinder-image-compare-layer="before"
-          style:clip-path={`inset(0 ${afterShare}% 0 0)`}
+          style:clip-path={mode === 'wipe' ? `inset(0 ${afterShare}% 0 0)` : undefined}
         >
           {#if failedSources.includes(before.src)}
             {@render missing(before.alt)}
@@ -159,52 +161,56 @@
             />
           {/if}
         </div>
-        <div
-          class="cinder-image-compare__divider"
-          style:inset-inline-start={`${beforeShare}%`}
-          aria-hidden="true"
-        ></div>
-        <span
-          class="cinder-image-compare__handle"
-          data-cinder-dragging={dragging ? '' : undefined}
-          style:--_cinder-image-compare-position={`${beforeShare}%`}
-          aria-hidden="true"
-          onpointerdown={handlePointerDown}
-          onpointermove={handlePointerMove}
-          onpointerup={handlePointerEnd}
-          onpointercancel={handlePointerEnd}
-          onlostpointercapture={() => (dragging = false)}
-        ></span>
-        <!-- The labels stick to the viewport's edges, so both stay visible while a wide frame scrolls. -->
-        <div class="cinder-image-compare__edge-labels">
-          <!-- A side wiped out completely has no image left to name, so its chip is not drawn. -->
+        {#if mode === 'wipe'}
+          <div
+            class="cinder-image-compare__divider"
+            style:inset-inline-start={`${beforeShare}%`}
+            aria-hidden="true"
+          ></div>
           <span
-            class="cinder-image-compare__edge-label cinder-image-compare__edge-label--before"
-            data-cinder-wiped-out={beforeShare <= 0 ? '' : undefined}
-            aria-hidden="true">{before.label}</span
-          >
-          <span
-            class="cinder-image-compare__edge-label cinder-image-compare__edge-label--after"
-            data-cinder-wiped-out={afterShare <= 0 ? '' : undefined}
-            aria-hidden="true">{after.label}</span
-          >
-        </div>
+            class="cinder-image-compare__handle"
+            data-cinder-dragging={dragging ? '' : undefined}
+            style:--_cinder-image-compare-position={`${beforeShare}%`}
+            aria-hidden="true"
+            onpointerdown={handlePointerDown}
+            onpointermove={handlePointerMove}
+            onpointerup={handlePointerEnd}
+            onpointercancel={handlePointerEnd}
+            onlostpointercapture={() => (dragging = false)}
+          ></span>
+          <!-- The labels stick to the viewport's edges, so both stay visible while a wide frame scrolls. -->
+          <div class="cinder-image-compare__edge-labels">
+            <!-- A side wiped out completely has no image left to name, so its chip is not drawn. -->
+            <span
+              class="cinder-image-compare__edge-label cinder-image-compare__edge-label--before"
+              data-cinder-wiped-out={beforeShare <= 0 ? '' : undefined}
+              aria-hidden="true">{before.label}</span
+            >
+            <span
+              class="cinder-image-compare__edge-label cinder-image-compare__edge-label--after"
+              data-cinder-wiped-out={afterShare <= 0 ? '' : undefined}
+              aria-hidden="true">{after.label}</span
+            >
+          </div>
+        {/if}
       </div>
     </div>
-    <div class="cinder-image-compare__control">
-      <span class="cinder-image-compare__end">{before.label}</span>
-      <Slider
-        class="cinder-image-compare__slider"
-        label="Wipe position"
-        headerVisible={false}
-        min={0}
-        max={100}
-        step={1}
-        bind:value={() => sliderValue, (next) => (position = clampPosition(next / 100))}
-        valueText={(value) => describeWipe(value, before.label, after.label)}
-      />
-      <span class="cinder-image-compare__end">{after.label}</span>
-    </div>
+    {#if mode === 'wipe'}
+      <div class="cinder-image-compare__control">
+        <span class="cinder-image-compare__end">{before.label}</span>
+        <Slider
+          class="cinder-image-compare__slider"
+          label="Wipe position"
+          headerVisible={false}
+          min={0}
+          max={100}
+          step={1}
+          bind:value={() => sliderValue, (next) => (position = clampPosition(next / 100))}
+          valueText={(value) => describeWipe(value, before.label, after.label)}
+        />
+        <span class="cinder-image-compare__end">{after.label}</span>
+      </div>
+    {/if}
   {:else}
     <div class="cinder-image-compare__pair">
       <figure class="cinder-image-compare__figure">

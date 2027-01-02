@@ -32,6 +32,7 @@ export class MediaPlayerState {
   currentTime = $state(0);
   duration = $state(Number.NaN);
   muted = $state(false);
+  volume = $state(1);
   readonly playable: boolean;
   readonly unavailable: boolean;
   readonly progress: number | undefined;
@@ -104,7 +105,10 @@ export class MediaPlayerState {
     // Mute can change outside the controls (a browser menu, a script), so the element is the
     // source of truth and the toggle only asks it.
     onvolumechange: () => {
-      if (this.element !== null) this.muted = this.element.muted;
+      if (this.element !== null) {
+        this.muted = this.element.muted;
+        this.volume = this.element.volume;
+      }
     },
     onerror: () => {
       this.#erroredSource = this.#getSource();

@@ -25,6 +25,15 @@ export type VideoPlayerChapter = {
   title: string;
 };
 
+/** A native caption or subtitle track. */
+export type VideoPlayerTrack = {
+  src: string;
+  kind: 'captions' | 'subtitles';
+  srclang: string;
+  label: string;
+  default?: boolean;
+};
+
 /** Values the `actions` snippet receives. */
 export type VideoPlayerActionsContext = {
   /** Playback position in seconds. */
@@ -64,6 +73,8 @@ export type VideoPlayerProps = Omit<HTMLAttributes<HTMLDivElement>, 'class' | 'c
    * @default [0.5, 1, 1.5, 2]
    */
   playbackRates?: number[];
+  /** Native WebVTT caption and subtitle tracks. Only the first default is selected. */
+  tracks?: VideoPlayerTrack[];
   /**
    * Playback position in seconds; bindable. Writing it seeks, clamped to the length, and a value
    * written before the length is known is applied once it is.
@@ -109,6 +120,8 @@ export interface VideoPlayerSchemaProps {
    * @default [0.5, 1, 1.5, 2]
    */
   playbackRates?: number[];
+  /** Native WebVTT caption and subtitle tracks. Only the first default is selected. */
+  tracks?: VideoPlayerTrack[];
   /**
    * Playback position in seconds; bindable. Writing it seeks, clamped to the length, and a value
    * written before the length is known is applied once it is.

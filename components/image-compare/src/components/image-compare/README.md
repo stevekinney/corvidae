@@ -2,7 +2,7 @@
 
 <!-- generated:a11y-record:required -->
 
-`ImageCompare` compares two screenshots of the same screen: side by side in panes that scroll together, or overlaid with a wipe the reader drags.
+`ImageCompare` compares screenshots in synchronized panes, with a draggable wipe, or as a visual difference.
 
 ## Usage
 
@@ -49,7 +49,7 @@ In the `wipe` mode the two overlap: `before` shows up to a divider and `after` b
 <Button onclick={() => (offset = { ...offset, x: offset.x - 1 })}>Nudge round 2 left</Button>
 ```
 
-The page owns the mode switch (a `SegmentedControl`) and passes `mode`.
+The `difference` mode uses the same framing and offset as the wipe. Identical opaque pixels appear black; changed pixels show their difference. The page owns the mode switch (a `SegmentedControl`) and passes `mode`.
 
 ## Props
 
@@ -58,11 +58,11 @@ The page owns the mode switch (a `SegmentedControl`) and passes `mode`.
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `class` | `string` | no | — | Custom class merged with `.cinder-image-compare`. |
-| `mode` | `"side-by-side"` \| `"wipe"` | no | `"side-by-side"` | `side-by-side` shows the two in panes that scroll together, stacked when the container is narrow. `wipe` overlays them, with `before` shown up to a divider the reader drags. |
+| `mode` | `"side-by-side"` \| `"wipe"` \| `"difference"` | no | `"side-by-side"` | Shows synchronized panes, a draggable wipe, or a visual difference. |
 | `position` | `number` | no | `0.5` | The wipe's position, from 0 (all `after`) to 1 (all `before`): the share of the frame's width that shows `before`. Bindable. Values outside 0 to 1 are clamped. |
 | `after` | `(opaque)` | yes | — | The later image: the end pane side by side, the full layer under the wipe. Not expressible in JSON Schema; see the component types for the signature. |
 | `before` | `(opaque)` | yes | — | The earlier image: the start pane side by side, the clipped layer in the wipe. Not expressible in JSON Schema; see the component types for the signature. |
-| `offset` | `(opaque)` | no | — | How far `before` is shifted, in pixels, to line it up with `after` in the wipe. Side-by-side panes are never shifted. Bindable. Not expressible in JSON Schema; see the component types for the signature. |
+| `offset` | `(opaque)` | no | — | How far `before` is shifted, in pixels, to line it up with `after` in the wipe or difference. Side-by-side panes are never shifted. Bindable. Not expressible in JSON Schema; see the component types for the signature. |
 
 <!-- generated:props:end -->
 

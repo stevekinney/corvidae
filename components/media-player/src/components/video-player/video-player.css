@@ -1,5 +1,24 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
 @layer cinder.components {
+  .cinder-video-player__volume,
+  .cinder-video-player__captions {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--cinder-space-1);
+    font-size: var(--cinder-text-sm);
+  }
+
+  .cinder-video-player__volume input {
+    inline-size: var(--cinder-space-16);
+    accent-color: var(--cinder-accent-solid);
+  }
+
+  @media (any-pointer: coarse) {
+    .cinder-video-player__volume input,
+    .cinder-video-player__captions select {
+      min-block-size: var(--cinder-touch-target-min);
+    }
+  }
   .cinder-video-player {
     display: grid;
     gap: var(--cinder-space-2);

@@ -1783,6 +1783,7 @@ export type {
   VideoPlayerChapter,
   VideoPlayerMarker,
   VideoPlayerProps,
+  VideoPlayerTrack,
 } from '@lostgradient/media-player/components/video-player/index.ts';
 
 export { default as VideoThumbnail } from '@lostgradient/video-thumbnail/components/video-thumbnail/index.ts';

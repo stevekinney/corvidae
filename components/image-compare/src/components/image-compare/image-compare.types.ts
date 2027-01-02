@@ -13,7 +13,7 @@ export type ImageCompareImage = {
 };
 
 /** How ImageCompare lays the two images out. */
-export type ImageCompareMode = 'side-by-side' | 'wipe';
+export type ImageCompareMode = 'side-by-side' | 'wipe' | 'difference';
 
 /** How far the `before` image is shifted, in image pixels, to line it up with `after`. */
 export type ImageCompareOffset = {
@@ -34,6 +34,7 @@ export type ImageCompareProps = Omit<HTMLAttributes<HTMLDivElement>, 'class'> & 
   /**
    * `side-by-side` shows the two in panes that scroll together, stacked when the container is
    * narrow. `wipe` overlays them, with `before` shown up to a divider the reader drags.
+   * `difference` overlays them with difference blending so unchanged opaque pixels are black.
    * @default "side-by-side"
    */
   mode?: ImageCompareMode;
@@ -44,7 +45,7 @@ export type ImageCompareProps = Omit<HTMLAttributes<HTMLDivElement>, 'class'> & 
    */
   position?: number;
   /**
-   * How far `before` is shifted, in pixels, to line it up with `after` in the wipe. Side-by-side
+   * How far `before` is shifted, in pixels, to line it up with `after` in the wipe or difference. Side-by-side
    * panes are never shifted. Bindable.
    * @default { x: 0, y: 0 }
    */

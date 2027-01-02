@@ -6,5 +6,6 @@ export type {
   VideoPlayerChapter,
   VideoPlayerMarker,
   VideoPlayerProps,
+  VideoPlayerTrack,
 } from './video-player.types.ts';
 export { VideoPlayer };

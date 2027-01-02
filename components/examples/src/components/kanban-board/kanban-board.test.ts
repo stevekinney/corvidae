@@ -1568,6 +1568,48 @@ function installOrderedCardGeometry(container: HTMLElement): void {
 }
 
 describe('KanbanBoard multi-position pointer drag', () => {
+  test('embedded actions do not lift the card and counts have accessible names', async () => {
+    const card = createRawSnippet(() => ({
+      render: () => '<button type="button"><span>Open</span></button>',
+    }));
+    const { container } = renderBoard({ card });
+    const row = requiredInstance(container.querySelector('[data-key="a"]'), HTMLElement);
+    const handle = requiredInstance(row.querySelector('.cinder-sortable-handle'), HTMLElement);
+    installPointerCapture(handle);
+    const action = requiredInstance(row.querySelector('button span'), HTMLElement);
+    await fireEvent.pointerDown(action, { button: 0, pointerId: 1, pointerType: 'mouse' });
+    expect(row.classList.contains('cinder-sortable-item--placeholder')).toBe(false);
+    const count = requiredInstance(
+      container.querySelector('.cinder-kanban-board__card-count'),
+      HTMLElement,
+    );
+    expect(count.textContent?.trim()).toBe('2 cards');
+    expect(count.querySelector('.cinder-sr-only')?.textContent).toBe(' cards');
+  });
+  test('a card title starts a pointer drag while the keyboard handle remains available', async () => {
+    const { container } = renderBoard();
+    installPointerGeometry(container);
+    const handle = requiredInstance(
+      container.querySelector('[aria-label="Move Alpha"]'),
+      HTMLElement,
+    );
+    installPointerCapture(handle);
+    const row = requiredInstance(container.querySelector('[data-key="a"]'), HTMLElement);
+    const title = requiredInstance(
+      row.querySelector('.cinder-kanban-board__card-content'),
+      HTMLElement,
+    );
+    await fireEvent.pointerDown(title, {
+      button: 0,
+      clientX: 10,
+      clientY: 20,
+      pointerId: 1,
+      pointerType: 'mouse',
+    });
+    expect(row.classList.contains('cinder-sortable-item--placeholder')).toBe(true);
+    await fireEvent.pointerCancel(handle, { pointerId: 1, pointerType: 'mouse' });
+    expect(row.classList.contains('cinder-sortable-item--placeholder')).toBe(false);
+  });
   function makeSingleColumnBoard(): KanbanBoardColumn<Card>[] {
     return [
       {

@@ -1,4 +1,5 @@
 import { loadManifest, VIEWPORTS } from '@lostgradient/testing';
+import { PNG } from 'pngjs';
 
 import {
   expect,
@@ -94,4 +95,51 @@ test('ImageCompare wipe: the handle follows a mouse drag and the slider steps by
   const beforeKey = await position();
   await page.keyboard.press('ArrowRight');
   await expect.poll(position).toBeGreaterThan(beforeKey);
+});
+
+test('difference retains wipe framing for images of different heights and an offset', async ({
+  componentPage,
+}) => {
+  const page = await openFixture(componentPage);
+  const difference = page.getByTestId('image-compare-difference');
+  const frame = difference.locator('.cinder-image-compare__frame');
+  const layer = difference.locator('.cinder-image-compare__layer');
+  const image = layer.locator('img');
+  await expect(
+    difference.getByRole('region', { name: 'Difference between Round 2 and Round 3' }),
+  ).toBeVisible();
+  await expect(layer).toHaveCSS('mix-blend-mode', 'difference');
+  await expect(image).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 4, -2)');
+  const geometry = await frame.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    const after = element
+      .querySelector('.cinder-image-compare__image--after')!
+      .getBoundingClientRect();
+    const beforeLayer = element
+      .querySelector('.cinder-image-compare__layer')!
+      .getBoundingClientRect();
+    return {
+      width: rect.width,
+      height: rect.height,
+      afterWidth: after.width,
+      afterHeight: after.height,
+      layerWidth: beforeLayer.width,
+      layerHeight: beforeLayer.height,
+    };
+  });
+  expect(geometry).toEqual({
+    width: 480,
+    height: 240,
+    afterWidth: 480,
+    afterHeight: 240,
+    layerWidth: 480,
+    layerHeight: 240,
+  });
+  const screenshot = PNG.sync.read(await frame.screenshot());
+  const pixel = (x: number, y: number) => {
+    const index = (y * screenshot.width + x) * 4;
+    return [...screenshot.data.subarray(index, index + 3)];
+  };
+  expect(pixel(10, 10)).toEqual([0, 0, 0]);
+  expect(pixel(30, 170)).not.toEqual([0, 0, 0]);
 });

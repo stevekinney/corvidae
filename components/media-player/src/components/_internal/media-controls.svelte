@@ -159,11 +159,15 @@
       </div>
     {/if}
     <div class="cinder-media-controls__row" data-cinder-trailing={trailing ? '' : undefined}>
-      {@render primaryButton()}
-      {@render backButton()}
-      {@render timeReadout()}
-      {#if secondary}{@render secondary()}{/if}
-      {@render toggles()}
+      <div class="cinder-media-controls__playback">
+        {@render primaryButton()}
+        {@render backButton()}
+        {@render timeReadout()}
+      </div>
+      <div class="cinder-media-controls__settings">
+        {#if secondary}{@render secondary()}{/if}
+        {@render toggles()}
+      </div>
       {#if trailing}{@render trailing()}{/if}
     </div>
   {:else}

@@ -68,6 +68,14 @@
       }}
     />
   </div>
+  <div data-testid="image-compare-difference">
+    <ImageCompare
+      mode="difference"
+      offset={{ x: 4, y: -2 }}
+      before={{ src: capture(2, 300), alt: 'Checkout form, round 2', label: 'Round 2' }}
+      after={{ src: capture(3, 240), alt: 'Checkout form, round 3', label: 'Round 3' }}
+    />
+  </div>
 </div>
 
 <style>

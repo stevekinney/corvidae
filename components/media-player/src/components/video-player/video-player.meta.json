@@ -2,7 +2,7 @@
   "$schema": "../../../../../packages/component-tooling/src/schemas/component-meta.schema.json",
   "category": "action",
   "status": "alpha",
-  "purpose": "Native video element with its own controls for play, pause, replay, seeking, elapsed and total time, mute, and full screen.",
+  "purpose": "Native video element with playback, volume, caption, full-screen and picture-in-picture controls.",
   "tags": ["media", "video"],
   "useWhen": [
     "Playing a single video from an https, http, or blob URL with accessible controls.",

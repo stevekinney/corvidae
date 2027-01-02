@@ -1,8 +1,8 @@
 # VideoPlayer
 
-Native video element with its own controls for play, pause, replay, seeking, elapsed and total time, mute, and full screen.
+Native video element with playback, volume, caption, full-screen and picture-in-picture controls.
 
-The seek slider runs the full width under the video, and the buttons wrap in a row beneath it: the filled play button, Back 5 seconds, the elapsed and total time (`1:05 / 3:20`, or `1:02:05` from an hour up) once the length is known, the playback speed menu, then the mute and full-screen toggles, with the `actions` snippet at the inline end. `markers` draw numbered buttons on the seek track, `chapters` list the sections under the controls, and `currentTime` binds the position in seconds, so a page can read it and seek by writing it. `poster` shows an image before playback; `posterTime` shows a frame of the video itself instead, so the first frame is not blank, without moving where Play starts: the frame is shown from the chosen second once the length is known, `currentTime` and the seek track keep their position, and the first press of Play begins at `currentTime` (`0` by default). With both `poster` and `posterTime` set, `poster` wins and the player does not seek. The arrow keys move the slider five seconds and Page Up and Page Down a tenth of the video; Home and End go to the start and the end. Full screen takes the whole player, controls included, and its toggle shows only where the document may go full screen. The player shows no captions yet: pair spoken video with a transcript.
+The seek slider spans the player. Playback controls sit at the start of the row and settings at the end, wrapping on narrow screens. `tracks` supplies native WebVTT caption or subtitle tracks; the viewer can select one or turn them off. Full screen and picture in picture appear when supported. `markers` draw numbered buttons on the seek track, `chapters` list sections, and `currentTime` binds the position. `poster` takes precedence over `posterTime`, which shows a frame without changing the playback position. Arrow keys seek five seconds; Home and End go to the start and end.
 
 ## Usage
 
@@ -45,6 +45,7 @@ The seek slider runs the full width under the video, and the buttons wrap in a r
 | `poster` | `string` | no | — | Image shown before playback starts. |
 | `posterTime` | `number` | no | — | Second of the video to show before playback starts, once its length is known, so the first frame is not blank. It moves only what is shown: `currentTime`, the seek track, and the first play still start from `currentTime`. Ignored when `poster` is set. A negative, `NaN` or infinite value is ignored too: the player does not seek. A value past the end of the video shows the last frame. |
 | `src` | `string` | yes | — | Media source. Only `https:`, `http:`, and `blob:` URLs load; any other scheme renders the unavailable state. |
+| `tracks` | `VideoPlayerTrack[]` | no | — | Native WebVTT caption and subtitle tracks. Only the first default is selected. |
 | `actions` | `(opaque)` | no | — | Content drawn last in the controls row, given the current position. Not expressible in JSON Schema; see the component types for the signature. |
 
 <!-- generated:props:end -->

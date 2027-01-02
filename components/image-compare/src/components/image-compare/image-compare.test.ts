@@ -53,6 +53,19 @@ function byOwnText(scope: ParentNode, text: string): HTMLElement[] {
 }
 
 describe('ImageCompare', () => {
+  test('difference overlays both images in the wipe frame with the requested offset', () => {
+    const { container } = render(ImageCompare, {
+      before,
+      after,
+      mode: 'difference',
+      offset: { x: 4, y: -2 },
+    });
+    const layer = required(container, '[data-cinder-image-compare-layer="before"]');
+    expect(layer.querySelector('img')?.getAttribute('alt')).toBe(before.alt);
+    expect(inlineStyle(layer.querySelector('img')!, 'transform')).toBe('translate(4px, -2px)');
+    expect(inlineStyle(layer, 'clip-path')).toBe('');
+    expect(container.querySelector('input[type="range"]')).toBeNull();
+  });
   test('the wipe root fills its container like the side-by-side frames, and scrolls a wider frame in the viewport', () => {
     const css = readFileSync(new URL('./image-compare.css', import.meta.url), 'utf8');
     expect(/\.cinder-image-compare\[data-cinder-mode='wipe'\]\s*\{/.test(css)).toBe(false);

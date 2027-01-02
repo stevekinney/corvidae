@@ -101,6 +101,14 @@
     overflow: hidden;
   }
 
+  .cinder-image-compare[data-cinder-mode='difference'] .cinder-image-compare__frame {
+    isolation: isolate;
+  }
+
+  .cinder-image-compare[data-cinder-mode='difference'] .cinder-image-compare__layer {
+    mix-blend-mode: difference;
+  }
+
   .cinder-image-compare__divider {
     position: absolute;
     inset-block: 0;

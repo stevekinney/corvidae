@@ -45,6 +45,36 @@ async function loadDuration(media: HTMLMediaElement, duration: number, currentTi
 }
 
 describe('VideoPlayer', () => {
+  test('level changes independently of mute and captions are optional', async () => {
+    const { container, getByRole, queryByLabelText } = render(VideoPlayer, {
+      src: SOURCE,
+      label: LABEL,
+    });
+    const media = mediaElement(container);
+    const level = getByRole('slider', { name: 'Volume' }) as HTMLInputElement;
+    await fireEvent.input(level, { target: { value: '0.4' } });
+    expect(media.volume).toBe(0.4);
+    await fireEvent.click(getByRole('button', { name: 'Mute' }));
+    expect(media.muted).toBe(true);
+    expect(media.volume).toBe(0.4);
+    expect(queryByLabelText('Captions')).toBeNull();
+    expect(container.querySelector('[aria-label="Picture in picture"]')).toBeNull();
+  });
+
+  test('renders native tracks and only the first default', () => {
+    const { container } = render(VideoPlayer, {
+      src: SOURCE,
+      label: LABEL,
+      tracks: [
+        { src: '/english.vtt', kind: 'captions', srclang: 'en', label: 'English', default: true },
+        { src: '/spanish.vtt', kind: 'subtitles', srclang: 'es', label: 'Spanish', default: true },
+      ],
+    });
+    const tracks = container.querySelectorAll('track');
+    expect(tracks).toHaveLength(2);
+    expect(tracks[0]?.hasAttribute('default')).toBe(true);
+    expect(tracks[1]?.hasAttribute('default')).toBe(false);
+  });
   test('renders a labelled group with the native element and controls', () => {
     const { container, getByRole } = render(VideoPlayer, { src: SOURCE, label: LABEL });
     expect(getByRole('group', { name: LABEL })).toBeTruthy();
@@ -139,16 +169,22 @@ describe('VideoPlayer', () => {
     expect(container.querySelector('.cinder-media-controls__time')?.textContent).toBe(
       '1:05 / 1:02:05',
     );
-    expect(getByRole('slider').getAttribute('aria-valuetext')).toBe('1:05 of 1:02:05');
+    expect(getByRole('slider', { name: `${LABEL} position` }).getAttribute('aria-valuetext')).toBe(
+      '1:05 of 1:02:05',
+    );
   });
 
   test('the arrow keys move the position five seconds', async () => {
     const { container, getByRole } = render(VideoPlayer, { src: SOURCE, label: LABEL });
     const media = mediaElement(container);
     await loadDuration(media, 200, 50);
-    await fireEvent.keyDown(getByRole('slider'), { key: 'ArrowRight' });
+    await fireEvent.keyDown(getByRole('slider', { name: `${LABEL} position` }), {
+      key: 'ArrowRight',
+    });
     expect(media.currentTime).toBeCloseTo(55);
-    await fireEvent.keyDown(getByRole('slider'), { key: 'ArrowLeft' });
+    await fireEvent.keyDown(getByRole('slider', { name: `${LABEL} position` }), {
+      key: 'ArrowLeft',
+    });
     expect(media.currentTime).toBeCloseTo(50);
   });
 
@@ -390,7 +426,7 @@ describe('VideoPlayer markers', () => {
       'Play or pause',
       'Back 5 seconds',
     ]);
-    expect(order.slice(5)).toEqual(['Playback speed, normal', 'Mute']);
+    expect(order.slice(5)).toEqual(['Playback speed, normal', 'Volume', 'Mute']);
   });
 
   test('AudioPlayer keeps play before its seek slider', async () => {

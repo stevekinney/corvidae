@@ -27,6 +27,11 @@ function solidImage(hex: string): string {
   );
 }
 
+function checkoutCapture(button: string): string {
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='480' height='300'><rect width='480' height='300' fill='#fff'/><rect width='480' height='42' fill='#f1f3f9'/><text x='24' y='27' font-family='sans-serif' font-size='16' fill='#20283a'>Checkout</text><text x='24' y='76' font-family='sans-serif' font-size='14' fill='#20283a'>Payment details</text><text x='24' y='105' font-family='sans-serif' font-size='12' fill='#475569'>Card number</text><rect x='24' y='114' width='432' height='38' rx='6' fill='#fff' stroke='#94a3b8'/><text x='36' y='138' font-family='sans-serif' font-size='13' fill='#64748b'>1234 1234 1234 1234</text><text x='24' y='180' font-family='sans-serif' font-size='12' fill='#475569'>Name on card</text><rect x='24' y='190' width='432' height='38' rx='6' fill='#fff' stroke='#94a3b8'/><rect x='24' y='244' width='432' height='38' rx='6' fill='${button}'/><text x='240' y='268' text-anchor='middle' font-family='sans-serif' font-size='13' fill='#fff'>Pay $48.00</text></svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+
 /** An invented wordmark as an inline SVG, so a seeded logo needs no asset or network. */
 function wordmark(name: string): string {
   const width = name.length * 17 + 12;
@@ -686,8 +691,16 @@ const PREVIEW_CONTENT: Readonly<Record<string, PreviewContent>> = {
   },
   'image-compare': {
     props: {
-      before: { src: solidImage('b8c4d4'), alt: 'A blue-grey placeholder', label: 'Before' },
-      after: { src: solidImage('4537c9'), alt: 'A violet placeholder', label: 'After' },
+      before: {
+        src: checkoutCapture('#1b2433'),
+        alt: 'Checkout form with a dark payment button',
+        label: 'Before',
+      },
+      after: {
+        src: checkoutCapture('#4537c9'),
+        alt: 'Checkout form with a violet payment button',
+        label: 'After',
+      },
     },
   },
 

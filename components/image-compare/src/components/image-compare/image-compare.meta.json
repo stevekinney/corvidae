@@ -2,7 +2,7 @@
   "$schema": "../../../../../packages/component-tooling/src/schemas/component-meta.schema.json",
   "category": "data-display",
   "status": "beta",
-  "purpose": "Compares two screenshots side by side in panes that scroll together, or overlaid with a wipe the reader drags or steps with a slider.",
+  "purpose": "Compares two screenshots in synchronized panes, with a wipe, or as a visual difference.",
   "tags": ["image-compare"],
   "useWhen": [
     "Checking what changed between two versions of the same screen, such as two review rounds."

@@ -4,6 +4,7 @@
     VideoPlayerChapter,
     VideoPlayerMarker,
     VideoPlayerProps,
+    VideoPlayerTrack,
   } from './video-player.types.ts';
 </script>
 
@@ -11,7 +12,10 @@
   import { untrack } from 'svelte';
 
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
-  import { MediaPlayerState } from '../_internal/media-player-state.svelte.ts';
+  import {
+    isPlayableMediaSource,
+    MediaPlayerState,
+  } from '../_internal/media-player-state.svelte.ts';
   import MediaControls from '../_internal/media-controls.svelte';
   import { formatMediaTime } from '../_internal/media-time.ts';
   import { Dropdown } from '@lostgradient/dropdown/components/dropdown/index.ts';
@@ -30,6 +34,7 @@
     chapters,
     chaptersLabel = 'Chapters',
     playbackRates = DEFAULT_PLAYBACK_RATES,
+    tracks = [],
     currentTime = $bindable(0),
     actions,
     class: customClassName,
@@ -90,6 +95,45 @@
   );
 
   let playbackRate = $state(1);
+  const availableTracks = $derived(tracks.filter((track) => isPlayableMediaSource(track.src)));
+  const defaultTrack = $derived(availableTracks.findIndex((track) => track.default));
+  let selectedTrack = $derived(defaultTrack);
+
+  function selectTrack(index: number): void {
+    selectedTrack = index;
+    const textTracks = player.element?.textTracks;
+    if (!textTracks) return;
+    for (let i = 0; i < textTracks.length; i++) {
+      const track = textTracks[i];
+      if (track) track.mode = i === index ? 'showing' : 'disabled';
+    }
+  }
+
+  let pictureInPictureSupported = $state(false);
+  let pictureInPicture = $state(false);
+  $effect(() => {
+    pictureInPictureSupported =
+      document.pictureInPictureEnabled === true &&
+      typeof HTMLVideoElement.prototype.requestPictureInPicture === 'function';
+    const video = player.element;
+    if (!(video instanceof HTMLVideoElement)) return;
+    const sync = () => {
+      pictureInPicture = document.pictureInPictureElement === video;
+    };
+    video.addEventListener('enterpictureinpicture', sync);
+    video.addEventListener('leavepictureinpicture', sync);
+    return () => {
+      video.removeEventListener('enterpictureinpicture', sync);
+      video.removeEventListener('leavepictureinpicture', sync);
+    };
+  });
+  function togglePictureInPicture(): void {
+    const video = player.element;
+    if (!(video instanceof HTMLVideoElement)) return;
+    if (document.pictureInPictureElement === video)
+      void document.exitPictureInPicture().catch(() => {});
+    else void video.requestPictureInPicture().catch(() => {});
+  }
 
   const rateText = (rate: number): string => `${rate}x`;
   const speedLabel = $derived(
@@ -188,6 +232,43 @@
         </Dropdown.Group>
       </Dropdown.Menu>
     </Dropdown>
+    <label class="cinder-video-player__volume"
+      >Volume
+      <input
+        type="range"
+        aria-label="Volume"
+        min="0"
+        max="1"
+        step="0.01"
+        value={player.volume}
+        oninput={(event) => {
+          if (player.element) player.element.volume = event.currentTarget.valueAsNumber;
+        }}
+      />
+    </label>
+    {#if availableTracks.length > 0}
+      <label class="cinder-video-player__captions"
+        >Captions
+        <select
+          value={selectedTrack}
+          onchange={(event) => selectTrack(Number(event.currentTarget.value))}
+        >
+          <option value={-1}>Off</option>
+          {#each availableTracks as track, index (index)}
+            <option value={index}>{track.label}</option>
+          {/each}
+        </select>
+      </label>
+    {/if}
+    {#if pictureInPictureSupported}
+      <button
+        type="button"
+        class="cinder-media-controls__action"
+        aria-label="Picture in picture"
+        aria-pressed={pictureInPicture}
+        onclick={togglePictureInPicture}>PiP</button
+      >
+    {/if}
   {/if}
 {/snippet}
 
@@ -203,7 +284,6 @@
   class={classNames('cinder-video-player', customClassName)}
   data-cinder-unavailable={player.unavailable ? '' : undefined}
 >
-  <!-- svelte-ignore a11y_media_has_caption -->
   <video
     bind:this={player.element}
     class="cinder-video-player__media"
@@ -213,7 +293,17 @@
     playsinline
     aria-label={label}
     {...player.handlers}
-  ></video>
+  >
+    {#each availableTracks as track, index (index)}
+      <track
+        src={track.src}
+        kind={track.kind}
+        srclang={track.srclang}
+        label={track.label}
+        default={index === defaultTrack}
+      />
+    {/each}
+  </video>
   {#if player.unavailable}
     <!-- A source that cannot play leaves the element with no picture, so the same-sized frame says
          so in words, with the player's label, instead of an empty grey box and a small word under

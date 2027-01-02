@@ -234,6 +234,19 @@
     gap: var(--cinder-space-2);
   }
 
+  .cinder-media-controls__playback,
+  .cinder-media-controls__settings {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--cinder-space-2);
+  }
+
+  .cinder-media-controls__settings {
+    margin-inline-start: auto;
+    min-inline-size: 0;
+  }
+
   /* The `trailing` content sits at the row's inline end. */
   .cinder-media-controls__row[data-cinder-trailing] > :last-child {
     margin-inline-start: auto;
@@ -260,17 +273,21 @@
       gap: var(--cinder-space-4) var(--cinder-space-3);
     }
 
-    .cinder-media-controls__row > .cinder-media-controls__button,
-    .cinder-media-controls__row > .cinder-media-controls__action {
+    .cinder-media-controls__row .cinder-media-controls__button,
+    .cinder-media-controls__row .cinder-media-controls__action {
       position: relative;
     }
 
-    .cinder-media-controls__row > .cinder-media-controls__button::after,
-    .cinder-media-controls__row > .cinder-media-controls__action::after {
+    .cinder-media-controls__row .cinder-media-controls__button::after,
+    .cinder-media-controls__row .cinder-media-controls__action::after {
       content: '';
       position: absolute;
       inset-block: min(0px, calc((100% - var(--cinder-touch-target-min)) / 2));
       inset-inline: min(0px, calc((100% - var(--cinder-touch-target-min)) / 2));
+    }
+    .cinder-media-controls__playback,
+    .cinder-media-controls__settings {
+      gap: var(--cinder-space-4) var(--cinder-space-3);
     }
   }
 }

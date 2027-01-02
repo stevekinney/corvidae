@@ -445,8 +445,9 @@
               {column.title}
             {/if}
             <span class="cinder-kanban-board__card-count">
-              {column.cards.length}{' '}
-              {column.cards.length === 1 ? 'card' : 'cards'}
+              {column.cards.length}<span class="cinder-sr-only">
+                {column.cards.length === 1 ? 'card' : 'cards'}</span
+              >
             </span>
           </div>
           {#if columnActions}
@@ -499,6 +500,7 @@
                 ),
               )}
               <SortableItem
+                dragFromBody
                 item={currentCard}
                 itemKey={cardKey}
                 index={cardIndex}

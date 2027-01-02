@@ -18,6 +18,8 @@
     reorderMode?: SortableReorderMode;
     /** Where the handle goes: after the content, or wherever the content renders it. */
     handlePlacement?: 'end' | 'content';
+    /** Allow pointer dragging from the non-interactive row body. */
+    dragFromBody?: boolean;
     formatMoveUpLabel?: (itemLabel: string) => string;
     formatMoveDownLabel?: (itemLabel: string) => string;
     children: Snippet<[SortableItemContext]>;
@@ -43,6 +45,7 @@
     formatHandleLabel,
     reorderMode = 'handle',
     handlePlacement = 'end',
+    dragFromBody = false,
     formatMoveUpLabel = (label) => `Move ${label} up`,
     formatMoveDownLabel = (label) => `Move ${label} down`,
     children,
@@ -448,6 +451,18 @@
     scheduleAutoScroll();
   }
 
+  function handleRowPointerDown(event: PointerEvent): void {
+    if (!dragFromBody || !(event.target instanceof Element)) return;
+    if (event.target.closest('[data-sortable-row]') !== rowEl) return;
+    if (
+      event.target.closest(
+        'button, a, input, select, textarea, [contenteditable], [role="button"], [role="link"]',
+      )
+    )
+      return;
+    handlePointerDown(event);
+  }
+
   function handlePointerMove(event: PointerEvent): void {
     if (!pointerActive || event.pointerId !== pointerId) return;
     latestPointerX = event.clientX;
@@ -693,6 +708,7 @@
 
 <li
   bind:this={rowEl}
+  onpointerdown={handleRowPointerDown}
   data-sortable-row
   data-key={itemKey}
   data-key-type={typeof itemKey}

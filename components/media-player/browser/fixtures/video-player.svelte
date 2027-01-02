@@ -60,15 +60,22 @@
   let source = $state<string | undefined>(undefined);
   let reviewSource = $state<string | undefined>(undefined);
   let reviewTime = $state(19);
+  let captionSources = $state<string[]>([]);
 
   onMount(() => {
     const url = silentWavUrl(4);
     const reviewUrl = silentWavUrl(48);
     source = url;
     reviewSource = reviewUrl;
+    captionSources = ['Hello', 'Hola'].map((text) =>
+      URL.createObjectURL(
+        new Blob([`WEBVTT\n\n00:00:00.000 --> 00:00:03.000\n${text}\n`], { type: 'text/vtt' }),
+      ),
+    );
     return () => {
       URL.revokeObjectURL(url);
       URL.revokeObjectURL(reviewUrl);
+      for (const caption of captionSources) URL.revokeObjectURL(caption);
     };
   });
 </script>
@@ -77,7 +84,17 @@
 <div class="video-player-cases">
   {#if source !== undefined}
     <div data-testid="video-player-playable">
-      <VideoPlayer src={source} label="Fixture clip" />
+      <VideoPlayer
+        src={source}
+        label="Fixture clip"
+        tracks={captionSources.map((src, index) => ({
+          src,
+          kind: 'captions' as const,
+          srclang: index === 0 ? 'en' : 'es',
+          label: index === 0 ? 'English' : 'Spanish',
+          default: index === 0,
+        }))}
+      />
     </div>
   {/if}
 
