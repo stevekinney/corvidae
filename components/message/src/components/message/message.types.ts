@@ -24,6 +24,8 @@ export type MessageProps = Omit<HTMLAttributes<HTMLElement>, 'class' | 'role'> &
   timestamp?: string;
   /** Optional speaker name override (defaults derived from role). */
   name?: string;
+  /** Hide the visual name while retaining it for assistive technology. */
+  nameVisible?: boolean;
   /** Additional class names merged with `.cinder-message`. */
   class?: string;
   /** Message body content. */

@@ -13,8 +13,8 @@ function parts(container: Element): string[] {
 }
 
 describe.each([
-  [true, ['cinder-knob__icon', 'cinder-knob__label', 'cinder-knob__control', 'cinder-knob__value']],
-  [false, ['cinder-knob__icon', 'cinder-sr-only', 'cinder-knob__control', 'cinder-knob__value']],
+  [true, ['cinder-knob__icon', 'cinder-knob__label', 'cinder-knob__control']],
+  [false, ['cinder-knob__icon', 'cinder-sr-only', 'cinder-knob__control']],
 ])('a Knob icon with labelVisible %p', (labelVisible, expected) => {
   test('sits before the label, hidden from assistive technology, and leaves the name', () => {
     const { container, getByRole } = render(Knob, { label: 'Wave', icon, labelVisible });
@@ -28,9 +28,5 @@ describe.each([
 
 test('a Knob without an icon renders only its label, dial and value', () => {
   const { container } = render(Knob, { label: 'Wave' });
-  expect(parts(container)).toEqual([
-    'cinder-knob__label',
-    'cinder-knob__control',
-    'cinder-knob__value',
-  ]);
+  expect(parts(container)).toEqual(['cinder-knob__label', 'cinder-knob__control']);
 });

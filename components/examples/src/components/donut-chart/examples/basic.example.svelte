@@ -13,4 +13,4 @@
   ];
 </script>
 
-<DonutChart label="Workload" {data} centerLabel="Tasks" valueLabels />
+<DonutChart label="Workload" {data} centerLabel="Total" valueLabels />

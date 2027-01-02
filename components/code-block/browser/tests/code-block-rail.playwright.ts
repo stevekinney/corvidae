@@ -351,6 +351,9 @@ for (const theme of ['light', 'dark'] as const) {
     }, testInfo) => {
       const page = await open(componentPage, width, theme, true);
       const reading = await readFloatingMetadataOverlap(page, 'floating-language');
+      const dimensions = await widths(page, 'floating-language');
+      expect(dimensions.blockScroll).toBeLessThanOrEqual(dimensions.blockClient);
+      expect(dimensions.pageScroll).toBeLessThanOrEqual(dimensions.pageClient);
       expect(reading.measuredMetadataWidth).not.toBe('');
       expect(reading.metadataWidth).toBeGreaterThan(0);
       expect(reading.start.visibleCode).toBeGreaterThan(0);

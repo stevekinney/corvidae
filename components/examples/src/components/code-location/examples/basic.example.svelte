@@ -7,4 +7,4 @@
   import { CodeLocation } from '@lostgradient/cinder';
 </script>
 
-<CodeLocation file="src/routes/+page.svelte" />
+<CodeLocation file="src/routes/+page.svelte" line={3} lineEnd={8} />

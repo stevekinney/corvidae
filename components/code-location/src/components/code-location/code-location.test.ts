@@ -58,4 +58,21 @@ describe('CodeLocation', () => {
     const { container } = render(CodeLocation, { file: 'src/index.ts', column: 7 });
     expect(container.querySelector('code')?.textContent).toBe('src/index.ts');
   });
+
+  test('renders only valid inclusive line ranges', () => {
+    for (const [line, lineEnd, expected] of [
+      [3, 8, 'src/index.ts:3–8'],
+      [3, 3, 'src/index.ts:3'],
+      [3, 2, 'src/index.ts:3'],
+      [undefined, 8, 'src/index.ts'],
+    ] as const) {
+      const { container, unmount } = render(CodeLocation, {
+        file: 'src/index.ts',
+        ...(line === undefined ? {} : { line }),
+        lineEnd,
+      });
+      expect(container.querySelector('code')?.textContent).toBe(expected);
+      unmount();
+    }
+  });
 });

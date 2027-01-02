@@ -11,16 +11,16 @@
     align-items: center;
     gap: var(--cinder-space-1);
     border: 0;
-    border-radius: 0;
-    background: none;
-    color: var(--cinder-accent-text);
+    border-radius: var(--cinder-radius-full);
+    background: var(--cinder-accent-soft-background);
+    color: var(--cinder-accent-soft-text);
     cursor: pointer;
     font: inherit;
     /* A marker never narrows below a readable bracket: user text-spacing overrides widen its label,
      * and the padding and minimum let the box grow with it instead of clipping the number. */
     min-inline-size: 1.25rem;
     justify-content: center;
-    padding: 0 var(--cinder-space-0-5);
+    padding: 0 var(--cinder-space-1-5);
     vertical-align: baseline;
     text-decoration: none;
     /* Anchors the hit area below. */
@@ -51,14 +51,13 @@
    * so a tap on a touch screen does not leave it stuck. */
   @media (hover: hover) {
     .cinder-citation__marker:hover:not(:disabled) {
-      color: var(--cinder-accent-text-hover);
+      background: var(--cinder-accent-soft-background-hover);
       text-decoration: underline;
     }
   }
 
   .cinder-citation__marker:active:not(:disabled) {
-    color: var(--cinder-accent-text-hover);
-    background: var(--cinder-accent-background);
+    background: var(--cinder-accent-soft-background-active);
   }
 
   /* The marker is painted at its text height, but its hit area is at least 24px tall (and 44px on

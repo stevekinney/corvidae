@@ -39,8 +39,7 @@
     align-items: center;
     justify-content: center;
     gap: var(--cinder-space-1-5);
-    /* Above the anchor, so the pill's own border runs unbroken across the join and the tail reads
-       as coming out from under it. */
+    /* The tail covers the middle of the lower border, joining both pieces into one shape. */
     position: relative;
     z-index: 1;
     box-sizing: border-box;
@@ -67,6 +66,8 @@
      sits behind the pill and its lower corner, about 8px below, is the point on the map. The same
      border colour and fill as the pill, in every state, keep the two drawn as one shape. */
   .cinder-map-marker__anchor {
+    position: relative;
+    z-index: 2;
     flex: none;
     inline-size: 12px;
     block-size: 12px;

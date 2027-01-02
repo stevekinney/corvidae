@@ -5,7 +5,7 @@
 
 <script lang="ts">
   import { Knob } from '@lostgradient/cinder';
-  let value = $state(0.5);
+  let value = $state(43);
 </script>
 
-<Knob label="Mix" min={0} max={1} step={0} bind:value />
+<Knob label="Mix" min={0} max={100} bind:value />

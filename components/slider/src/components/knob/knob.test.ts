@@ -3,6 +3,17 @@ import { afterEach, expect, mock, test } from 'bun:test';
 import AudioBindings from './audio-bindings.test.svelte';
 import Knob from './knob.svelte';
 afterEach(cleanup);
+test('the dial displays its live value while preserving slider semantics', async () => {
+  const { getByRole, container } = render(Knob, { label: 'Mix', value: 43 });
+  const control = getByRole('slider', { name: 'Mix' });
+  const value = control.querySelector('.cinder-knob__value');
+  expect(value?.textContent).toBe('43');
+  expect(container.querySelectorAll('.cinder-knob__value')).toHaveLength(1);
+  await fireEvent.keyDown(control, { key: 'ArrowUp' });
+  expect(control.getAttribute('aria-valuenow')).toBe('44');
+  expect(value?.textContent).toBe('44');
+  await fireEvent.keyUp(control, { key: 'ArrowUp' });
+});
 test('parent and audio controls update each other through bindings', async () => {
   const { getByRole, getByTestId } = render(AudioBindings);
   const knob = getByRole('slider', { name: 'Knob' });

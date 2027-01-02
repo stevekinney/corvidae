@@ -13,4 +13,10 @@
     font-family: var(--cinder-font-mono);
     font-size: inherit;
   }
+  .cinder-code-location__separator {
+    color: var(--cinder-text-muted);
+  }
+  .cinder-code-location__number {
+    color: var(--cinder-text-secondary);
+  }
 }

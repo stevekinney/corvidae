@@ -95,7 +95,7 @@
     svg
     > * {
     transform-origin: center;
-    animation: cinder-connection-indicator-spin var(--cinder-duration-spin) linear infinite;
+    animation: cinder-connection-indicator-spin 2s linear infinite;
   }
 
   @media (prefers-reduced-motion: reduce) {

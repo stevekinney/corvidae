@@ -1,38 +1,46 @@
 <script lang="ts" module>
-  export const title = 'A phone detail page';
+  export const title = 'Reservations';
   export const description =
-    'Back, the page title at 20px bold, then icon actions with tooltips, pinned over the content as it scrolls. The bar is translucent and draws no rule. titleWrap shows a long name in full.';
+    'A scrolling reservation detail with navigation and a contextual save action.';
 </script>
 
 <script lang="ts">
-  import { AppBar } from '@lostgradient/cinder';
-  import Share from '@lucide/svelte/icons/share';
+  import { AppBar, Button } from '@lostgradient/cinder';
   import Star from '@lucide/svelte/icons/star';
+  let showingReservation = $state(true);
+  let saved = $state(false);
 </script>
 
-{#snippet shareIcon()}<Share class="cinder-icon-md" aria-hidden="true" />{/snippet}
 {#snippet saveIcon()}<Star class="cinder-icon-md" aria-hidden="true" />{/snippet}
 
 <div
   style="max-inline-size: 375px; block-size: 20rem; overflow: auto; margin-inline: auto; border: var(--cinder-border-width) solid var(--cinder-border); border-radius: var(--cinder-radius-lg);"
 >
-  <AppBar
-    title="Death & Co on East Sixth Street"
-    titleWrap
-    headingLevel={2}
-    back={{ onclick: () => {} }}
-    actions={[
-      { label: 'Share', icon: shareIcon, onclick: () => {} },
-      { label: 'Save', icon: saveIcon, onclick: () => {} },
-    ]}
-  />
-  {#each ['Hours', 'Menu', 'Happy hour', 'Getting there', 'Reservations', 'Reviews'] as heading (heading)}
-    <section style="padding: 1rem;">
-      <h3 style="margin: 0 0 0.5rem;">{heading}</h3>
-      <p style="margin: 0;">
-        Cocktail bar in LoDo. Happy hour runs from four to six on weekdays, with half-price classics
-        and a short bar menu. The bar below the title stays pinned while this page moves under it.
-      </p>
+  {#if showingReservation}
+    <AppBar
+      title="Reservation"
+      headingLevel={2}
+      back={{ onclick: () => (showingReservation = false) }}
+      actions={[
+        {
+          label: saved ? 'Unsave reservation' : 'Save reservation',
+          icon: saveIcon,
+          onclick: () => (saved = !saved),
+        },
+      ]}
+    />
+    <section style="padding: var(--cinder-space-4); min-block-size: 30rem;">
+      <h3>Table for two</h3>
+      <p>Friday at 7:00 p.m.</p>
+      <p>{saved ? 'Saved reservation' : 'Reservation details'}</p>
+      <p>Scroll to see the bar stay in place.</p>
     </section>
-  {/each}
+  {:else}
+    <AppBar title="Reservations" headingLevel={2} />
+    <div style="padding: var(--cinder-space-4);">
+      <Button variant="secondary" onclick={() => (showingReservation = true)}
+        >Table for two at 7:00 p.m. Friday</Button
+      >
+    </div>
+  {/if}
 </div>

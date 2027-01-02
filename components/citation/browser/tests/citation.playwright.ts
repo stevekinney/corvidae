@@ -46,6 +46,39 @@ function spaceTwoPixels(page: Page): Promise<number> {
 
 for (const viewport of viewports) {
   test.describe(`Citation title and excerpt at ${viewport.width}px`, () => {
+    test('the inline badge keeps its target, focus and source link', async ({ componentPage }) => {
+      const page = await openHierarchy(componentPage, viewport);
+      const marker = page.getByRole('button', { name: 'Title and excerpt (1)' });
+      await expect(marker).toHaveText('[1]');
+      const target = marker.locator('.cinder-citation__marker-hit-target');
+      const targetBox = await target.boundingBox();
+      expect(targetBox!.width).toBeGreaterThanOrEqual(24);
+      expect(targetBox!.height).toBeGreaterThanOrEqual(24);
+      const resting = await marker.evaluate((element) => getComputedStyle(element).backgroundColor);
+      expect(resting).not.toBe('rgba(0, 0, 0, 0)');
+      await marker.hover();
+      expect(
+        await marker.evaluate((element) => getComputedStyle(element).textDecorationLine),
+      ).toContain('underline');
+      const hovered = await marker.evaluate((element) => getComputedStyle(element).backgroundColor);
+      expect(hovered).not.toBe(resting);
+      await page.mouse.down();
+      expect(
+        await marker.evaluate((element) => getComputedStyle(element).backgroundColor),
+      ).not.toBe(hovered);
+      await page.mouse.up();
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('Tab');
+      await marker.focus();
+      expect(await marker.evaluate((element) => getComputedStyle(element).boxShadow)).not.toBe(
+        'none',
+      );
+      await marker.press('Enter');
+      await expect(page.locator('.cinder-citation__panel').getByRole('link')).toHaveAttribute(
+        'href',
+        '/docs/refunds',
+      );
+    });
     test('separates a long unbroken title from its excerpt and keeps both inside the panel', async ({
       componentPage,
     }) => {

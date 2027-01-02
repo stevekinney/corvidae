@@ -75,7 +75,6 @@ const PEOPLE = [
 ];
 
 const PREVIEW_CONTENT: Readonly<Record<string, PreviewContent>> = {
-  'app-bar': { props: { title: 'Reservations' } },
   'attempts-indicator': { props: { made: 2, allowed: 5 } },
   'area-chart': { props: VISITS_AND_SIGNUPS },
   avatar: { props: { name: 'Ada Quill' } },
@@ -107,9 +106,11 @@ const PREVIEW_CONTENT: Readonly<Record<string, PreviewContent>> = {
     props: {
       code: "const response = await fetch('/api/projects');\nconst projects = await response.json();",
       language: 'typescript',
+      copyable: true,
+      copyFloating: true,
     },
   },
-  'code-location': { props: { file: 'src/routes/projects.ts', line: 42 } },
+  'code-location': { props: { file: 'src/routes/projects.ts', line: 3, lineEnd: 8 } },
   'color-field': { props: { 'aria-label': 'Brand color', value: '#4537c9' } },
   'color-picker': { props: { label: 'Brand color', labelVisible: true, value: '#4537c9' } },
   'color-swatch-picker': {
@@ -146,6 +147,7 @@ const PREVIEW_CONTENT: Readonly<Record<string, PreviewContent>> = {
   'donut-chart': {
     props: {
       label: 'Storage by kind',
+      centerLabel: 'Total',
       data: [
         { id: 'images', label: 'Images', value: 46 },
         { id: 'video', label: 'Video', value: 31 },
@@ -198,7 +200,7 @@ const PREVIEW_CONTENT: Readonly<Record<string, PreviewContent>> = {
       ],
     },
   },
-  knob: { props: { label: 'Volume', value: 64 } },
+  knob: { props: { label: 'Volume', value: 43 } },
   'line-chart': { props: VISITS_AND_SIGNUPS },
   'map-legend': {
     props: {

@@ -103,15 +103,6 @@
     }
   }
 
-  /* A row that states a value rather than a tick or a dash holds the mark's place with a blank
-     slot of the same width, so the words keep the ticked rows' left edge and only a boolean row
-     shows a mark: a visible dot would read as a third state beside the check and the dash. */
-  .cinder-pricing-comparison__included > li:not(:has(> .cinder-pricing-comparison__mark))::before {
-    content: '';
-    flex: 0 0 var(--cinder-space-5);
-    block-size: var(--cinder-space-5);
-  }
-
   /* The featured badge sits on the featured column's own tint, where the soft badge fill vanishes
      and leaves bare coloured text; a solid fill keeps it a badge in light and dark, at any width. */
   .cinder-pricing-comparison__featured-badge[data-cinder-variant='accent'] {
@@ -141,9 +132,15 @@
   }
 
   .cinder-pricing-comparison__included > li {
-    display: flex;
-    align-items: flex-start;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
     gap: var(--cinder-space-2);
+  }
+
+  .cinder-pricing-comparison__included > li > span {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
   }
 
   /* An absent feature stays listed in a quieter colour, so the plans line up feature for feature. */
@@ -153,6 +150,7 @@
 
   .cinder-pricing-comparison__value {
     font-weight: var(--cinder-font-medium);
+    text-align: end;
   }
 
   /* Shared pieces. */

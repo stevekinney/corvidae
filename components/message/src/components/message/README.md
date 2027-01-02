@@ -11,7 +11,7 @@ See the [editor/chat/Cinder surface boundary](https://github.com/stevekinney/cin
   import { Message } from '@lostgradient/cinder';
 </script>
 
-<Message role="assistant" timestamp="10:00">How can I help?</Message>
+<Message role="assistant" nameVisible={false} timestamp="10:00">How can I help?</Message>
 ```
 
 ## Props
@@ -23,6 +23,7 @@ See the [editor/chat/Cinder surface boundary](https://github.com/stevekinney/cin
 | `class` | `string` | no | — | Additional class names merged with `.cinder-message`. |
 | `datetime` | `string` | no | — | The machine-readable date/time value placed on the `<time datetime>` attribute. |
 | `name` | `string` | no | — | Optional speaker name override (defaults derived from role). |
+| `nameVisible` | `boolean` | no | — | Hide the visual name while retaining it for assistive technology. |
 | `role` | `"user"` \| `"assistant"` \| `"system"` | yes | — | Role of the speaker — drives visual treatment. |
 | `timestamp` | `string` | no | — | Human-readable display text rendered inside the `<time>` element. Falls back to `datetime` when omitted. |
 | `children` | `(opaque)` | yes | — | Message body content. Not expressible in JSON Schema; see the component types for the signature. |

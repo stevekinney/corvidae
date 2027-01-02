@@ -5,16 +5,19 @@
 </script>
 
 <script lang="ts">
-  import { GroupedList, GroupedListItem } from '@lostgradient/cinder';
+  import { Badge, GroupedList, GroupedListItem } from '@lostgradient/cinder';
   import Wifi from '@lucide/svelte/icons/wifi';
 </script>
 
 <GroupedList header="Wi-Fi" footer="Known networks join automatically.">
   <GroupedListItem href="/settings/home" leadingKind="icon">
     {#snippet leading()}<Wifi size={20} />{/snippet}
-    {#snippet title()}Home{/snippet}
-    {#snippet subtitle()}Connected{/snippet}
-    {#snippet trailing()}Strong{/snippet}
+    {#snippet title()}<span
+        style="display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--cinder-space-2);"
+        ><span>Home</span>&#32;<Badge size="sm" variant="success">Connected</Badge>&#32;<span
+          style="color: var(--cinder-text-muted); font-size: var(--cinder-text-sm);">Strong</span
+        ></span
+      >{/snippet}
   </GroupedListItem>
   <GroupedListItem href="/settings/office" selected>
     {#snippet leading()}<Wifi size={20} />{/snippet}

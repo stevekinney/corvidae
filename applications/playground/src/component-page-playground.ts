@@ -169,6 +169,7 @@ const EXAMPLE_PLAYGROUND_COMPONENTS = new Set([
   'checkbox-group',
   'form-field',
   'form-section',
+  'app-bar',
   'grouped-list',
   'inspector',
   'scroll-area',

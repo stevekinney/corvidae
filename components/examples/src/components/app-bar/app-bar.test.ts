@@ -13,6 +13,7 @@ const { render, cleanup, fireEvent } = await import('@testing-library/svelte');
 const { createRawSnippet, flushSync } = await import('svelte');
 const { default: AppBar } = await import('@lostgradient/app-bar/components/app-bar/app-bar.svelte');
 const { default: PairingHarness } = await import('./app-bar-pairing-harness.test.svelte');
+const { default: ReservationsExample } = await import('./examples/basic.example.svelte');
 
 const stylesheet = readFileSync(
   new URL('../../../../app-bar/src/components/app-bar/app-bar.css', import.meta.url),
@@ -98,6 +99,15 @@ function moveTitle(title: Element, top: number): void {
 }
 
 describe('AppBar (COR-2321)', () => {
+  test('the reservation example saves and returns to the list', async () => {
+    const { getByRole, getByText } = render(ReservationsExample);
+    await fireEvent.click(getByRole('button', { name: 'Save reservation' }));
+    expect(getByText('Saved reservation')).toBeDefined();
+    await fireEvent.click(getByRole('button', { name: 'Back' }));
+    expect(getByRole('heading', { name: 'Reservations' })).toBeDefined();
+    await fireEvent.click(getByRole('button', { name: 'Table for two at 7:00 p.m. Friday' }));
+    expect(getByRole('button', { name: 'Unsave reservation' })).toBeDefined();
+  });
   test('titleWrap marks the bar, and leaving it unset adds nothing', () => {
     const wrapped = render(AppBar, { props: { title: 'Larimer Lantern', titleWrap: true } });
     expect(wrapped.container.querySelector('[data-cinder-title-wrap]')).not.toBeNull();

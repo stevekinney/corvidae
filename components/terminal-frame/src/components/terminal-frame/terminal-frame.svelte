@@ -97,10 +97,7 @@
   role="region"
   aria-labelledby={titleId}
 >
-  <Grid as="header" columns="1fr auto 1fr" gap="0" class="cinder-terminal-frame__chrome">
-    <span class="cinder-terminal-frame__traffic-lights" aria-hidden="true">
-      <span></span><span></span><span></span>
-    </span>
+  <Grid as="header" columns="1fr auto" gap="0" class="cinder-terminal-frame__chrome">
     <h2 id={titleId} class="cinder-terminal-frame__title">{title}</h2>
     <span
       class="cinder-terminal-frame__status"

@@ -11,16 +11,22 @@
   let {
     file,
     line,
+    lineEnd,
     column,
     class: customClassName,
     children,
     ...rest
   }: CodeLocationProps = $props();
-  const location = $derived(
-    `${file}${line === undefined ? '' : `:${line}${column === undefined ? '' : `:${column}`}`}`,
-  );
+  const hasRange = $derived(line !== undefined && lineEnd !== undefined && lineEnd > line);
 </script>
 
 <span class={classNames('cinder-code-location', customClassName)} {...rest}
-  ><code>{location}</code>{#if children}{@render children()}{/if}</span
+  ><code
+    ><span class="cinder-code-location__file">{file}</span>{#if line !== undefined}<span
+        class="cinder-code-location__separator">:</span
+      ><span class="cinder-code-location__number"
+        >{line}{#if hasRange}–{lineEnd}{/if}</span
+      >{#if !hasRange && column !== undefined}<span class="cinder-code-location__separator">:</span
+        ><span class="cinder-code-location__number">{column}</span>{/if}{/if}</code
+  >{#if children}{@render children()}{/if}</span
 >

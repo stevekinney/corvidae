@@ -18,18 +18,6 @@
     border-block-end: var(--cinder-border-width) solid var(--cinder-border-muted);
   }
 
-  .cinder-terminal-frame__traffic-lights {
-    display: flex;
-    gap: var(--cinder-space-1);
-  }
-
-  .cinder-terminal-frame__traffic-lights span {
-    inline-size: 0.625rem;
-    block-size: 0.625rem;
-    background: var(--cinder-text-muted);
-    border-radius: 50%;
-  }
-
   .cinder-terminal-frame__title {
     margin: 0;
     font: var(--cinder-font-medium) var(--cinder-text-sm) / 1.4 var(--cinder-font-sans);
