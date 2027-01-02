@@ -49,7 +49,7 @@ for (const viewport of viewports) {
     test('the inline badge keeps its target, focus and source link', async ({ componentPage }) => {
       const page = await openHierarchy(componentPage, viewport);
       const marker = page.getByRole('button', { name: 'Title and excerpt (1)' });
-      await expect(marker).toHaveText('[1]');
+      await expect(marker).toHaveText('1');
       const target = marker.locator('.cinder-citation__marker-hit-target');
       const targetBox = await target.boundingBox();
       expect(targetBox!.width).toBeGreaterThanOrEqual(24);

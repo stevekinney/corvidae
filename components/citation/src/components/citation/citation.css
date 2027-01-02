@@ -16,7 +16,7 @@
     color: var(--cinder-accent-soft-text);
     cursor: pointer;
     font: inherit;
-    /* A marker never narrows below a readable bracket: user text-spacing overrides widen its label,
+    /* A marker never narrows below a readable number: user text-spacing overrides widen its label,
      * and the padding and minimum let the box grow with it instead of clipping the number. */
     min-inline-size: 1.25rem;
     justify-content: center;
@@ -47,7 +47,7 @@
   }
 
   /* A marker answers the pointer: it underlines and darkens under a hover and takes a tinted face
-   * while pressed, so a bracketed number reads as a control and not as plain text. Hover is gated
+   * while pressed, so the number reads as a control and not as plain text. Hover is gated
    * so a tap on a touch screen does not leave it stuck. */
   @media (hover: hover) {
     .cinder-citation__marker:hover:not(:disabled) {

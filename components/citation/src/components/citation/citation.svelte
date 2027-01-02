@@ -182,7 +182,7 @@
     ><span class="cinder-citation__marker-hit-target" aria-hidden="true"></span>{#if chip}<span
         class="cinder-citation__chip-label"
         >{#if children}{@render children()}{:else}{sources.length}{/if}</span
-      >{:else if children}{@render children()}{:else}[{sources.length}]{/if}</button
+      >{:else if children}{@render children()}{:else}{sources.length}{/if}</button
   >
 {/snippet}
 

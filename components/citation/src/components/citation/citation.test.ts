@@ -67,11 +67,11 @@ describe('Citation', () => {
     );
   });
 
-  test('without chip the marker is plain text, as before', () => {
+  test('without chip the marker shows the source count without brackets', () => {
     const { container } = render(Citation, { sources: numberedSources(2) });
     const marker = container.querySelector('.cinder-citation__marker');
     expect(marker?.hasAttribute('data-cinder-chip')).toBe(false);
-    expect(marker?.textContent).toBe('[2]');
+    expect(marker?.textContent).toBe('2');
   });
 
   test('merges a custom class alongside cinder-citation', () => {
@@ -95,7 +95,7 @@ describe('Citation', () => {
     });
     const marker = container.querySelector('.cinder-citation__marker');
     expect(marker?.getAttribute('aria-label')).toBe('References (2)');
-    expect(marker?.textContent).toBe('[2]');
+    expect(marker?.textContent).toBe('2');
   });
 
   test('disables the marker when there are no sources', async () => {
