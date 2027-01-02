@@ -33,7 +33,7 @@
 
   const columns: DataGridColumnDef<Order>[] = [
     { key: 'id', header: 'Order', width: 120, pin: 'left' },
-    { key: 'customer', header: 'Customer', width: 220 },
+    { key: 'customer', header: 'Customer', width: 220, editable: true },
     { key: 'status', header: 'Status', width: 140 },
     { key: 'total', header: 'Total', width: 120, getValue: (order) => `$${order.total}` },
     { key: 'updated', header: 'Updated', width: 160 },
