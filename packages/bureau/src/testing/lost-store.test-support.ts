@@ -48,16 +48,19 @@ export interface LosingStore {
    * one. The writer hears of the loss once `heard` has resolved.
    */
   lose(how: Loss, picks: Picks, heard?: () => Promise<void>): void;
-  /** From the next write `picks` names on, that one included, nothing is answered. */
-  leave(picks: Picks): void;
+  /**
+   * From the next write `picks` names on, that one included, nothing is answered. The write itself
+   * lands all the same when `how` says so.
+   */
+  leave(picks: Picks, how?: Loss): void;
+  /** The same store over a connection that is never lost, for another host or the test itself. */
+  readonly shared: Storage;
   /** Answers again, once no connection is left that was lost and not yet noticed. */
   comeBack(): Promise<void>;
   /** What each write that was lost turned out to be, read back from the store. */
   readonly lost: readonly Loss[];
   /** Whether the store has gone since {@link leave}. */
   readonly away: () => boolean;
-  /** The same data as another host reaches it, whatever this one has lost. */
-  readonly elsewhere: () => Storage;
 }
 
 /** What loses a write for one kind of store. */
@@ -79,14 +82,12 @@ const writtenBy = (operations: readonly BatchOperation[]): string =>
     )
     .join('\n');
 
-function losing(
-  target: Storage,
-  connection: Connection,
-  elsewhere: LosingStore['elsewhere'],
-): LosingStore {
+function losing(target: Storage, shared: Storage, connection: Connection): LosingStore {
   const lost: Loss[] = [];
   const losses: Array<{
-    readonly how: Loss | 'away';
+    readonly how: Loss;
+    /** Whether the store is gone from here on. */
+    readonly forGood: boolean;
     readonly picks: Picks;
     readonly heard?: (() => Promise<void>) | undefined;
   }> = [];
@@ -101,10 +102,14 @@ function losing(
       return write();
     }
     losses.shift();
-    if (loss.how === 'away') {
-      away = true;
-      connection.leave();
-      lost.push('refused');
+    if (loss.forGood) {
+      const leave = (): void => {
+        away = true;
+        connection.leave();
+        lost.push(loss.how);
+      };
+      if (loss.how === 'landed') return connection.lose('landed', first, write).finally(leave);
+      leave();
       return write();
     }
     try {
@@ -141,14 +146,14 @@ function losing(
   });
   return {
     storage,
+    shared,
     lost,
-    elsewhere,
     away: () => away,
     lose(how, picks, heard) {
-      losses.push({ how, picks, heard });
+      losses.push({ how, forGood: false, picks, heard });
     },
-    leave(picks) {
-      losses.push({ how: 'away', picks });
+    leave(picks, how = 'refused') {
+      losses.push({ how, forGood: true, picks });
     },
     async comeBack() {
       await connection.comeBack();
@@ -182,22 +187,18 @@ export function openLosingSqlite(): LosingStore {
       };
     },
   });
-  return losing(
-    target,
-    {
-      async lose(how, _key, write) {
-        if (how === 'landed') await write();
-        throw unreachable();
-      },
-      leave() {
-        reachable = false;
-      },
-      async comeBack() {
-        reachable = true;
-      },
+  return losing(target, fixture.storage, {
+    async lose(how, _key, write) {
+      if (how === 'landed') await write();
+      throw unreachable();
     },
-    () => fixture.storage,
-  );
+    leave() {
+      reachable = false;
+    },
+    async comeBack() {
+      reachable = true;
+    },
+  });
 }
 
 /** What one connection to the server is in the middle of. */
@@ -305,26 +306,20 @@ async function cuttingProxy(url: string) {
 export async function openLosingPostgres(url: string, table: string): Promise<LosingStore> {
   const proxy = await cuttingProxy(url);
   const storage = new PostgresStorage({ url: proxy.url, table });
+  const shared = new PostgresStorage({ url, table });
   cleanups.push(async () => {
     await storage[Symbol.asyncDispose]();
+    await shared[Symbol.asyncDispose]();
     await proxy.close();
   });
-  return losing(
-    storage,
-    {
-      lose(how, key, write) {
-        proxy.cutAt(how, key);
-        return write();
-      },
-      leave: proxy.leave,
-      comeBack: proxy.comeBack,
+  return losing(storage, shared, {
+    lose(how, key, write) {
+      proxy.cutAt(how, key);
+      return write();
     },
-    () => {
-      const direct = new PostgresStorage({ url, table });
-      cleanups.push(() => direct[Symbol.asyncDispose]());
-      return direct;
-    },
-  );
+    leave: proxy.leave,
+    comeBack: proxy.comeBack,
+  });
 }
 
 /** The writes of the start of a run that a start cannot do without, in their order. */
@@ -365,6 +360,10 @@ export function startWrite(
 /** The write that records which run a command started, once that run is durable. */
 export const recordsTheReceipt = (written: string): boolean =>
   written.startsWith('command-ledger:v1:entry:') && written.includes('"state":"completed"');
+
+/** The write that launches a prepared workflow. */
+export const launchesTheRun = (written: string): boolean =>
+  /^wf-idx-status:running:/m.test(written);
 
 /** The retry of a start giving back the claim of the one before, which named no run. */
 const givesUpTheClaim = (written: string): boolean =>

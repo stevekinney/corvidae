@@ -2559,6 +2559,12 @@ async function constructBureau<const D extends AgentDefinitions>(
     get settleFromWorkflow() {
       return settleFromWorkflow;
     },
+    get launches() {
+      return taskContinuations.launches;
+    },
+    get failureOfCanceledRun() {
+      return taskContinuations.failureOfCanceledRun;
+    },
     get noteUnrecordedEnd() {
       return taskContinuations.noteUnrecordedEnd;
     },

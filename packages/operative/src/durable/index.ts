@@ -1,4 +1,9 @@
-export type { DurableActiveRunContext, DurableActiveRunOptions } from './active-run-adapter';
+export type {
+  DurableActiveRunContext,
+  DurableActiveRunOptions,
+  DurableLaunchFailureOutcome,
+  DurableLaunchObserver,
+} from './active-run-adapter';
 export { SCHEDULER_ORIGIN_TAG, SCHEDULER_RUN_ID_PREFIX } from './active-run-constants';
 export { createDurableActiveRun } from './active-run-create';
 export { createRecoveredRunEventSurface } from './active-run-event-surface';

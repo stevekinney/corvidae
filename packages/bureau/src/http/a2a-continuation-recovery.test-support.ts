@@ -175,6 +175,12 @@ async function storedUnder(storage: Storage, prefix: string): Promise<string> {
   return found.join('\n');
 }
 
+/** The runs that the store says go on with the task `id`. */
+async function runsOfTask(storage: Storage, contextId: string, id: string): Promise<string[]> {
+  const session = await createSessionStore(textValueStore(storage)).load(contextId);
+  return (session!.metadata[TASK_CONTINUATIONS_METADATA_KEY] as Json)[id].runs;
+}
+
 /** Registers every case under `label`, each over a store of its own from `openStore`. */
 export function describeContinuationRecovery(label: string, openStore: () => RecoveryStore): void {
   afterEach(cleanUp);
@@ -687,6 +693,129 @@ export function describeContinuationRecovery(label: string, openStore: () => Rec
       expect(JSON.stringify(shown)).toContain(REMINDER);
       expect(next.world.charges).toEqual([]);
     });
+
+    /**
+     * What a host from before COR-3731 leaves of a run it took off its task: the workflow is
+     * canceled, the record is gone, and the command still names the run, which nothing else does.
+     */
+    async function leftByAnOlderHost(after: (id: string) => (written: string) => boolean) {
+      const opened = openStore();
+      cleanups.push(() => opened.close());
+      const store = stoppingStore(opened.storage);
+      const first = await openServed({ storage: store.storage, generate: chargesThenReports() });
+      const { id, contextId, review } = await heldTask(first);
+      store.hold((written) => /^wf-idx-status:running:/m.test(written));
+      const stopped = store.leaveAfter(after(id));
+      await settle(first, review, 'approved');
+      await stopped;
+      const { process, runs } = await keptOf(first, contextId, id);
+
+      const second = stoppingStore(store.shared);
+      const taken = second.leaveAfter(
+        (written) =>
+          written.includes(TASK_CONTINUATIONS_METADATA_KEY) &&
+          written.includes('"state":"owed"') &&
+          !written.includes(`"process":"${process}"`),
+      );
+      const host = await nextHost(second.storage, { generate: chargesThenReports() });
+      await taken;
+      const workflow = await host.bureau.durableEngine()!.get(runs[0]);
+      expect(workflow).toMatchObject({ status: 'cancelled' });
+      expect(workflow!.startedAt).toBeUndefined();
+
+      await createSessionStore(textValueStore(store.shared)).update(contextId, (session) => ({
+        ...session!,
+        metadata: {
+          ...session!.metadata,
+          [TASK_CONTINUATIONS_METADATA_KEY]: { [id]: { runs: [], state: 'owed' } },
+        },
+      }));
+      for await (const [key] of store.shared.scan('bureau-task')) {
+        if (key.includes(runs[0])) await store.shared.delete(key);
+      }
+      const commands = await storedUnder(store.shared, 'command-ledger:v1:entry:');
+      expect(commands).toContain(`"runId":"${runs[0]}"`);
+      return { id, contextId, shared: store.shared, run: String(runs[0]) };
+    }
+
+    it.each([
+      [
+        'pending',
+        (id: string) => (written: string) =>
+          /^wf:[^: ]+ .*pending/m.test(written) && !written.includes(`wf:${id}`),
+      ],
+      [
+        'completed',
+        () => (written: string) =>
+          written.includes('command-ledger:v1:entry:') &&
+          written.includes('review-continuation') &&
+          written.includes('"state":"completed"'),
+      ],
+    ] as const)(
+      'gives up a %s command that names a run without a record, whose workflow never began',
+      async (_state, after) => {
+        const { id, contextId, shared, run } = await leftByAnOlderHost(after);
+        const shown: unknown[] = [];
+        const host = await nextHost(
+          shared,
+          {
+            generate: async ({ conversation }) => {
+              shown.push(conversation.getMessages().at(-1));
+              return { content: 'Gone on.', toolCalls: [] };
+            },
+          },
+          2 * LEASE_OVER,
+        );
+        expect(textOf(await endedOn(host, id))).toBe('Gone on.');
+        const { runs } = await keptOf(host, contextId, id);
+        expect(runs).toHaveLength(1);
+        expect(runs).not.toContain(run);
+        expect(shown).toHaveLength(1);
+        expect(JSON.stringify(shown)).toContain(REMINDER);
+        expect(host.world.charges).toEqual([]);
+      },
+    );
+
+    for (const [name, { opened, maintenance }] of HOSTS) {
+      it(`never says of an external agent’s run that it never began, in ${name}`, async () => {
+        const written: string[] = [];
+        const watched = (storage: Storage): Storage => {
+          const seam = seamStorage(storage);
+          void seam.holdWrite((operations) => {
+            written.push(...operations.map(writtenText));
+            return false;
+          });
+          return seam.storage;
+        };
+        const options = { generate: chargesThenReports(), bureauOptions: { maintenance } };
+        let host: Omit<Served, 'reopen'> | undefined;
+        const { id, contextId, shared } = await leftStarting(async (storage) => {
+          if (opened === 'before') host = await nextHost(watched(storage), options, 0);
+        });
+        const [run] = (await runsOfTask(shared, contextId, id)) as [string];
+        const key = `bureau-task:v1:${run}`;
+        const record = JSON.parse(new TextDecoder().decode((await shared.get(key))!));
+        // Nothing but its record says that a run is an external agent's.
+        await shared.put(
+          key,
+          new TextEncoder().encode(JSON.stringify({ ...record, external: true })),
+        );
+        if (host === undefined) host = await nextHost(watched(shared), options);
+        else host.world.runtime.moveTo(LEASE_OVER);
+
+        await waitUntil(
+          async () => {
+            await host!.bureau.maintain();
+            return (await stateOf(host!, id)) !== WORKING;
+          },
+          { message: 'the task to end' },
+        );
+        expect(
+          written.filter((text) => text.includes(TASK_CONTINUATIONS_METADATA_KEY)),
+        ).not.toEqual([]);
+        expect(written.join('\n')).not.toContain('"neverBegan"');
+      });
+    }
 
     it('ends as canceled when it is canceled before it goes on', async () => {
       const task = await takenOver({ opened: 'before', maintenance: 'manual' });

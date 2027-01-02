@@ -9,6 +9,7 @@ import { resolveNonEmptyPrefixRangeEnd } from '../../storage/non-empty-prefix-ra
 import { decode } from '../codec.ts';
 import type { TimerEntry } from '../types.ts';
 import { DEFAULT_POLL_INTERVAL_MS } from '../types/constants.ts';
+import { createPollWarnings, type PollWarnings } from './poll-warnings.ts';
 import { buildTimerBatchOperations } from './timer-batch.ts';
 import type { ScannedTimerEntry, TimerSource } from './timer-sources.ts';
 import {
@@ -17,8 +18,10 @@ import {
   readNextScannedTimerEntry,
   readNextTeardownTimerEntry,
   readNextTerminalCleanupTimerEntry,
+  scanTimers,
   selectNextTimerSource,
   shouldDeleteTimerIndexWithoutLookup,
+  timerOwnerOf,
 } from './timer-sources.ts';
 
 /**
@@ -42,6 +45,13 @@ export interface SchedulerOptions {
    * held this commits exactly as the unfenced default would.
    */
   commitTimerCleanup?: (operations: BatchOperation[]) => Promise<void>;
+  /**
+   * Told once of what keeps timers from firing. A poll that fails hands its error on, such as one
+   * that could not reach its storage; the polls that fail after it say nothing, and the first that
+   * succeeds says that timers are read again. An entry that cannot be decoded is named once, stays
+   * stored, and holds no other timer back. Defaults to `console.error`.
+   */
+  onWarning?: (warning: Error) => void;
 }
 
 type TimerScanIterators = {
@@ -57,25 +67,6 @@ type TimerScanIterators = {
  * this one was not delivered and nothing about its entry was touched.
  */
 type TimerProcessingResult = 'processed' | 'retry' | 'skipped';
-
-/**
- * Who a timer delivery is on behalf of, for the in-flight guard. A schedule's callback is a tick
- * that can run for as long as a backfilled run's turn, and it re-arms the schedule's next entry
- * under another key while it is still going, so every entry of one schedule has one owner: the
- * schedule. Every other timer kind is its own owner, by its entry key.
- */
-function timerOwnerOf(timer: ScannedTimerEntry): string {
-  return timer.entry.kind === 'schedule'
-    ? `schedule:${timer.entry.workflowId}`
-    : `entry:${timer.key}`;
-}
-
-/**
- * Maximum expired timers read per timer source on one scheduler tick.
- * A larger backlog stays durable and is drained by later ticks, bounding
- * per-tick memory and callback work while preserving retry semantics.
- */
-const EXPIRED_TIMER_SCAN_LIMIT_PER_SOURCE = 1_000;
 
 /**
  * Scheduler manages durable timers and polls for expired deadlines.
@@ -105,6 +96,7 @@ export class Scheduler implements Disposable {
   #pollIntervalMs: number;
   readonly #getNow: () => number;
   readonly #commitTimerCleanup: (operations: BatchOperation[]) => Promise<void>;
+  readonly #warnings: PollWarnings;
   #intervalHandle: ReturnType<typeof setInterval> | null = null;
   #stopped = false;
   /**
@@ -128,6 +120,7 @@ export class Scheduler implements Disposable {
     this.#getNow = options.getNow ?? Date.now;
     this.#commitTimerCleanup =
       options.commitTimerCleanup ?? ((operations) => this.#storage.batch(operations));
+    this.#warnings = createPollWarnings(options.onWarning);
   }
 
   /** Start the polling loop. */
@@ -158,7 +151,7 @@ export class Scheduler implements Disposable {
 
   #armPollInterval(): void {
     this.#intervalHandle = setInterval(() => {
-      void this.tick();
+      void this.#warnings.watch(this.tick(), () => this.#stopped);
     }, this.#pollIntervalMs);
   }
 
@@ -301,7 +294,7 @@ export class Scheduler implements Disposable {
     respectStopped: boolean,
   ): Promise<void> {
     for (const timerSource of timerSources) {
-      await advanceTimerSource(timerSource, this.#storage);
+      await advanceTimerSource(timerSource, this.#storage, this.#warnings.undecodable);
     }
 
     while (true) {
@@ -317,31 +310,26 @@ export class Scheduler implements Disposable {
       if (respectStopped && this.#stopped) break;
 
       await this.#processSelectedTimer(nextEntry, cleanupOperations, claim);
-      await advanceTimerSource(selectedSource, this.#storage);
+      await advanceTimerSource(selectedSource, this.#storage, this.#warnings.undecodable);
     }
   }
 
   #scanExpiredTimers(currentTime: number): TimerScanIterators {
     return {
-      deadline: this.#storage.scan('wf-deadline:', {
+      deadline: scanTimers(this.#storage, 'wf-deadline:', {
         lt: resolveNonEmptyPrefixRangeEnd(KEYS.deadline(currentTime, '')),
-        limit: EXPIRED_TIMER_SCAN_LIMIT_PER_SOURCE,
       }),
-      delayedStart: this.#storage.scan('wf-delayed:', {
+      delayedStart: scanTimers(this.#storage, 'wf-delayed:', {
         lt: resolveNonEmptyPrefixRangeEnd(KEYS.delayedStart(currentTime, '')),
-        limit: EXPIRED_TIMER_SCAN_LIMIT_PER_SOURCE,
       }),
-      schedule: this.#storage.scan('schedule-due:', {
+      schedule: scanTimers(this.#storage, 'schedule-due:', {
         lt: resolveNonEmptyPrefixRangeEnd(KEYS.scheduleTick(currentTime, '')),
-        limit: EXPIRED_TIMER_SCAN_LIMIT_PER_SOURCE,
       }),
-      terminalCleanup: this.#storage.scan('wf-cleanup:', {
+      terminalCleanup: scanTimers(this.#storage, 'wf-cleanup:', {
         lt: resolveNonEmptyPrefixRangeEnd(KEYS.terminalCleanup(currentTime, '')),
-        limit: EXPIRED_TIMER_SCAN_LIMIT_PER_SOURCE,
       }),
-      teardown: this.#storage.scan('wf-teardown:', {
+      teardown: scanTimers(this.#storage, 'wf-teardown:', {
         lt: resolveNonEmptyPrefixRangeEnd(KEYS.teardownTimer(currentTime, '')),
-        limit: EXPIRED_TIMER_SCAN_LIMIT_PER_SOURCE,
       }),
     };
   }

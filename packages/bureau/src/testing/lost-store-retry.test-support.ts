@@ -242,14 +242,14 @@ export function describeLostStoreAtRetry(
       },
       sendAgain,
       /** The records as they lie in the store, for this test's own hand. */
-      kv: textValueStore(store.elsewhere()),
+      kv: textValueStore(store.shared),
       async restart(over?: typeof slowly) {
         await bureau.dispose();
         bureau = await again(over);
       },
       /** Another host on the store, whose clock is `offset` away, which everything after asks. */
       async another(offset = 0) {
-        again = () => host(store.elsewhere(), offset);
+        again = () => host(store.shared, offset);
         bureau = await again();
         return bureau;
       },

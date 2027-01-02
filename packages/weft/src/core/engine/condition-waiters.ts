@@ -70,7 +70,7 @@ export function notifyConditionWaiters(internals: EngineInternals, workflowId: s
  * or disposes in that window. So this returns the raw {@link
  * WakeOwnershipDecision} instead of swallowing it: the caller uses a
  * `'discard'` to decide retain-vs-collect via
- * `sleep-timer-acknowledgements.ts`'s `resolveDiscardedTimerDisposition`,
+ * `discarded-timers.ts`'s `resolveDiscardedTimerDisposition`,
  * the same disposal policy the `sleep` wake kind shares this hazard with.
  */
 export async function notifyConditionWaitersForTimerFire(

@@ -15,11 +15,11 @@
  *  - `undefined` — no durable claim record at all: never claimed, or a live
  *    process just released it (`release`/terminal-completion DELETE the
  *    holder key outright, per `workflow-claim-transitions.ts`).
- *  - `{ heldByAnyProcess: false, heldByThisProcess: false }` — a record
+ *  - `{ heldByAnyProcess: false, heldByThisProcess: false, epoch }` — a record
  *    exists but is past `takeover`'s own grace-adjusted expiry judgment:
  *    stranded, not currently fenced, eligible for takeover.
- *  - `{ heldByAnyProcess: true, heldByThisProcess: <engineId match> }` — a
- *    live claim, matching exactly what a `takeover` attempt would treat as
+ *  - `{ heldByAnyProcess: true, heldByThisProcess: <engineId match>, epoch }` —
+ *    a live claim, matching exactly what a `takeover` attempt would treat as
  *    fenced right now.
  */
 import { describe, expect, it } from 'bun:test';
@@ -122,6 +122,7 @@ describe('COR-65: engine.claimHolder (two real engines, one store)', () => {
     expect(await engineA.claimHolder(id)).toEqual({
       heldByThisProcess: true,
       heldByAnyProcess: true,
+      epoch: 1,
     });
 
     // A SECOND engine, sharing only the durable store — no in-memory tracking
@@ -133,6 +134,7 @@ describe('COR-65: engine.claimHolder (two real engines, one store)', () => {
     expect(await engineB.claimHolder(id)).toEqual({
       heldByThisProcess: false,
       heldByAnyProcess: true,
+      epoch: 1,
     });
 
     // Drive the workflow to completion on its true owner, which releases the
@@ -143,9 +145,10 @@ describe('COR-65: engine.claimHolder (two real engines, one store)', () => {
     expect(runCountFor(id, 'after')).toBe(1);
 
     // Both engines — the former holder and the never-holding second engine —
-    // now read the SAME "no record" shape from the same durable key.
-    expect(await engineA.claimHolder(id)).toBeUndefined();
-    expect(await engineB.claimHolder(id)).toBeUndefined();
+    // now read the SAME released claim, whose epoch stays.
+    const released = { heldByThisProcess: false, heldByAnyProcess: false, epoch: 1 };
+    expect(await engineA.claimHolder(id)).toEqual(released);
+    expect(await engineB.claimHolder(id)).toEqual(released);
 
     await engineA[Symbol.asyncDispose]();
     await engineB[Symbol.asyncDispose]();
@@ -174,6 +177,7 @@ describe('COR-65: engine.claimHolder (two real engines, one store)', () => {
     expect(await engineB.claimHolder(id)).toEqual({
       heldByThisProcess: false,
       heldByAnyProcess: false,
+      epoch: 1,
     });
 
     // The read did not mutate anything: the durable holder record is

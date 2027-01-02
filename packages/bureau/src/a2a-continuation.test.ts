@@ -21,4 +21,11 @@ describe('a stored continuation', () => {
     expect(read({ ...owed, neverBegan: 7 })).not.toHaveProperty('neverBegan');
     expect(read({ ...owed, neverBegan: 'run-2' })).toHaveProperty('neverBegan', 'run-2');
   });
+
+  it('says what a failed task lost only when that is a loss it knows', () => {
+    const failed = { runs: ['run-2'], state: 'failed' };
+    expect(read(failed)).not.toHaveProperty('lost');
+    expect(read({ ...failed, lost: 'a later build’s' })).not.toHaveProperty('lost');
+    expect(read({ ...failed, lost: 'tool-ran' })).toHaveProperty('lost', 'tool-ran');
+  });
 });

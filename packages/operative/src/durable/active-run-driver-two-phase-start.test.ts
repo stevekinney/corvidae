@@ -20,7 +20,7 @@ import type { OperativeHookMap } from '../hooks';
 import { spyEngine } from '../test/durable-engine';
 import { createMockGenerate } from '../test/index';
 import type { RunOptions } from '../types';
-import type { DurableActiveRunOptions } from './active-run-adapter';
+import type { DurableActiveRunOptions, DurableLaunchFailureOutcome } from './active-run-adapter';
 import { isTerminalWorkflowStatus } from './active-run-constants';
 import { createDurableActiveRun } from './active-run-create';
 import { createCheckpointStore } from './checkpoint-store';
@@ -367,6 +367,125 @@ describe('a fresh durable run started in two phases (COR-297)', () => {
       context.engine[Symbol.dispose]();
     });
   }
+
+  it.each([
+    ['failed', { kind: 'failed', error: new Error('It did not start.') }, ['run.completed'], 0],
+    ['aborted', { kind: 'aborted' }, ['run.aborted'], 1],
+    ['elsewhere', { kind: 'elsewhere' }, [], 0],
+  ] as const)(
+    'ends as %s when its launch observer decides so, and not before',
+    async (_kind, outcome, ended, cancels) => {
+      const context = await buildContext();
+      const realPrepare = context.spy.engine.prepare.bind(context.spy.engine);
+      const refused = new Error('launch failed');
+      context.spy.engine.prepare = async (
+        ...args: Parameters<RegistryAgnosticEngine['prepare']>
+      ) => {
+        const prepared = await realPrepare(...args);
+        return {
+          id: prepared.id,
+          release: () => prepared.release(),
+          launch: async () => {
+            throw refused;
+          },
+          abandon: () => prepared.abandon(),
+        };
+      };
+      const asked = Promise.withResolvers<unknown>();
+      const decided = Promise.withResolvers<DurableLaunchFailureOutcome>();
+      const landed: string[] = [];
+      const { activeRun, events } = startRun(
+        context,
+        `two-phase-observed-${outcome.kind}`,
+        new HookRegistry(),
+        {
+          launchObserver: {
+            landed: () => landed.push('landed'),
+            failed: (error) => {
+              asked.resolve(error);
+              return decided.promise;
+            },
+          },
+        },
+      );
+
+      expect(await asked.promise).toBe(refused);
+      expect(events).toEqual([]);
+      expect(context.spy.cancels).toEqual([]);
+      decided.resolve(outcome);
+      const result = await activeRun.result;
+
+      expect(events).toEqual([...ended]);
+      expect(context.spy.cancels).toHaveLength(cancels);
+      expect(landed).toEqual([]);
+      if (outcome.kind === 'failed') {
+        expect((result.error as Error).message).toBe('It did not start.');
+      }
+      context.engine[Symbol.dispose]();
+    },
+  );
+
+  it('tells its launch observer of a launch that landed, once', async () => {
+    const context = await buildContext();
+    const told: string[] = [];
+    const { activeRun } = startRun(context, 'two-phase-observed-landed', new HookRegistry(), {
+      launchObserver: {
+        landed: () => told.push('landed'),
+        failed: async () => {
+          told.push('failed');
+          return { kind: 'aborted' };
+        },
+      },
+    });
+    const result = await activeRun.result;
+    expect(result.finishReason).toBe('stop-condition');
+    expect(told).toEqual(['landed']);
+    context.engine[Symbol.dispose]();
+  });
+
+  it('asks its launch observer about a launch that failed after the run was aborted', async () => {
+    const context = await buildContext();
+    const realPrepare = context.spy.engine.prepare.bind(context.spy.engine);
+    const launching = Promise.withResolvers<void>();
+    const refuse = Promise.withResolvers<never>();
+    context.spy.engine.prepare = async (...args: Parameters<RegistryAgnosticEngine['prepare']>) => {
+      const prepared = await realPrepare(...args);
+      return {
+        id: prepared.id,
+        release: () => prepared.release(),
+        launch: () => {
+          launching.resolve();
+          return refuse.promise;
+        },
+        abandon: () => prepared.abandon(),
+      };
+    };
+    const asked: unknown[] = [];
+    const { activeRun, events } = startRun(
+      context,
+      'two-phase-observed-abort',
+      new HookRegistry(),
+      {
+        launchObserver: {
+          landed: () => asked.push('landed'),
+          failed: async (_error, signal) => {
+            asked.push(signal.reason);
+            return { kind: 'elsewhere' };
+          },
+        },
+      },
+    );
+    await launching.promise;
+    activeRun.abort('The host closes');
+    const cancels = context.spy.cancels.length;
+    refuse.reject(new Error('launch failed'));
+    await activeRun.result;
+    expect(asked).toEqual(['The host closes']);
+    // Another host has the run: nothing is said of its end, and the driver cancels nothing.
+    expect(events).toEqual([]);
+    expect(context.spy.cancels).toHaveLength(cancels);
+    context.engine[Symbol.dispose]();
+  });
 
   it('never prepares a run aborted before its drive began', async () => {
     const context = await buildContext();

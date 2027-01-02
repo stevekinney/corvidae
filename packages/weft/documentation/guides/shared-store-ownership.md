@@ -63,13 +63,35 @@ Keep the default timing unless measurements of your storage latency and scheduli
 
 It resolves to one of three shapes:
 
-- `undefined`—no durable claim record exists for this workflow at all. This covers "never claimed" and "a live process just released it" identically, because `release` and terminal completion both `DELETE` the holder key outright rather than leaving a tombstone.
-- `{ heldByAnyProcess: false, heldByThisProcess: false }`—a claim record exists but is past the grace-adjusted expiry deadline: stranded, not currently fencing anything, eligible for takeover. Reading this does not itself trigger a takeover.
-- `{ heldByAnyProcess: true, heldByThisProcess }`—a live claim. `heldByThisProcess` is `true` only when the record's `engineId` matches this process's own; it is never `true` on an expired record.
+- `undefined`—no engine has ever claimed this workflow, or what is stored of its claim can't be read.
+- `{ heldByAnyProcess: false, heldByThisProcess: false, epoch }`—no engine has the workflow. Its claim is past the grace-adjusted expiry deadline, so it is eligible for takeover, or it was released, as `release` and terminal completion do. The epoch of a released claim stays. Reading this does not itself trigger a takeover.
+- `{ heldByAnyProcess: true, heldByThisProcess, epoch }`—a live claim. `heldByThisProcess` is `true` only when the record's `engineId` matches this process's own; it is never `true` on an expired record.
 
 **What a `true` licenses, and what it does not.** This is a storage read, not a lock: another process holding the claim can renew, release, or lose it the instant after `claimHolder` resolves. A `heldByAnyProcess: true` observed a moment ago is exactly that—evidence current as of that read, useful for a maintenance pass deciding whether to leave a workflow's state alone rather than prune it out from under a live owner. It is not a guarantee that holds for any longer than the instant it was read, and it does not grant permission to skip the actual fenced write path (`acquire`/`renew`/`release`/`takeover`) for any action that itself needs fencing.
 
 **What a `false` (or `undefined`) does not license.** The absence of a live claim at read time is not a green light for an unfenced write. Another process can acquire the very claim you just observed as absent between your read and your subsequent write—that race is exactly what `acquire`/`takeover`'s `conditionalBatch` CAS exists to close, and `claimHolder` performs no CAS of its own. Treat a `false`/`undefined` result as "safe to _investigate_ pruning this workflow's state," not "safe to prune it without going through the fenced write path that would actually contend for it."
+
+### Cancel only what you decided on
+
+`engine.cancel(workflowId)` ends a workflow whichever engine runs it, including one that took it up after you looked. To leave a run alone that another engine took up, or launched, after you looked, pass what you read:
+
+```typescript
+const state = await engine.get(workflowId);
+const claim = await engine.claimHolder(workflowId);
+if (state !== null && claim?.heldByAnyProcess !== true) {
+  const outcome = await engine.cancel(workflowId, {
+    expected: { status: state.status, claimEpoch: claim?.epoch ?? null },
+  });
+  if (outcome.status === 'changed') {
+    // Another engine has the workflow, or it moved on. Nothing was written: look again.
+  }
+  // An owner whose claim had expired and that renewed it since is not told apart: its run ended.
+}
+```
+
+The status and the claim are conditions of the batch that ends the workflow. After `changed`, nothing was written and the workflow goes on, in this engine as in any other, whichever ownership mode they use. An engine that takes a workflow raises its `epoch`. An engine that prepared a workflow launches it under the same epoch, which is why the status counts as well. The epoch stays when a claim is released, so an engine that took the workflow after you looked and let go of it again is noticed too. A `claimEpoch` of `null` requires that no engine has ever claimed the workflow. It also answers `changed` when what is stored of the claim can't be read, and then nothing is canceled. A workflow that has ended answers `already-terminal`, and one that does not exist throws, as they do without the condition.
+
+**A renewal is not detected.** It keeps the epoch. If you read an expired claim and its owner was only slow, the owner can renew it before your cancel, and the cancel then ends a run that its owner has just resumed. An expired claim says that an owner is late, not that it is gone. Where that matters, let an engine take the workflow over, which raises the epoch, before you decide to end it.
 
 ### Host-driven maintenance
 

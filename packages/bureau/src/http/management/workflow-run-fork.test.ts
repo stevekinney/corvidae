@@ -53,6 +53,6 @@ describe('a workflow run forked on the Bureau’s durable engine', () => {
     });
     // The fork's create batch claimed the fork's id; the claim was released at its terminal write.
     expect(await claimEpochKeys(storage, fork.id)).toHaveLength(1);
-    expect(await engine.claimHolder(fork.id)).toBeUndefined();
+    expect(await engine.claimHolder(fork.id)).toMatchObject({ heldByAnyProcess: false });
   });
 });

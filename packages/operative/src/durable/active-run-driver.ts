@@ -14,7 +14,7 @@ import { UnsupportedRunResultVersionError } from '../run-envelope';
 import { makeErrorResult, startRunLifecycle } from '../run-lifecycle';
 import type { EventDispatcher } from '../run-step';
 import { type RunOptions, type RunResult } from '../types';
-import type { DurableActiveRunContext } from './active-run-adapter';
+import type { DurableActiveRunContext, DurableLaunchObserver } from './active-run-adapter';
 import {
   classifyTimeoutMessage,
   emptyRunState,
@@ -43,6 +43,7 @@ export async function driveDurableRun(
   prompt: SessionInputPayload | undefined,
   onServices: ((services: DurableRunDeps) => void) | undefined,
   beforeLaunch: (() => Promise<void>) | undefined,
+  launchObserver: DurableLaunchObserver | undefined,
   adoptReserved: boolean,
   reachability: { unreachable: boolean },
   // AB-339: true when `abort()` was called before this run's deferred
@@ -312,6 +313,16 @@ export async function driveDurableRun(
       reachability.unreachable = true;
       return makeInterruptedRunResult(conversation);
     }
+    if (launchObserver !== undefined) {
+      const outcome = await launchObserver.failed(error, signal);
+      if (outcome.kind === 'elsewhere') {
+        reachability.unreachable = true;
+        return makeInterruptedRunResult(conversation);
+      }
+      if (outcome.kind === 'failed') return errorResult(outcome.error);
+      await context.engine.cancel(runId).catch(() => undefined);
+      return abortedResult();
+    }
     // Read now: after the cancel below the record is `cancelled` either way, so
     // only the signal tells an abort that cancelled the prepared record (Weft
     // then refuses to launch it) from a launch that failed on its own. Weft marks
@@ -322,6 +333,7 @@ export async function driveDurableRun(
     await context.engine.cancel(runId).catch(() => undefined);
     return aborted ? abortedResult() : errorResult(error);
   }
+  launchObserver?.landed();
 
   let summary: AgentRunWorkflowResult;
   try {

@@ -10,6 +10,7 @@ import {
 import { afterAll, afterEach, describe } from 'bun:test';
 
 import { cleanUp } from '../testing/expired-reviews.test-support.ts';
+import { describeLostLaunch } from '../testing/lost-launch.test-support.ts';
 import {
   describeLostStoreAtTaskStart,
   openLosingPostgres,
@@ -32,6 +33,7 @@ function open() {
 
 describe.skipIf(database === null)('over PostgreSQL', () => {
   describeLostStoreAtTaskStart('PostgreSQL', open);
+  describeLostLaunch('PostgreSQL', open);
   describeLostStoreAtChatStart('PostgreSQL', open);
   describeLostStoreAtRetry('PostgreSQL', open);
 });

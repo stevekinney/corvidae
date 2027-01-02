@@ -31,6 +31,32 @@ export const APPROVAL_INTERRUPTED_OUTCOME =
 /** What the caller reads when the run that continues its task cannot start. */
 export const CONTINUATION_FAILED_MESSAGE = 'The agent could not continue this task.';
 
+/** What the caller of a first message reads when the agent did not begin on it. */
+export const FIRST_RUN_DID_NOT_START_MESSAGE =
+  'The agent did not start. You can send the message again.';
+
+/** What a run that never began leaves for whoever reads it or its session, sender or not. */
+export const NEXT_RUN_DID_NOT_START_MESSAGE = 'The agent did not start.';
+
+/**
+ * What was lost with a run whose launch landed unheard: it can neither be resumed nor be run again
+ * without a second model call. `tool-ran` when every call the task had asked about ran and has its
+ * result in the conversation, so nothing of the work itself is lost.
+ */
+const LOSSES = ['tool-ran', 'answer'] as const;
+export type LostAnswer = (typeof LOSSES)[number];
+
+const LOST_ANSWER_MESSAGES: Readonly<Record<LostAnswer, string>> = {
+  'tool-ran':
+    'The tool ran once and its result is saved, but the agent’s answer was lost. Send a new message in this conversation to go on.',
+  answer: 'The agent’s answer was lost. Send a new message in this conversation to go on.',
+};
+
+/** What the caller reads when `lost` is why its task cannot go on. */
+export function lostAnswerMessage(lost: LostAnswer): string {
+  return LOST_ANSWER_MESSAGES[lost];
+}
+
 const STATES = ['owed', 'starting', 'started', 'failed', 'canceled'] as const;
 
 /** An outcome that waits for the run to store the row it belongs in. */
@@ -63,6 +89,11 @@ export interface TaskContinuation {
    * in words that the call has its result.
    */
   readonly neverBegan?: string | undefined;
+  /**
+   * Beside `failed`: the last of `runs` was launched, and its answer is lost. Without it, a failed
+   * task's next run could not start. A host that does not know the field says that of both.
+   */
+  readonly lost?: LostAnswer | undefined;
   /** Outcomes settled while the asking run was still going, by call id. */
   readonly outcomes?: Readonly<Record<string, UnplacedOutcome>> | undefined;
 }
@@ -89,9 +120,11 @@ function parseContinuation(value: JSONValue | undefined): TaskContinuation | und
   if (state === undefined || !Array.isArray(runs)) return undefined;
   if (!runs.every((run): run is string => typeof run === 'string')) return undefined;
   const outcomes = outcomesOf(value['outcomes']);
+  const lost = LOSSES.find((candidate) => candidate === value['lost']);
   return {
     runs,
     state,
+    ...(lost === undefined ? {} : { lost }),
     ...(typeof process === 'string' ? { process } : {}),
     ...(typeof neverBegan === 'string' ? { neverBegan } : {}),
     ...(outcomes === undefined ? {} : { outcomes }),
@@ -272,6 +305,51 @@ export function failTask(session: AgentSession, taskId: string, runId: string): 
   const current = openContinuationOf(session, taskId, runId);
   if (current === undefined) return session;
   return withContinuation(session, taskId, { ...current, state: 'failed' });
+}
+
+/** What is lost with the last run of `taskId`, which continues the one before it. */
+export function lostAnswerOf(session: AgentSession, taskId: string): LostAnswer {
+  const continuation = continuationsOf(session.metadata).get(taskId);
+  const asked = [taskId, ...(continuation?.runs ?? [])].at(-2) ?? taskId;
+  const prefix = `approval:${asked}:`;
+  const resolved = session.metadata['resolvedReviewIds'];
+  const callIds = (Array.isArray(resolved) ? resolved : [])
+    .filter((id): id is string => typeof id === 'string' && id.startsWith(prefix))
+    .map((id) => id.slice(prefix.length));
+  const { ids, messages } = session.conversationHistory;
+  const results = new Map(
+    ids.flatMap((id) => {
+      const result = getOwn(messages, id)?.toolResult;
+      return result === undefined ? [] : [[result.callId, result.outcome] as const];
+    }),
+  );
+  const ran = callIds.length > 0 && callIds.every((callId) => results.get(callId) === 'success');
+  return ran ? 'tool-ran' : 'answer';
+}
+
+/**
+ * The session with the task ended at `runId`, its last run, whose answer is lost. The run stays the
+ * task's, and the conversation is free for the next message.
+ */
+export function loseAnswer(session: AgentSession, taskId: string, runId: string): AgentSession {
+  const current = openContinuationOf(session, taskId, runId);
+  if (current === undefined) return session;
+  const lost = lostAnswerOf(session, taskId);
+  const { metadata } = session;
+  const going = metadata['lastRunId'] === runId && metadata['lastRunStatus'] === 'running';
+  const ended = going
+    ? {
+        ...metadata,
+        lastRunStatus: 'error',
+        lastFinishReason: 'error',
+        lastError: lostAnswerMessage(lost),
+      }
+    : metadata;
+  return withContinuation({ ...session, metadata: ended }, taskId, {
+    ...current,
+    state: 'failed',
+    lost,
+  });
 }
 
 /** A settled approval of a task: which run asked for which call, and what came of it. */

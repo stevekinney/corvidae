@@ -8,6 +8,11 @@ import { adoptLaunchCheckpoint } from './checkpoint-commit-snapshots.ts';
 import { notifyConditionWaiters, notifyConditionWaitersForTimerFire } from './condition-waiters.ts';
 import { commitDelayedStartRunning } from './delayed-start-commit.ts';
 import { deferDivergentDelayedStart } from './delayed-start-deferral.ts';
+import {
+  fireExecutionDeadline,
+  retainDiscardedDurableTimer,
+  retainTimerOfAbandonedGeneration,
+} from './discarded-timers.ts';
 import { currentExecutionAttempt } from './execution-attempts.ts';
 import type { EngineInternals } from './internals.ts';
 import { resolveDelayedStartRegistrationOrFail } from './lifecycle/delayed-start-registration.ts';
@@ -22,11 +27,8 @@ import { resumedRunDivergesFromWorkerBinding } from './pinned-revision-guard.ts'
 import { registerSleepResolver } from './sleep-resolver-registration.ts';
 import {
   acknowledgeSupersededSleepTimers,
-  fireExecutionDeadline,
   handleSleepTimerWithAcknowledgement,
   resolveSleepTimer,
-  retainDiscardedDurableTimer,
-  retainTimerOfAbandonedGeneration,
 } from './sleep-timer-acknowledgements.ts';
 import { type TimeOperationCallbacks } from './time-operation-callbacks.ts';
 import { wakeNeedsOwnershipCheck } from './wake-ownership-guard.ts';

@@ -4,6 +4,7 @@
  * reconciliation (`reconcileTaskRecords`). Built by `constructBureau` and reached only through
  * `createBureau`. The order of its steps is a contract.
  */
+import { NEXT_RUN_DID_NOT_START_MESSAGE } from '../a2a-continuation';
 import type { AgentDefinitions } from '../agent-catalog';
 import {
   type AgentSession,
@@ -21,6 +22,7 @@ import type { BureauCore } from './core';
 import type { BureauRecoveryReport } from '../bureau-types/facade';
 import type { BureauSteeringGate } from '../steering';
 import { sessionRunMediaOptions } from '../provider-resolution';
+import { claimUnreadableError } from '../run-launch-error';
 import { type BureauToolbox, type SessionAgentRun } from '../runtime-composition-types';
 import {
   type ClassifyRecoveredRunArgs,
@@ -105,6 +107,11 @@ export interface DurableRecoveryPeers {
   ) => Promise<void>;
   /** Retries the review closes of canceled fires that failed at an earlier boot. */
   readonly retryCanceledFireCloses: () => Promise<void>;
+  /** Why an A2A task's run whose workflow reads canceled failed, when nobody canceled it. */
+  readonly failureOfCanceledRun: (
+    runId: string,
+    startedAt: number | undefined,
+  ) => Promise<string | undefined>;
   /** The event retention cutoff in force, if any. */
   readonly eventRetentionCutoff: () => number | undefined;
   /** Drains the session outbox. */
@@ -161,10 +168,14 @@ export function createDurableRecovery<D extends AgentDefinitions>(
         : {};
     const finishReason =
       typeof result['finishReason'] === 'string' ? result['finishReason'] : undefined;
+    const unasked =
+      state.status === 'cancelled'
+        ? await peers.failureOfCanceledRun(taskId, state.startedAt)
+        : undefined;
     const status =
       state.status === 'completed'
         ? settledTaskState('completed', finishReason)
-        : state.status === 'cancelled'
+        : state.status === 'cancelled' && unasked === undefined
           ? 'canceled'
           : 'failed';
     const content = typeof result['content'] === 'string' ? result['content'] : '';
@@ -185,9 +196,14 @@ export function createDurableRecovery<D extends AgentDefinitions>(
     await core.tasks.recordSettled(taskId, {
       at: runtimeServices.clock.nowISO(),
       status,
-      finishReason: finishReason ?? (status === 'canceled' ? 'aborted' : null),
+      finishReason:
+        finishReason ??
+        (status === 'canceled' ? 'aborted' : unasked === undefined ? null : 'error'),
       message:
-        status === 'failed' && typeof state.error === 'string' ? state.error.slice(0, 1000) : null,
+        unasked ??
+        (status === 'failed' && typeof state.error === 'string'
+          ? state.error.slice(0, 1000)
+          : null),
       ...(status === 'completed' && content !== ''
         ? {
             answer: {
@@ -663,6 +679,51 @@ export function createDurableRecovery<D extends AgentDefinitions>(
           return 'unknown';
         }
       };
+      // What became of a run that was prepared and left. The cancel holds only for the run as it was
+      // read: a process that only stalled may launch it still, and another may take it up. Once that
+      // has happened the run is theirs, and is not canceled at the claim they have now.
+      const cancelPrepared = async (runId: string): Promise<'canceled' | 'taken' | 'kept'> => {
+        let claim = await durable.engine.claimHolder(runId);
+        for (;;) {
+          const claimEpoch = claim?.epoch ?? null;
+          const expected = { status: 'pending', claimEpoch } as const;
+          const { status } = await durable.engine.cancel(runId, { expected });
+          if (status !== 'changed') return 'canceled';
+          const record = await durable.engine.get(runId);
+          if (record?.status !== 'pending') return 'kept';
+          claim = await durable.engine.claimHolder(runId);
+          if (claim === undefined || claim.epoch === claimEpoch) break;
+          // This host's own engine takes claims that have run out, and then the run is this host's.
+          if (!claim.heldByThisProcess) return 'taken';
+        }
+        diagnose({
+          level: 'error',
+          scope: 'recovery',
+          message: `[bureau] Left run "${runId}" as it was: ${serializeUnknownError(claimUnreadableError(runId))}`,
+        });
+        return 'kept';
+      };
+      // Another boot may have said on the session that the run did not start, and not have canceled
+      // it: it stopped, or found it taken. So it is canceled here for the same reason.
+      const asSaidBefore = async (
+        runId: string,
+        load: SessionLoadOutcome,
+        classified: ReturnType<typeof classifyRecoveredRunDetailed>,
+      ): Promise<ReturnType<typeof classifyRecoveredRunDetailed>> => {
+        const session = load.ok ? load.session : null;
+        if (
+          classified.rejection !== 'session-not-running' ||
+          session?.lastRunId !== runId ||
+          session.lastError !== NEXT_RUN_DID_NOT_START_MESSAGE
+        ) {
+          return classified;
+        }
+        const prepared = await preparedState(runId);
+        if (prepared === 'never-launched') {
+          return { verdict: 'cancel', rejection: 'prepared-not-launched' };
+        }
+        return prepared === 'preparing-elsewhere' ? { verdict: 'skip' } : classified;
+      };
       const cancelNeverLaunched = (runId: string, cancel: Promise<void>): void => {
         orphanCancellations.push({ runId, cancel });
         preparedCancellations.push(cancel.catch(() => undefined));
@@ -709,7 +770,7 @@ export function createDurableRecovery<D extends AgentDefinitions>(
             });
             cancelNeverLaunched(
               handle.id,
-              durable.engine.cancel(handle.id).then(() => undefined),
+              cancelPrepared(handle.id).then(() => undefined),
             );
           }
           continue;
@@ -857,6 +918,7 @@ export function createDurableRecovery<D extends AgentDefinitions>(
             classification = { verdict: 'skip' };
           }
         }
+        classification = await asSaidBefore(handle.id, sessionLoad, classification);
         if (classification.rejection === 'session-not-running') {
           classification = await peers.skipRunFinishedByPeer(
             handle.id,
@@ -867,6 +929,8 @@ export function createDurableRecovery<D extends AgentDefinitions>(
         // The session says the run is running, and no later boot could repair that once the record
         // is cancelled, so it is settled first; the cancel is issued whether or not this write
         // lands, and a cancel that fails leaves the next boot a `session-not-running` run to cancel.
+        // It is taken back when the run turns out to have launched after all.
+        let takeBack = async (): Promise<void> => undefined;
         if (
           classification.rejection === 'prepared-not-launched' &&
           sessionStore &&
@@ -886,11 +950,27 @@ export function createDurableRecovery<D extends AgentDefinitions>(
                       ...session.metadata,
                       lastRunStatus: 'aborted',
                       lastFinishReason: 'aborted',
-                      lastError: `Run "${handle.id}" was prepared but never launched before its process stopped.`,
+                      // Read by callers. The recovery event names the run and why it was canceled.
+                      lastError: NEXT_RUN_DID_NOT_START_MESSAGE,
                     },
                   }
                 : undefined,
             );
+            takeBack = async () => {
+              await sessionStore.update(ownedSessionId, (session) => {
+                if (
+                  session === undefined ||
+                  session.incarnation !== classifiedIncarnation ||
+                  session.metadata['lastRunId'] !== handle.id ||
+                  session.metadata['lastRunStatus'] !== 'aborted' ||
+                  session.metadata['lastError'] !== NEXT_RUN_DID_NOT_START_MESSAGE
+                ) {
+                  return undefined;
+                }
+                const { lastFinishReason: _reason, lastError: _error, ...kept } = session.metadata;
+                return { ...session, metadata: { ...kept, lastRunStatus: 'running' } };
+              });
+            };
           } catch (error) {
             diagnose({
               level: 'error',
@@ -1072,7 +1152,24 @@ export function createDurableRecovery<D extends AgentDefinitions>(
             // its failure must be surfaced for operators. engine.cancel terminalizes
             // the run and rejects its waiter — covering metadata-less / read-failed /
             // foreign-input / orphaned-session residue without store.register'ing it.
-            const cancel = durable.engine.cancel(handle.id).then(async () => {
+            // A run that never launched is marked first: nobody canceled it.
+            const cancelIt = async (): Promise<boolean> => {
+              if (classification.rejection !== 'prepared-not-launched') {
+                await durable.engine.cancel(handle.id);
+                return true;
+              }
+              await core.tasks.recordLaunchFailed(handle.id, true);
+              const became = await cancelPrepared(handle.id);
+              // A run that was taken has not begun, so what was said of it holds still. The host
+              // that has it may be saying the same, which is not to be taken off behind its back.
+              if (became === 'kept') {
+                await core.tasks.recordLaunchFailed(handle.id, false);
+                await takeBack();
+              }
+              return became === 'canceled';
+            };
+            const cancel = cancelIt().then(async (canceled) => {
+              if (!canceled) return undefined;
               // COR-1476 — a cancelled run owes its session's input the same
               // settlement as one that ended on its own.
               if (ownedSessionId !== undefined) {

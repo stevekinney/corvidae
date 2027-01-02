@@ -16,7 +16,7 @@ import { createAdmissionTracker } from './admission-tracker';
 import { snapshotPayload } from './agent-input';
 import { createClosedAcknowledgement } from './closed-acknowledgement';
 import { runConversationEnvironment } from './display-clock';
-import type { DurableActiveRunContext } from './durable/active-run-adapter';
+import type { DurableActiveRunContext, DurableLaunchObserver } from './durable/active-run-adapter';
 import { createDurableActiveRun } from './durable/active-run-create';
 import { wireChildWaitLiveness } from './durable/active-run-event-surface';
 import type { DurableRunDeps, SessionInputPayload } from './durable/types';
@@ -262,6 +262,7 @@ export function createActiveRun(
           : {}),
         ...(durable.onServices ? { onServices: durable.onServices } : {}),
         ...(durable.beforeLaunch ? { beforeLaunch: durable.beforeLaunch } : {}),
+        ...(durable.launchObserver ? { launchObserver: durable.launchObserver } : {}),
         ...(durable.adoptReserved ? { adoptReserved: true } : {}),
       },
     );
@@ -823,6 +824,8 @@ export interface DurableRunRouting extends DurableActiveRunContext {
    * hook or workflow execution begins. See `DurableActiveRunOptions.beforeLaunch`.
    */
   beforeLaunch?: (() => Promise<void>) | undefined;
+  /** Watches the launch. See `DurableActiveRunOptions.launchObserver`. */
+  launchObserver?: DurableLaunchObserver | undefined;
   /** The durable start may adopt its exact previously prepared reservation. */
   adoptReserved?: boolean | undefined;
 }

@@ -17,7 +17,8 @@ import {
 import { buildTimerBatchOperations, normalizeStorageTimestamp } from '../../scheduler.ts';
 import { WorkflowTimeoutError } from '../../timeouts.ts';
 import type {
-  CancelWorkflowResult,
+  CancelWorkflowExpectation,
+  ConditionalCancelWorkflowResult,
   FailureCategory,
   SearchAttributeValue,
   TerminationReason,
@@ -82,6 +83,7 @@ import {
   buildCompletedWorkflowState,
   terminalCommitterStamp,
 } from './completion-operations.ts';
+import { guardCancel } from './conditional-cancel.ts';
 import { beginFailureTeardown, type FailureTeardown } from './failure-teardown.ts';
 import {
   cancellationOutcomeFromRefusal,
@@ -129,8 +131,19 @@ export async function cancelWorkflow(
   internals: EngineInternals,
   workflowId: string,
   callbacks: TerminationCallbacks,
-): Promise<CancelWorkflowResult> {
-  return await terminateWorkflow(internals, workflowId, 'cancelled', callbacks);
+  expected?: CancelWorkflowExpectation,
+): Promise<ConditionalCancelWorkflowResult> {
+  return await terminateWorkflow(
+    internals,
+    workflowId,
+    'cancelled',
+    callbacks,
+    undefined,
+    0,
+    undefined,
+    undefined,
+    expected,
+  );
 }
 
 export async function timeoutWorkflow(
@@ -151,13 +164,20 @@ export async function terminateWorkflow(
   historyRetry = 0,
   historyRunIdentity?: FileWorkflowRunIdentity,
   preparedClaimEpoch?: Uint8Array,
-): Promise<CancelWorkflowResult> {
+  expected?: CancelWorkflowExpectation,
+): Promise<ConditionalCancelWorkflowResult> {
   const terminatedRun = captureTerminatedRun(internals, workflowId);
   const inFlightActivityTurn = captureInFlightActivityTurn(internals, workflowId);
   let pendingSettlement: PendingTerminalSettlement | undefined;
-  internals.terminalizingWorkflows.add(workflowId);
-  dropQueuedInlineWorkflowStart(internals, workflowId);
-  internals.strategy.cancelWorkflow(workflowId);
+  const stopLocally = (): boolean => {
+    internals.terminalizingWorkflows.add(workflowId);
+    const droppedLaunch = dropQueuedInlineWorkflowStart(internals, workflowId);
+    internals.strategy.cancelWorkflow(workflowId);
+    return droppedLaunch;
+  };
+  const guard =
+    expected === undefined ? undefined : guardCancel(internals, workflowId, expected, stopLocally);
+  if (guard === undefined) stopLocally();
   try {
     const fileWorkflowHistory = await prepareTerminalHistory(
       internals,
@@ -202,7 +222,9 @@ export async function terminateWorkflow(
                 expectedWorkflowExecutionToken:
                   capturedHistoryRunIdentity.workflowExecutionToken ?? null,
               }),
+          ...(guard === undefined ? {} : { skipCommitIf: guard.refuses }),
           extraConditions: [
+            ...(guard === undefined ? [] : [guard.condition]),
             ...(preparedClaimEpoch === undefined
               ? []
               : [{ key: KEYS.workflowOwnerEpoch(workflowId), expectedValue: preparedClaimEpoch }]),
@@ -217,6 +239,7 @@ export async function terminateWorkflow(
                 ]),
           ],
           buildAdditionalOperations: (_previousState, updatedAt) => {
+            guard?.stopIfExpected();
             finalizePendingTimelineEntry(
               internals,
               workflowId,
@@ -268,7 +291,11 @@ export async function terminateWorkflow(
           historyRetry + 1,
           capturedHistoryRunIdentity,
           preparedClaimEpoch,
+          guard?.expectedStill(),
         );
+      }
+      if (guard !== undefined && (await guard.claimChanged())) {
+        return { workflowId, status: 'changed' };
       }
       throw error;
     }
@@ -281,8 +308,12 @@ export async function terminateWorkflow(
     }
     if ('kind' in terminationResult) {
       await settleTerminatedRunAfterRefusal(internals, workflowId, callbacks, terminatedRun);
+      if (guard !== undefined && terminationResult.reason === 'replaced') {
+        return { workflowId, status: 'changed' };
+      }
       return cancellationOutcomeFromRefusal(workflowId, terminationResult);
     }
+    guard?.stop();
     recordTerminalHistory(internals, workflowId, fileWorkflowHistory);
     const { previousState, updatedAt, fence } = terminationResult;
     const elapsed = updatedAt - getWorkflowExecutionStartedAt(previousState);

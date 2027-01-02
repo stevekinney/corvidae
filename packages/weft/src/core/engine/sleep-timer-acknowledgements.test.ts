@@ -12,6 +12,10 @@ import {
 import type { Checkpoint } from '../types/checkpoint.ts';
 import { adoptLaunchCheckpoint } from './checkpoint-commit-snapshots.ts';
 import { stageAtomicWorkflowCommitSideEffects } from './checkpoint-side-effects.ts';
+import {
+  resolveDiscardedTimerDisposition,
+  retainDiscardedDurableTimer,
+} from './discarded-timers.ts';
 import { currentExecutionAttempt } from './execution-attempts.ts';
 import { Engine } from './index.ts';
 import type { EngineInternals } from './internals.ts';
@@ -24,9 +28,7 @@ import {
   recordDurableInlineOperation,
   rejectAllSleepTimerAcknowledgements,
   rejectSleepTimerAcknowledgements,
-  resolveDiscardedTimerDisposition,
   resolveSleepTimer,
-  retainDiscardedDurableTimer,
   settleSleepTimerAcknowledgements,
 } from './sleep-timer-acknowledgements.ts';
 
@@ -192,6 +194,80 @@ describe('sleep timer durable acknowledgements', () => {
 
     expect(resolver).toHaveBeenCalledTimes(1);
     expect(internals.sleepTimerAcknowledgementWaiters.size).toBe(0);
+  });
+
+  /** Fires the sleep of a replay whose turn goes on and has not reached it. */
+  function fireDuringReplay(status: WorkflowStatus, goOn?: (internals: EngineInternals) => void) {
+    const internals = createInternals();
+    internals.workflowClaimRegistry = null;
+    internals.sleepTimersFiredWithoutResolver = new Map();
+    internals.sleepTimerTokensFiredWithoutResolver = new Map();
+    internals.inlineStrategy = {
+      waitForWorkflowAdvance: () => undefined,
+      waitForWorkflowTurn: () => {
+        if (goOn !== undefined) queueMicrotask(() => goOn(internals));
+        return Promise.resolve();
+      },
+    } as unknown as EngineInternals['inlineStrategy'];
+    const fired = handleSleepTimerWithAcknowledgement(
+      internals,
+      { id: 'sleep:workflow:0', workflowId: 'workflow', fireAt: 1_000, kind: 'sleep' },
+      async () => createWorkflowState('workflow', status),
+    );
+    return { fired, internals };
+  }
+
+  it.each(['completed', 'suspended'] as const)(
+    'does not wait for a run that was %s before its replay reached the sleep',
+    async (status) => {
+      const { fired, internals } = fireDuringReplay(status);
+
+      await fired;
+
+      expect(internals.sleepTimerAcknowledgementWaiters.size).toBe(0);
+      expect(internals.sleepTimersFiredWithoutResolver.size).toBe(0);
+    },
+  );
+
+  it('does not wait for a run whose replay passes the sleep and waits for something else', async () => {
+    const { fired, internals } = fireDuringReplay('running', (replaying) => {
+      recordDurableInlineOperation(replaying, 'workflow', {
+        type: 'wait-signal',
+        operationId: 'workflow:1',
+        signalName: 'continue',
+      });
+    });
+
+    await fired;
+
+    expect(internals.sleepTimerAcknowledgementWaiters.size).toBe(0);
+    expect(internals.sleepTimersFiredWithoutResolver.size).toBe(0);
+  });
+
+  it('leaves the timer to the next poll when the run is being suspended', async () => {
+    const { fired, internals } = fireDuringReplay('running', (suspending) => {
+      suspending.inlineStrategy = {
+        waitForWorkflowAdvance: () => undefined,
+        waitForWorkflowTurn: () => undefined,
+      } as unknown as EngineInternals['inlineStrategy'];
+    });
+
+    expect(await throwingRejectionOf(fired)).toThrow('was ready to consume it');
+    expect(internals.sleepTimerAcknowledgementWaiters.size).toBe(0);
+    expect(internals.sleepTimersFiredWithoutResolver.size).toBe(0);
+  });
+
+  it('waits for a replay that has not reached the sleep and goes on', async () => {
+    const { fired, internals } = fireDuringReplay('running');
+    let settled = false;
+    void fired.then(() => {
+      settled = true;
+    });
+    for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
+    expect(settled).toBe(false);
+
+    settleSleepTimerAcknowledgements(internals, 'workflow', 'terminal');
+    await fired;
   });
 
   it('cancels acknowledgement when an earlier timer cannot resolve the live sleep', async () => {

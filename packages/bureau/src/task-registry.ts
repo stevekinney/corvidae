@@ -349,6 +349,18 @@ export interface TaskRecord {
    */
   readonly resyncPending?: boolean | undefined;
   /**
+   * `true` once a host set out to cancel the task's workflow because it did not launch, so that a
+   * canceled workflow does not read as a caller's cancel. Absent otherwise. A host that does not
+   * know the field reads such a task as canceled.
+   */
+  readonly launchFailed?: true | undefined;
+  /**
+   * `true` once a caller asked to cancel the first run of an A2A task through a host that does not
+   * hold it, written before the workflow is canceled. It wins over `launchFailed`. Absent otherwise.
+   * A host that does not know the field goes by `launchFailed` alone.
+   */
+  readonly cancelRequested?: true | undefined;
+  /**
    * The tools the task was granted when it started (COR-1710), read from `bureau.settings` once
    * and never rebuilt: a task resumed after recovery, or answered after it parked, is offered
    * these, whatever the settings say by then. Absent in a record written before it was kept; such
@@ -513,6 +525,8 @@ export interface TaskAdmission {
 /** What the live run of a task reports. */
 export interface LiveTask {
   readonly phase: 'submitted' | 'running' | 'aborting' | 'completed' | 'error' | 'aborted';
+  /** Whether another process ended the run, so that what its record says of the end goes first. */
+  readonly elsewhere?: boolean;
   readonly finishReason: string | undefined;
   readonly error: string | undefined;
   /** Epoch milliseconds of the run's latest recorded action, when it has one. */
@@ -1033,6 +1047,8 @@ export interface TaskRegistry {
    * announced as the first. Resolves `false`, writing nothing, when the task has no record.
    */
   recordSettled(taskId: string, settlement: TaskSettlement): Promise<boolean>;
+  /** Sets {@link TaskRecord.launchFailed} on a task that has not settled, or takes it off again. */
+  recordLaunchFailed(taskId: string, failed: boolean): Promise<void>;
   /**
    * COR-1946 — settles a task whose owning process is gone. Writes only when the task is still
    * unsettled, is still owned by `ownerProcess`, and `lease.key` still holds exactly
@@ -1675,7 +1691,9 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
   }
 
   function viewOf(record: TaskRecord, reviews: readonly PendingReview[] | undefined): TaskView {
-    const live = host.liveTask(record.taskId);
+    const here = host.liveTask(record.taskId);
+    const told = record.settled !== undefined || record.launchFailed === true;
+    const live = here?.elsewhere === true && told ? undefined : here;
     const usage = usageOf(record);
     const openWaits: TaskOpenWait[] = (reviews ?? []).map((review) =>
       review.kind === 'human-wait'
@@ -2971,6 +2989,14 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
       await this.flush();
     },
 
+    async recordLaunchFailed(taskId, failed) {
+      await update(taskId, (record) =>
+        record.settled === undefined && (record.launchFailed === true) !== failed
+          ? { ...record, launchFailed: failed ? true : undefined }
+          : undefined,
+      );
+    },
+
     async saveExternalCheckpoint(taskId, externalCheckpoint) {
       const saved = await update(taskId, (record) => {
         if (
@@ -3411,7 +3437,15 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
           if (parked !== undefined) return parked;
         }
         if (live === undefined && record.settled === undefined) {
-          // A durable run this process holds no live run for.
+          // A durable run this process holds no live run for. The host that launched it may be
+          // giving the launch up, and reads the canceled workflow before the end is recorded below.
+          if (record.a2aTask === taskId) {
+            await update(taskId, (current) =>
+              current.settled === undefined && current.cancelRequested !== true
+                ? { ...current, cancelRequested: true }
+                : undefined,
+            );
+          }
           const outcome = await host.cancelDurable(taskId);
           if (outcome.status === 'requested') {
             const canceled: { record?: TaskRecord; newlySettled: boolean } = {

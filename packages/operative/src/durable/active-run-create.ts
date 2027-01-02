@@ -249,6 +249,7 @@ export function createDurableActiveRun(
       durableRun.prompt,
       durableRun.onServices,
       durableRun.beforeLaunch,
+      durableRun.launchObserver,
       durableRun.adoptReserved === true,
       reachability,
       abortedBeforeDrive,

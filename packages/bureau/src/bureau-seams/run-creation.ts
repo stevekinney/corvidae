@@ -46,6 +46,7 @@ import { owedRunsOf } from '../a2a-continuation';
 import { continuedRunOf } from '../disabled-agent-admission';
 import { BUREAU_AGENT_NAME, detachBestEffortPromise } from '../bureau-construction-support';
 import type { BureauCore, ChatRunSpend } from './core';
+import type { RunLaunches } from '../run-launches';
 import {
   BureauError,
   ContextArchivedError,
@@ -57,6 +58,7 @@ import {
 } from '../bureau-errors';
 import { deletedContextRefusal, readContextTombstone } from '../context-tombstone';
 import { reservedStartCapability } from '../reserved-review-recovery.ts';
+import { engineForStartedRuns } from '../started-run-engine';
 import type { BureauSteeringGate } from '../steering';
 import {
   SESSION_AGENT_DEFINITION_HASH_METADATA_KEY,
@@ -224,6 +226,8 @@ export interface RunCreationPeers {
   readonly pollSessionSteering: (sessionId: string, incarnation: string, runId: string) => void;
   /** Settles a run whose local handle ended with no terminal event. */
   readonly settleAbandonedRun: (sessionId: string, runId: string, activeRun: ActiveRun) => void;
+  /** Watches the launch of each durable run, and says how one that did not launch ends. */
+  readonly launches: Pick<RunLaunches, 'observe' | 'isOpen' | 'over' | 'whenLaunched'>;
   /** The gate through which a session's durable run receives input. */
   readonly sessionInputGateFor: (
     sessionId: string,
@@ -666,6 +670,16 @@ export function createRunCreation<D extends AgentDefinitions>(
     if (core.detachableExternalRuns.get(activeRun)?.signal.aborted !== true) {
       peers.settleAbandonedRun(sessionId, runId, activeRun);
     }
+    // A run that did not launch here holds nothing here, whichever host has it now.
+    if (peers.launches.isOpen(runId)) {
+      activeRuns.delete(activeRun);
+      core.flowController?.settle(runId);
+    }
+    peers.launches.over(runId);
+  }
+
+  function observeLaunch({ a2aTask }: SessionTaskFields, runId: string, contextId: string) {
+    return peers.launches.observe({ runId, contextId, a2aTask: a2aTask?.(runId) });
   }
 
   /**
@@ -1751,7 +1765,10 @@ export function createRunCreation<D extends AgentDefinitions>(
                 // The run is then checkpointed and resumes from its last step after a crash.
                 runtime.durable
                   ? {
-                      engine: runtime.durable.engine,
+                      engine: engineForStartedRuns(
+                        runtime.durable.engine,
+                        () => core.runAdmissionClosed,
+                      ),
                       checkpointStore: runtime.durable.checkpointStore,
                       // COR-625: this run's terminal checkpoint-retention step,
                       // folded into its `closed()`. Memoized per run id, so the
@@ -1774,6 +1791,7 @@ export function createRunCreation<D extends AgentDefinitions>(
                           ? []
                           : [steeringSessionRunTag(sessionId, steeringSession.incarnation)]),
                       ],
+                      launchObserver: observeLaunch(request, runId, sessionId),
                       ...(humanInputEmitter ? { emitter: humanInputEmitter } : {}),
                       ...(durableServicesOnServices
                         ? { onServices: durableServicesOnServices }
@@ -1799,6 +1817,7 @@ export function createRunCreation<D extends AgentDefinitions>(
                 { owner, semanticEvents: chatSemanticEventsFor(taskOrigin, sessionId) },
               );
       } catch (error) {
+        peers.launches.over(runId);
         await preserveRejectedLocalContinuation();
         if (!preserveRejectedContinuation)
           await core.tasks.discard(runId, request.reservation?.fence).catch(() => undefined);
@@ -2246,7 +2265,10 @@ export function createRunCreation<D extends AgentDefinitions>(
     // and records its receipt.
     if (ledgerClaim === undefined) return created;
     return ledgerClaim.complete(created).catch((error: unknown) => {
-      peers.abortTask(runId, 'Aborted: the task’s receipt was not recorded');
+      // A run whose launch fails too ends as that decides, and nobody has canceled it.
+      peers.launches.whenLaunched(runId, () => {
+        peers.abortTask(runId, 'Aborted: the task’s receipt was not recorded');
+      });
       throw error;
     });
   }

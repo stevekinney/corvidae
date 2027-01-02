@@ -729,7 +729,9 @@ export function createRunOperations<D extends AgentDefinitions>(
     const { engine } = runtime.durable;
     const claim = await engine.claimHolder(runId);
     if (claim?.heldByAnyProcess === true && !claim.heldByThisProcess) return;
-    await engine.cancel(runId);
+    // A process that only stalled may launch it still, and then has it.
+    const expected = { status: 'pending', claimEpoch: claim?.epoch ?? null } as const;
+    await engine.cancel(runId, { expected });
   }
 
   /**
@@ -782,9 +784,11 @@ export function createRunOperations<D extends AgentDefinitions>(
       // COR-1580: no host saves the end of a run that is canceled here while another one holds it:
       // that holder sees another engine's terminal commit and writes nothing. So the update that
       // closes its approvals records the end too, while the session's last run is still this one.
+      // A run this process left to another one, whose entry it still has, ends the same way.
+      const heldElsewhere = store.getRun(runId) === undefined || core.settledLocalRunIds.has(runId);
       let unclosed: { readonly error: unknown } | undefined;
       try {
-        await closeReviewsOfCanceledRun(runId, store.getRun(runId) === undefined);
+        await closeReviewsOfCanceledRun(runId, heldElsewhere);
       } catch (error) {
         unclosed = { error };
       }

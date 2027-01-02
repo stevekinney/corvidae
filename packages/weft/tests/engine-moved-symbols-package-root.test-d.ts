@@ -6,7 +6,14 @@
 // must keep these reachable from `@lostgradient/weft` with unchanged types. These are
 // type-only assertions — no runtime behavior.
 
-import { Engine, type AtomicState, type EngineStateNamespace } from '@lostgradient/weft';
+import {
+  Engine,
+  type AtomicState,
+  type CancelWorkflowExpectation,
+  type CancelWorkflowOptions,
+  type ConditionalCancelWorkflowResult,
+  type EngineStateNamespace,
+} from '@lostgradient/weft';
 
 // `EngineStateNamespace` is public and `Engine.state` returns it. The getter's
 // type must remain assignable to the named interface, and the interface must
@@ -14,6 +21,12 @@ import { Engine, type AtomicState, type EngineStateNamespace } from '@lostgradie
 declare const engine: Engine;
 const state: EngineStateNamespace = engine.state;
 void state;
+
+// What a conditional cancel takes and answers has a name a caller can import.
+const expected: CancelWorkflowExpectation = { status: 'running', claimEpoch: null };
+const options: CancelWorkflowOptions = { expected };
+const outcome: ConditionalCancelWorkflowResult = await engine.cancel('wf-1', options);
+void outcome;
 
 // execution(ownerWorkflowId, key, options?) => AtomicState<T>
 const executionHandle: AtomicState<number> = state.execution<number>('wf-1', 'count', {
