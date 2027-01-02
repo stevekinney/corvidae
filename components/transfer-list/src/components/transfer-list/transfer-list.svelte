@@ -26,6 +26,8 @@
   }: TransferListProps = $props();
 
   let activeId = $state<string | null>(null);
+  let anchorId: string | null = null;
+  let rangeBase: string[] | null = null;
   let listElement: HTMLUListElement | undefined = $state();
   const announcer = useAnnouncer({ clearDelay: 5000 });
 
@@ -89,6 +91,8 @@
     const item = itemById.get(id);
     if (!item || !isSelectable(item)) return;
     const selected = selectedIds.has(id);
+    anchorId = id;
+    rangeBase = null;
     const nextValue = selected
       ? knownValue.filter((valueId) => valueId !== id)
       : [...knownValue, id];
@@ -111,10 +115,28 @@
     announceSelection(item, !selected);
   }
 
-  function handleOptionClick(item: TransferListItem): void {
+  function selectRange(targetId: string): void {
+    const start = uniqueItems.findIndex((item) => item.id === anchorId);
+    const end = uniqueItems.findIndex((item) => item.id === targetId);
+    if (start < 0 || end < 0) return;
+    rangeBase ??= [...knownValue];
+    const next = new SvelteSet(rangeBase);
+    for (const item of uniqueItems.slice(Math.min(start, end), Math.max(start, end) + 1)) {
+      if (!item.disabled || selectedIds.has(item.id)) next.add(item.id);
+    }
+    const nextValue = [...next];
+    value = nextValue;
+    onValueChange?.(nextValue);
+    announcer.announce(
+      `${nextValue.length} ${nextValue.length === 1 ? 'item' : 'items'} selected.`,
+    );
+  }
+
+  function handleOptionClick(item: TransferListItem, event: MouseEvent): void {
     if (!isSelectable(item)) return;
     activeId = item.id;
-    commitSelection(item.id);
+    if (event.shiftKey && !event.metaKey && !event.ctrlKey && anchorId) selectRange(item.id);
+    else commitSelection(item.id);
     listElement?.focus();
   }
 
@@ -128,10 +150,31 @@
     if (enabled.length === 0 || !currentId) return;
     const currentIndex = enabled.findIndex((item) => item.id === currentId);
 
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'a') {
+      event.preventDefault();
+      const nextValue = uniqueItems.filter(isSelectable).map((item) => item.id);
+      value = nextValue;
+      rangeBase = null;
+      onValueChange?.(nextValue);
+      announcer.announce(
+        `${nextValue.length} ${nextValue.length === 1 ? 'item' : 'items'} selected.`,
+      );
+      return;
+    }
+
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       const direction = event.key === 'ArrowDown' ? 1 : -1;
-      activeId = enabled[(currentIndex + direction + enabled.length) % enabled.length]?.id ?? null;
+      const nextIndex = event.shiftKey
+        ? Math.max(0, Math.min(enabled.length - 1, currentIndex + direction))
+        : (currentIndex + direction + enabled.length) % enabled.length;
+      activeId = enabled[nextIndex]?.id ?? null;
+      if (event.shiftKey && activeId) {
+        anchorId ??= currentId;
+        if (activeId !== currentId) selectRange(activeId);
+      } else {
+        rangeBase = null;
+      }
       return;
     }
     if (event.key === 'Home' || event.key === 'End') {
@@ -178,12 +221,14 @@
         aria-disabled={!isSelectable(item) ? 'true' : undefined}
         data-cinder-active={activeId === item.id ? 'true' : undefined}
         data-cinder-transfer-list-item-id={item.id}
-        onclick={() => handleOptionClick(item)}
+        onclick={(event) => handleOptionClick(item, event)}
         onkeydown={(event) => {
           event.stopPropagation();
           if (event.key === ' ' || event.key === 'Enter') {
             event.preventDefault();
-            handleOptionClick(item);
+            activeId = item.id;
+            commitSelection(item.id);
+            listElement?.focus();
           }
         }}
       >

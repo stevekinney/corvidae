@@ -161,6 +161,45 @@ describe('TransferList', () => {
     );
   });
 
+  test('extends and shrinks a range without disturbing other selections', async () => {
+    const onValueChange = mock(() => {});
+    render(TransferList, { props: { items, value: ['admin'], onValueChange } });
+    const list = screen.getByRole('listbox');
+    await fireEvent.click(screen.getByRole('option', { name: 'Read' }));
+    await fireEvent.keyDown(list, { key: 'ArrowDown', shiftKey: true });
+    expect(onValueChange).toHaveBeenLastCalledWith(['admin', 'read', 'write']);
+    await fireEvent.keyDown(list, { key: 'ArrowUp', shiftKey: true });
+    expect(onValueChange).toHaveBeenLastCalledWith(['admin', 'read']);
+    expect(screen.getByRole('alert').textContent).toContain('2 items selected');
+    expect(onValueChange).toHaveBeenCalledTimes(3);
+  });
+
+  test('shift click and modifier shortcuts respect unavailable items', async () => {
+    const onValueChange = mock(() => {});
+    render(TransferList, { props: { items, value: [], onValueChange } });
+    const list = screen.getByRole('listbox');
+    await fireEvent.click(screen.getByRole('option', { name: 'Read' }));
+    await fireEvent.click(screen.getByRole('option', { name: 'Admin' }), { shiftKey: true });
+    expect(onValueChange).toHaveBeenLastCalledWith(['read', 'write', 'admin']);
+    await fireEvent.click(screen.getByRole('option', { name: /Write/ }), { metaKey: true });
+    expect(onValueChange).toHaveBeenLastCalledWith(['read', 'admin']);
+    await fireEvent.keyDown(list, { key: 'a', ctrlKey: true });
+    expect(onValueChange).toHaveBeenLastCalledWith(['read', 'write', 'admin']);
+    expect(onValueChange).toHaveBeenCalledTimes(4);
+  });
+
+  test('modifier space toggles one item and select all keeps a selected unavailable item', async () => {
+    const onValueChange = mock(() => {});
+    render(TransferList, { props: { items, value: ['billing'], onValueChange } });
+    const list = screen.getByRole('listbox');
+    await fireEvent.focus(list);
+    await fireEvent.keyDown(list, { key: ' ', metaKey: true });
+    expect(onValueChange).toHaveBeenLastCalledWith(['billing', 'read']);
+    await fireEvent.keyDown(list, { key: 'a', metaKey: true });
+    expect(onValueChange).toHaveBeenLastCalledWith(['read', 'write', 'billing', 'admin']);
+    expect(onValueChange).toHaveBeenCalledTimes(2);
+  });
+
   test('reconciles the active descendant when parent items change', async () => {
     const { rerender } = render(TransferList, { props: { items, value: [] } });
     const list = screen.getByRole('listbox');
