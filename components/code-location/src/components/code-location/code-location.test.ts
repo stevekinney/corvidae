@@ -66,7 +66,11 @@ describe('CodeLocation', () => {
       [3, 2, 'src/index.ts:3'],
       [undefined, 8, 'src/index.ts'],
     ] as const) {
-      const { container, unmount } = render(CodeLocation, { file: 'src/index.ts', line, lineEnd });
+      const { container, unmount } = render(CodeLocation, {
+        file: 'src/index.ts',
+        ...(line === undefined ? {} : { line }),
+        lineEnd,
+      });
       expect(container.querySelector('code')?.textContent).toBe(expected);
       unmount();
     }
