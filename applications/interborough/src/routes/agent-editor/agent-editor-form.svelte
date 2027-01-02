@@ -229,6 +229,7 @@
   class="weft-agent-form"
   class:weft-agent-form--new={creating}
   aria-label={copy.formLabel}
+  tabindex="-1"
   novalidate
   onsubmit={submit}
 >

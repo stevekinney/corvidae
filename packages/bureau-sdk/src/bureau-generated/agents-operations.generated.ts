@@ -13,6 +13,7 @@ import type {
   SharedDigestPath_5b1ce5e6,
   SharedDryRunEffectsTarget_b07628bd,
   SharedDryRunExpectedHashId_50848f66,
+  SharedHashIdWarning_a5f12913,
   SharedHashId_cce87f20,
   SharedIdName_c56172fc,
 } from './shared-operation-types.generated.ts';
@@ -90,17 +91,23 @@ export type AgentsOperationTypes = {
       readonly id: string;
       readonly name: string;
     };
-    readonly output: { readonly hash: string; readonly id: string; readonly path: string };
+    readonly output: {
+      readonly hash: string;
+      readonly id: string;
+      readonly path: string;
+      readonly warning?: string;
+    };
     readonly faults: 'Conflict' | 'InvalidParams' | 'NotFound' | 'StaleRevision' | 'Unprocessable';
   };
   'bureau.agents.definitions.create': {
     readonly input: {
       readonly copyOf?: string;
+      readonly copyOfHash?: string;
       readonly definition: SharedA2aApprovalsCard_d6c3c720;
       readonly expectedReferences?: ReadonlyArray<SharedDigestPath_5b1ce5e6>;
       readonly id: string;
     };
-    readonly output: SharedHashId_cce87f20;
+    readonly output: SharedHashIdWarning_a5f12913;
     readonly faults:
       'Conflict' | 'Forbidden' | 'InvalidParams' | 'Unprocessable' | 'UnsupportedCapability';
   };
@@ -118,6 +125,7 @@ export type AgentsOperationTypes = {
       >;
       readonly hash: string;
       readonly id: string;
+      readonly warning?: string;
     };
     readonly faults:
       | 'Conflict'
@@ -168,6 +176,14 @@ export type AgentsOperationTypes = {
       readonly source: 'code' | 'file';
       readonly state: 'ready' | 'invalid' | 'unavailable' | 'disabled';
       readonly text: string | null;
+      readonly textChange: {
+        readonly lastSaved: {
+          readonly revision: number;
+          readonly savedAt: string;
+          readonly text: string | null;
+        } | null;
+        readonly text: string;
+      } | null;
       readonly unavailable: { readonly code: 'plugin-disabled'; readonly message: string } | null;
       readonly visibility?: 'hidden';
     };
@@ -203,6 +219,7 @@ export type AgentsOperationTypes = {
       readonly expectedReferences?: ReadonlyArray<SharedDigestPath_5b1ce5e6>;
       readonly id: string;
       readonly referenceDocuments?: ReadonlyArray<{ readonly path: string; readonly text: string }>;
+      readonly shownHash?: string;
       readonly to: string;
     };
     readonly output: {
@@ -210,6 +227,7 @@ export type AgentsOperationTypes = {
       readonly phase: 'prepared' | 'target-published' | 'cutover';
       readonly sourceHash: string;
       readonly to: string;
+      readonly warning?: string;
     };
     readonly faults:
       | 'Conflict'
@@ -250,8 +268,9 @@ export type AgentsOperationTypes = {
       readonly expectedHash: string;
       readonly expectedReferences?: ReadonlyArray<SharedDigestPath_5b1ce5e6>;
       readonly id: string;
+      readonly shownHash?: string;
     };
-    readonly output: SharedHashId_cce87f20;
+    readonly output: SharedHashIdWarning_a5f12913;
     readonly faults:
       | 'Conflict'
       | 'Forbidden'
@@ -370,11 +389,13 @@ export type AgentsOperationTypes = {
       readonly expectedReferences?: ReadonlyArray<SharedDigestPath_5b1ce5e6>;
       readonly id: string;
       readonly revision: number;
+      readonly shownHash?: string;
     };
     readonly output: {
       readonly hash: string;
       readonly id: string;
       readonly revision: number | null;
+      readonly warning?: string;
     };
     readonly faults:
       | 'Conflict'

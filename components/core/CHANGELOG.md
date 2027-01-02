@@ -8,6 +8,8 @@
 
 ## 0.45.0
 
+- A focused `ScrollArea` with more content than it shows has the same focus ring as one whose content fits, where it kept its hairline edge.
+
 - An open `SpeedDial` with more actions than its side of the trigger holds keeps them on the screen and scrolls to the rest, where the far ones ran off it. A row that fits on neither side scrolls sideways. An end of the list with more past it fades. A focused action of a short served or scripted dial is shown whole.
 
 - `scrollEdgeFade` and `overflowFadeEdges` read a `column-reverse` or `row-reverse` scroller from the end it starts at, so the edge with more past it is the one marked.

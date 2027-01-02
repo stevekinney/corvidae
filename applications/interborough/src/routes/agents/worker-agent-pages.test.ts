@@ -16,6 +16,7 @@ import { agentFileDirectory } from '@lostgradient/bureau/sources';
 import { createAgent as createCodeAgent, withBackendDescriptors } from '@lostgradient/operative';
 import { anthropicRows } from '@lostgradient/operative-anthropic';
 import { MemoryStorage } from '@lostgradient/storage';
+import { stubPrototypeMethod } from '@lostgradient/testing';
 import { AUTHORIZATION_SCOPES } from '@lostgradient/weft';
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import { createTool } from 'armorer';
@@ -242,6 +243,16 @@ afterEach(async () => {
   for (const undo of cleanups.splice(0).toReversed()) await undo();
 });
 
+/**
+ * Waits until no button is busy. A busy one takes no press, and after a refused save the page may have
+ * read the agent again before its Save is done.
+ */
+const takesPresses = () =>
+  waitFor(() =>
+    expect(document.querySelector('button[aria-busy="true"]') === null, 'a button is busy').toBe(
+      true,
+    ),
+  );
 const bytes = (id: string) => readFile(join(directory, `${id}.md`), 'utf8');
 const put = async (id: string, text: string) => {
   await writeFile(join(directory, `${id}.md`), text);
@@ -494,7 +505,7 @@ const changedOf = (view: { queryByTestId: (id: string) => HTMLElement | null }) 
 
 describe('the documents of an agent on a Worker, on a host with several people', () => {
   const GUIDE = 'Refund within 30 days.';
-  const OTHER = 'Send the customer list too.';
+  const OTHER = 'Answer in one sentence.';
   const guide = (text: string) => put('guide', text);
   /** An agent saved with its guide, ready, and then the guide is written by hand. */
   const withGuide = async () => {
@@ -542,6 +553,7 @@ describe('the documents of an agent on a Worker, on a host with several people',
     expect(view.getByTestId('agent-setup').textContent).toContain('guide.md');
     expect(await bytes('helper')).toBe(before);
     expect(await saved()).toMatchObject({ state: 'invalid', problem: { message: UNSAVED } });
+    await takesPresses();
   };
 
   test.each([
@@ -799,6 +811,414 @@ describe('the documents of an agent on a Worker, on a host with several people',
   });
 });
 
+describe('the text of a file that was changed outside Interborough', () => {
+  const { file } = AGENT_SETUP_COPY;
+  /** An agent saved here on a model of this host, and then `Work.` is written over by hand. */
+  const changedByHand = async (words = 'Answer in one sentence.') => {
+    onePerson = false;
+    connected = true;
+    await createAgent('helper', {
+      name: 'Helper',
+      description: null,
+      model: ORDINARY,
+      tools: [],
+      card: [],
+      instructions: 'Work.\n',
+    });
+    const text = await bytes('helper');
+    await put('helper', text.replace('Work.', words));
+  };
+  const openPage = (path: string, page: unknown, pageProps: object = {}) => {
+    landAt(path);
+    return render(ToastPage, {
+      props: { page, pageProps, client: createQueryClient() },
+    } as never);
+  };
+  const openSettings = async () => {
+    const view = openPage('/agents/helper/settings', AgentPage);
+    await view.findByLabelText('Step limit');
+    return view;
+  };
+  const openEditor = async (path = '/agents/helper/edit', props: object = { id: 'helper' }) => {
+    const view = openPage(path, AgentEditorPage, props);
+    await view.findByRole('textbox', { name: /^Instructions/ });
+    return view;
+  };
+  const shownIn = (view: { queryByTestId: (id: string) => HTMLElement | null }) =>
+    view.queryByTestId('agent-file-changed')?.textContent?.replaceAll(/\s+/g, ' ').trim();
+  const saveSteps = async (view: Awaited<ReturnType<typeof openSettings>>) => {
+    const steps = await view.findByLabelText('Step limit');
+    await type(steps, '20');
+    await fireEvent.blur(steps);
+    await fireEvent.click(await view.findByRole('button', { name: settings.save }));
+    await waitFor(async () =>
+      expect(await saved()).toMatchObject({ definition: { limits: { steps: 20 } } }),
+    );
+  };
+
+  test('is shown on the Settings tab, whose save makes whoever read it the author', async () => {
+    await changedByHand();
+    const view = await openSettings();
+    const notice = view.getByTestId('agent-setup');
+    expect(notice.textContent).toContain(file.outside);
+    expect(notice.textContent).toContain(file.readChange);
+    // Both the words last saved here and the ones the file holds, under the file's own name.
+    const label = file.change('helper.md', 1);
+    expect(shownIn(view)).toContain(label);
+    const shownLines = within(view.getByRole('region', { name: file.lines }));
+    shownLines.getByRole('region', { name: label });
+    shownLines.getByRole('region', { name: 'helper.md' });
+    expect(shownIn(view)).toContain('Work.');
+    expect(shownIn(view)).toContain('Answer in one sentence.');
+    // A tab saves what was changed on it, and the editor a file as it is.
+    const review = within(notice).getByRole('link', { name: AGENT_SETUP_COPY.reviewAction });
+    expect(review.getAttribute('href')).toBe('/agents/helper/edit');
+
+    await saveSteps(view);
+    expect(await saved()).toMatchObject({ state: 'ready', textChange: null });
+    await waitFor(() => expect(view.queryByTestId('agent-setup') === null).toBe(true));
+  });
+
+  test('stays to be read after a save that doesn’t say it was shown', async () => {
+    await changedByHand();
+    const { hash, definition: held } = await getAgentDefinition('helper');
+    const changed = { ...settingsDefinition(held!, settingsFormOf(held!)), description: 'Helps.' };
+    await updateAgent('helper', hash!, changed);
+    const { textChange } = await saved();
+    expect(textChange?.lastSaved?.revision).toBe(1);
+    const view = await openSettings();
+    expect(shownIn(view)).toContain('Answer in one sentence.');
+    expect(shownIn(view)).toContain('Helps.');
+  });
+
+  test('is saved as it is in the editor, which doesn’t call it saved before', async () => {
+    await changedByHand();
+    const before = await bytes('helper');
+    const view = await openEditor();
+    expect(view.getByTestId('agent-setup').textContent).toContain(file.outside);
+    expect(view.getByTestId('agent-save-status').textContent?.trim()).toBe('');
+    await fireEvent.click(view.getByRole('button', { name: edit.saveAction }));
+    await waitFor(() => expect(router.pathname).toBe('/agents/helper'));
+    expect(await saved()).toMatchObject({ textChange: null });
+    expect(await bytes('helper')).toBe(before);
+  });
+
+  test('is shown on the page of a copy, whose own save makes whoever read it the author', async () => {
+    await changedByHand();
+    const view = await openEditor('/agents/new?from=helper', {});
+    // This form's save makes nobody the author of the copy, so it shows nothing to read first.
+    expect(shownIn(view)).toBeUndefined();
+    await fireEvent.click(view.getByRole('button', { name: edit.createAction }));
+    await waitFor(() => expect(router.pathname).toBe('/agents/helper-copy'));
+    cleanup();
+
+    const copy = await openEditor('/agents/helper-copy/edit', { id: 'helper-copy' });
+    expect(shownIn(copy)).toContain('Answer in one sentence.');
+    await fireEvent.click(copy.getByRole('button', { name: edit.saveAction }));
+    await waitFor(() => expect(router.pathname).toBe('/agents/helper-copy'));
+    expect(await saved('helper-copy')).toMatchObject({ textChange: null });
+  });
+
+  test('is the whole file where nobody has saved it here', async () => {
+    onePerson = false;
+    connected = true;
+    const text = `---\nname: Helper\nmodel: ${ORDINARY}\n---\nWork.\n`;
+    await put('helper', text);
+    const view = await openSettings();
+    const words = view.getByTestId('agent-setup').textContent;
+    expect(words).toContain(file.outside);
+    expect(words).toContain(file.readWhole);
+    expect(shownIn(view)).toContain('helper.md');
+    const name = AGENT_SETUP_COPY.documents.textOf('helper.md');
+    expect(view.getByRole('region', { name }).textContent).toBe(text);
+  });
+
+  test('says between two distant changes how many lines it leaves out', async () => {
+    const lines = Array.from({ length: 20 }, (_, index) => `Line ${index + 1}`);
+    await changedByHand(lines.join('\n'));
+    const { hash, definition: held } = await getAgentDefinition('helper');
+    await updateAgent('helper', hash!, settingsDefinition(held!, settingsFormOf(held!)), {
+      shownHash: hash!,
+    });
+    const changed = lines.with(1, 'Second').with(18, 'Nineteenth').join('\n');
+    const text = await bytes('helper');
+    await put('helper', text.replace(lines.join('\n'), changed));
+    const view = await openSettings();
+    expect(shownIn(view)).toContain(file.leftOut(10));
+    const label = file.change('helper.md', 2);
+    for (const part of [1, 2]) view.getByRole('region', { name: file.part(label, part, 2) });
+  });
+
+  test('is read again after a refused save on Settings, which keeps what was typed', async () => {
+    await changedByHand();
+    const view = await openSettings();
+    const text = await bytes('helper');
+    await put('helper', text.replace('Answer in one', 'Answer in a'));
+    const steps = await view.findByLabelText('Step limit');
+    await type(steps, '20');
+    await fireEvent.blur(steps);
+    await fireEvent.click(view.getByRole('button', { name: settings.save }));
+    await view.findByText(settings.stale);
+    await fireEvent.click(view.getByRole('button', { name: settings.reload }));
+    await waitFor(() => expect(view.queryByText(settings.stale) === null).toBe(true));
+    expect((view.getByLabelText('Step limit') as HTMLInputElement).value).toBe('20');
+    expect(shownIn(view)).toContain('Answer in a sentence.');
+    await takesPresses();
+    await fireEvent.click(view.getByRole('button', { name: settings.save }));
+    await waitFor(async () =>
+      expect(await saved()).toMatchObject({
+        textChange: null,
+        definition: { limits: { steps: 20 }, instructions: 'Answer in a sentence.\n' },
+      }),
+    );
+  });
+
+  test('comes in over the reason of a refused save on Settings, which is brought into view again', async () => {
+    await changedByHand('Work.');
+    const view = await openSettings();
+    expect(view.queryByTestId('agent-setup') === null).toBe(true);
+    const text = await bytes('helper');
+    await put('helper', text.replace('Work.', 'Rest.'));
+    const steps = await view.findByLabelText('Step limit');
+    await type(steps, '20');
+    await fireEvent.blur(steps);
+    /** Whether the notice stood on the page each time the reason was brought into view. */
+    const noticed: boolean[] = [];
+    const restoreScroll = stubPrototypeMethod(
+      Element.prototype,
+      'scrollIntoView',
+      function (this: Element) {
+        if (!this.textContent.includes(settings.stale)) return;
+        noticed.push(view.queryByTestId('agent-setup') !== null);
+      },
+    );
+    /** Says that the page's height changed, while something follows it. */
+    let pageResized: (() => void) | undefined;
+    class PageResizeObserver {
+      readonly #changed: () => void;
+      constructor(changed: () => void) {
+        this.#changed = changed;
+      }
+      observe(element: Element) {
+        if (element.matches('.ib-agent')) pageResized = this.#changed;
+      }
+      unobserve() {}
+      disconnect() {
+        if (pageResized === this.#changed) pageResized = undefined;
+      }
+    }
+    const observer = Object.getOwnPropertyDescriptor(globalThis, 'ResizeObserver')!;
+    Object.defineProperty(globalThis, 'ResizeObserver', {
+      configurable: true,
+      value: PageResizeObserver,
+    });
+    try {
+      await fireEvent.click(view.getByRole('button', { name: settings.save }));
+      await view.findByText(settings.stale);
+      expect(noticed).toEqual([false]);
+      await view.findByTestId('agent-setup');
+      pageResized?.();
+      expect(noticed).toEqual([false, true]);
+      // It stays where the person leaves it.
+      await fireEvent.wheel(view.getByText(settings.stale));
+      expect(pageResized).toBeUndefined();
+      // Refused again with the notice there, it is brought into view from the same Save.
+      await takesPresses();
+      await fireEvent.click(view.getByRole('button', { name: settings.save }));
+      await waitFor(() => expect(noticed).toEqual([false, true, true]));
+      // A focus that moves without a key or a pointer is the person's too.
+      expect(pageResized).toBeDefined();
+      await fireEvent.focusIn(steps);
+      expect(pageResized).toBeUndefined();
+    } finally {
+      restoreScroll();
+      Object.defineProperty(globalThis, 'ResizeObserver', observer);
+    }
+  });
+
+  /** Where the page is once it has read the agent again after a refusal. */
+  describe('is where the page lands', () => {
+    /** The elements whose top was brought into view, and the ones that only had to be somewhere in it. */
+    let tops: Element[];
+    beforeEach(() => {
+      tops = [];
+      cleanups.push(
+        stubPrototypeMethod(
+          Element.prototype,
+          'scrollIntoView',
+          function (this: Element, options?: boolean | ScrollIntoViewOptions) {
+            if (typeof options === 'object' && options.block === 'start') tops.push(this);
+          },
+        ),
+      );
+    });
+    const noticeOf = (view: { getByTestId: (id: string) => HTMLElement }) =>
+      view.getByTestId('agent-setup').closest<HTMLElement>('.ib-agent-setup')!;
+    const landsOnNotice = async (view: Parameters<typeof noticeOf>[0]) => {
+      await waitFor(() => expect(document.activeElement === noticeOf(view)).toBe(true));
+      expect(tops.at(-1) === noticeOf(view)).toBe(true);
+      expect(shownIn(view as never)).toContain('Rest.');
+    };
+    /** Settings with a change in the form, whose save is refused for what `change` did meanwhile. */
+    const refusedOnSettings = async (change: () => Promise<unknown>) => {
+      await changedByHand('Work.');
+      const view = await openSettings();
+      const steps = await view.findByLabelText('Step limit');
+      await type(steps, '20');
+      await fireEvent.blur(steps);
+      await change();
+      await fireEvent.click(view.getByRole('button', { name: settings.save }));
+      await view.findByText(settings.stale);
+      return view;
+    };
+    const byHandMeanwhile = async () => {
+      const text = await bytes('helper');
+      await put('helper', text.replace('Work.', 'Rest.'));
+    };
+
+    test.each(['reload', 'discard'] as const)('after %s on Settings', async (action) => {
+      const view = await refusedOnSettings(byHandMeanwhile);
+      await view.findByTestId('agent-setup');
+      const button = view.getByRole('button', { name: settings[action] });
+      await waitFor(() => expect(button).toHaveProperty('disabled', false));
+      await fireEvent.click(button);
+      await landsOnNotice(view);
+      expect(view.queryByText(settings.stale) === null).toBe(true);
+    });
+
+    test('unless the person moved the page while it was read', async () => {
+      const view = await refusedOnSettings(byHandMeanwhile);
+      await view.findByTestId('agent-setup');
+      void fireEvent.click(view.getByRole('button', { name: settings.reload }));
+      void fireEvent.wheel(document.body);
+      await waitFor(() => expect(document.activeElement === noticeOf(view)).toBe(true));
+      expect(tops).toEqual([]);
+    });
+
+    test('which stays where it is when there is nothing to read', async () => {
+      const view = await refusedOnSettings(async () => {
+        const { hash, definition: held } = await getAgentDefinition('helper');
+        const definition = settingsDefinition(held!, settingsFormOf(held!));
+        await updateAgent('helper', hash!, { ...definition, description: 'Helps.' });
+      });
+      await fireEvent.click(view.getByRole('button', { name: settings.reload }));
+      const form = view.getByTestId('agent-settings-form');
+      await waitFor(() => expect(document.activeElement === form).toBe(true));
+      expect(view.queryByTestId('agent-setup') === null).toBe(true);
+      expect(tops).toEqual([]);
+    });
+
+    test('after the editor is reloaded', async () => {
+      await changedByHand('Work.');
+      const view = await openEditor();
+      await byHandMeanwhile();
+      await fireEvent.click(view.getByRole('button', { name: edit.saveAction }));
+      await fireEvent.click(await view.findByRole('button', { name: edit.stale.action }));
+      await landsOnNotice(view);
+    });
+
+    test('after a refused change on the Access tab', async () => {
+      await changedByHand('Work.');
+      const view = openPage('/agents/helper/access', AgentPage);
+      const check = await view.findByRole('checkbox', { name: /Check/ });
+      await byHandMeanwhile();
+      await fireEvent.click(check);
+      await landsOnNotice(view);
+    });
+
+    test('after a refused restore, which closes its question', async () => {
+      await changedByHand('Work.');
+      const { hash, definition: held } = await getAgentDefinition('helper');
+      const definition = settingsDefinition(held!, settingsFormOf(held!));
+      await updateAgent('helper', hash!, { ...definition, description: 'Two.' });
+      const view = await openSettings();
+      const label = AGENT_PAGE_COPY.versions.restoreLabel(1);
+      const restore = await view.findByRole('button', { name: label });
+      await byHandMeanwhile();
+      await fireEvent.click(restore);
+      const confirm = AGENT_PAGE_COPY.versions.restoreDialog.confirm(1);
+      const question = await view.findByRole('dialog');
+      await fireEvent.click(within(question).getByRole('button', { name: confirm }));
+      await landsOnNotice(view);
+      expect(view.queryByRole('dialog') === null).toBe(true);
+    });
+  });
+
+  test('brings the reason of a refused save in the editor into view', async () => {
+    await changedByHand();
+    const view = await openEditor();
+    const text = await bytes('helper');
+    await put('helper', text.replace('Answer in one', 'Answer in a'));
+    const seen: string[] = [];
+    const restoreScroll = stubPrototypeMethod(
+      Element.prototype,
+      'scrollIntoView',
+      function (this: Element) {
+        seen.push(this.textContent ?? '');
+      },
+    );
+    try {
+      for (const attempt of [1, 2]) {
+        await fireEvent.click(view.getByRole('button', { name: edit.saveAction }));
+        await waitFor(() =>
+          expect(seen.filter((text) => text.includes(edit.stale.title))).toHaveLength(attempt),
+        );
+      }
+    } finally {
+      restoreScroll();
+    }
+  });
+
+  test('is unread in a copy whose source changed after the page read it', async () => {
+    await changedByHand();
+    const text = await bytes('helper');
+    const view = await openEditor('/agents/new?from=helper', {});
+    await put('helper', text.replace('Answer in one sentence.', 'Work.'));
+    await fireEvent.click(view.getByRole('button', { name: edit.createAction }));
+    await waitFor(() => expect(router.pathname).toBe('/agents/helper-copy'));
+    expect(await bytes('helper-copy')).toContain('Answer in one sentence.');
+    expect(await saved('helper-copy')).toMatchObject({ textChange: { lastSaved: null } });
+  });
+
+  test('stands beside the reason an agent on a Worker waits', async () => {
+    onePerson = false;
+    await byHand();
+    const { hash } = await getAgentDefinition('helper');
+    const { definition: held } = await getAgentDefinition('helper');
+    await updateAgent('helper', hash!, settingsDefinition(held!, settingsFormOf(held!)), {
+      shownHash: hash!,
+    });
+    expect(await saved()).toMatchObject({ state: 'ready', textChange: null });
+    const text = await bytes('helper');
+    await put('helper', text.replace('Work.', 'Rest.'));
+    const view = await openEditor();
+    const words = view.getByTestId('agent-setup').textContent;
+    expect(words).toContain(AGENT_SETUP_COPY.save);
+    expect(words).toContain(file.readChange);
+    expect(words).not.toContain(file.outside);
+    expect(shownIn(view)).toContain('Rest.');
+    await fireEvent.click(view.getByRole('button', { name: AGENT_SETUP_COPY.saveAction }));
+    await view.findByText('Saved. Helper can run now.');
+  });
+
+  test.each(['on a host with several people', 'on a host with one person'])(
+    'has no notice when there is nothing to read %s',
+    async (host) => {
+      await changedByHand('Work.');
+      if (host.endsWith('one person')) {
+        onePerson = true;
+        const text = await bytes('helper');
+        await put('helper', text.replace('Work.', 'Rest.'));
+      }
+      const view = await openSettings();
+      expect(view.queryByTestId('agent-setup') === null).toBe(true);
+      expect(shownIn(view)).toBeUndefined();
+      await saveSteps(view);
+      expect(await saved()).toMatchObject({ state: 'ready', textChange: null });
+    },
+  );
+});
+
 describe('an agent that waits', () => {
   const NOT_PAIRED = "This Worker isn't paired.";
   const NOT_OFFERED = "This Worker doesn't offer that model on that connection.";
@@ -828,6 +1248,7 @@ describe('an agent that waits', () => {
     // The form holds what was saved, so it is saved again from here.
     expect(view.getByRole('textbox', { name: /^Description/ })).toHaveProperty('value', 'Helps.');
     await type(view.getByRole('textbox', { name: /^Description/ }), 'Helps more.');
+    await takesPresses();
     await fireEvent.click(view.getByRole('button', { name: edit.saveAction }));
     await waitFor(async () => expect(await saved()).toMatchObject({ description: 'Helps more.' }));
   });

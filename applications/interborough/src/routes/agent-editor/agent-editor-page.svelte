@@ -117,6 +117,7 @@
   import { copyIdentifierOf, copySeedOf } from './agent-copy.ts';
   import { getCodexModelChoices } from '~/src/lib/host-codex.ts';
   import AgentEditorCodexSetup from './agent-editor-codex-setup.svelte';
+  import { AGENT_EDITOR_FORM_ID } from './agent-editor-form-id.ts';
   import AgentEditorForm from './agent-editor-form.svelte';
   import AgentEditorLoading from './agent-editor-loading.svelte';
   import AgentEditorNoProvider from './agent-editor-no-provider.svelte';
@@ -129,6 +130,7 @@
   import { SAVE_TIMEOUT_MS } from './agent-editor-save.ts';
   import AgentDeleteDialog from '~/src/routes/agents/agent-delete-dialog.svelte';
   import { AgentDocuments } from '~/src/routes/agents/agent-documents.svelte.ts';
+  import { landOnNotice, untilActed } from '~/src/routes/agents/agent-notice-view.ts';
   import AgentSetupNotice from '~/src/routes/agents/agent-setup-notice.svelte';
 
   interface Props {
@@ -199,6 +201,12 @@
     queryFn: ({ signal }) => getAgentDefinition(copiedFrom ?? '', { signal }),
     enabled: copiedFrom !== null,
   }));
+  /** The agent file this page copies, which its save names: the author of the copy follows it (COR-3736). */
+  const copiedFile = $derived(
+    source.data?.source === 'file' ? (copiedFrom ?? undefined) : undefined,
+  );
+  /** That file as the form was filled from it. */
+  let copiedHash: string | undefined;
 
   // What narrows the model field besides the catalog: the host's providers, to name the ones with
   // no key, and the model policy, to leave out what it forbids. The page works without either, and
@@ -398,7 +406,10 @@
       if (agentId === undefined && copiedFrom !== null) {
         const seed = sourceData === undefined ? null : copySeedOf(sourceData);
         if (seed !== null && sourceData !== undefined) {
-          documents.take(sourceData);
+          // Reading the source makes nobody the author of its copy (COR-3736): the copy's own page
+          // shows the text, and a save there does.
+          documents.take({ ...sourceData, textChange: null });
+          copiedHash = sourceData.hash ?? undefined;
           editor = AgentEditorState.copy(
             seed,
             copyIdentifierOf(copiedFrom),
@@ -557,9 +568,16 @@
     mutationFn: (form: AgentEditorState) => {
       const request = new AbortController();
       saveRequest = request;
-      const options = { signal: request.signal, documentsRead: documents.read };
+      const options = { signal: request.signal, ...documents.shown };
       if (form.mode === 'create') {
-        return createAgent(form.identifier, form.toDefinition(), options, form.copyOf);
+        const from = form.copyOf ?? copiedFile;
+        return createAgent(
+          form.identifier,
+          form.toDefinition(),
+          options,
+          from,
+          from === undefined ? undefined : copiedHash,
+        );
       }
       if (stagedIdentifier !== null && stagedIdentifier !== form.identifier) {
         return renameAgent(
@@ -759,6 +777,14 @@
 
   /** A save is in flight and the page is still waiting for it: Save shows its loading state. */
   const saving = $derived(save.isPending && !timedOut);
+
+  /** Whether the page says over the form why the last write wasn't made. */
+  const notSaved = $derived(stale || failure !== null || timedOut);
+  let notSavedReasons = $state<HTMLElement>();
+  // The Save that was refused, or refused again, may be far below the reason.
+  $effect(() => {
+    if (!saving && notSaved) notSavedReasons?.scrollIntoView?.({ block: 'nearest' });
+  });
   const busy = $derived(saving || removal.isPending || referenceUpload.isPending);
 
   /**
@@ -821,6 +847,7 @@
 
   /** Reads the file again and fills the form from it, which discards whatever was typed. */
   async function reload(): Promise<void> {
+    const acted = untilActed();
     const [catalogResult, detailResult, providersResult, policyResult] = await Promise.all([
       catalog.refetch(),
       detail.refetch(),
@@ -828,6 +855,7 @@
       policy.refetch(),
     ]);
     if (detailResult.isError) {
+      acted.abort();
       failWith(agentFaultOf(detailResult.error), copy.loadFailed.title);
       return;
     }
@@ -836,7 +864,10 @@
     savedStillWaits = false;
     const catalogData = catalogResult.data;
     const detailData = detailResult.data;
-    if (catalogData === undefined || detailData === undefined) return;
+    if (catalogData === undefined || detailData === undefined) {
+      acted.abort();
+      return;
+    }
     documents.take(detailData);
     // A catalog that has lost its last model still lets a saved agent expose its Try panel; the
     // panel's shared blocked composer explains how to connect a provider.
@@ -845,6 +876,9 @@
       (hasAvailableModel(catalogData) || agentId !== undefined) && isEditable(detailData)
         ? AgentEditorState.edit(detailData, catalogData, context)
         : undefined;
+    // The next Save goes with what the page says to read first, so the page lands there.
+    await tick();
+    landOnNotice(acted, document.getElementById(AGENT_EDITOR_FORM_ID));
   }
 
   const condition = $derived.by(() => {
@@ -1034,31 +1068,40 @@
     </p>
   {/if}
 
-  {#if stale}
-    <Alert variant="warning">
-      <p class="weft-agent-editor__alert-title">{copy.stale.title}</p>
-      <p class="weft-agent-editor__alert-body">{copy.stale.description}</p>
-      <Button variant="secondary" onclick={() => void reload()} label={copy.stale.action} />
-    </Alert>
-  {/if}
+  {#if notSaved}
+    <div class="weft-agent-editor__not-saved" bind:this={notSavedReasons}>
+      {#if stale}
+        <Alert variant="warning">
+          <p class="weft-agent-editor__alert-title">{copy.stale.title}</p>
+          <p class="weft-agent-editor__alert-body">{copy.stale.description}</p>
+          <Button variant="secondary" onclick={() => void reload()} label={copy.stale.action} />
+        </Alert>
+      {/if}
 
-  <!-- Above the form, so above the Name field: what typed is still in the form below (row 42w). -->
-  {#if failure !== null}
-    <Alert variant="danger" dismissible onDismiss={() => (failure = null)}>
-      <p class="weft-agent-editor__alert-title">{failure.title}</p>
-      <p class="weft-agent-editor__alert-body">{failure.message}</p>
-    </Alert>
-  {/if}
+      <!-- Above the form, so above the Name field: what typed is still in the form below (row 42w). -->
+      {#if failure !== null}
+        <Alert variant="danger" dismissible onDismiss={() => (failure = null)}>
+          <p class="weft-agent-editor__alert-title">{failure.title}</p>
+          <p class="weft-agent-editor__alert-body">{failure.message}</p>
+        </Alert>
+      {/if}
 
-  <!-- No answer in time: never "saved", and nothing typed is lost (row 14x). -->
-  {#if timedOut}
-    <Alert variant="warning" data-testid="agent-save-timed-out">
-      <p class="weft-agent-editor__alert-body">{copy.newAgent.timedOut}</p>
-      {#snippet actions()}
-        <Button variant="secondary" data-changes onclick={submit} label={copy.newAgent.tryAgain} />
-        <Button variant="ghost" onclick={cancel} label={copy.cancelAction} />
-      {/snippet}
-    </Alert>
+      <!-- No answer in time: never "saved", and nothing typed is lost (row 14x). -->
+      {#if timedOut}
+        <Alert variant="warning" data-testid="agent-save-timed-out">
+          <p class="weft-agent-editor__alert-body">{copy.newAgent.timedOut}</p>
+          {#snippet actions()}
+            <Button
+              variant="secondary"
+              data-changes
+              onclick={submit}
+              label={copy.newAgent.tryAgain}
+            />
+            <Button variant="ghost" onclick={cancel} label={copy.cancelAction} />
+          {/snippet}
+        </Alert>
+      {/if}
+    </div>
   {/if}
 
   {#if loadFailed}
@@ -1219,7 +1262,9 @@
             pendingIdentifier={stagedIdentifier ?? undefined}
             retryingModels={catalog.isFetching}
             onRetryModels={() => void catalog.refetch()}
-            savedRevision={setup?.kind === 'save' ? undefined : latestVersion?.revision}
+            savedRevision={setup?.kind === 'save' || documents.textChange !== null
+              ? undefined
+              : latestVersion?.revision}
             {savedName}
             referenceSizes={detail.data?.referenceSizes ?? null}
             uploadingReference={referenceUpload.isPending}
@@ -1357,6 +1402,12 @@
   .weft-agent-editor__copied {
     margin: 0;
     color: var(--cinder-text-muted);
+  }
+
+  .weft-agent-editor__not-saved {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cinder-space-4);
   }
 
   .weft-agent-editor__alert-title {

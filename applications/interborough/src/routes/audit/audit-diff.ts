@@ -74,13 +74,16 @@ export function changedLineCount(steps: readonly Step[]): number {
   return steps.filter((step) => step.kind !== ' ').length;
 }
 
-/**
- * The unified patch from `before` to `after`, with three lines of context around each change, or
- * `undefined` when the two read the same.
- */
-export function instructionPatch(before: string, after: string): string | undefined {
+/** One stretch of a change: its lines as a patch has them, and where it stands in the old text. */
+interface Hunk {
+  readonly lines: readonly string[];
+  /** How many unchanged lines stand between the hunk before it, or the start, and this one. */
+  readonly skipped: number;
+}
+
+/** The hunks from `before` to `after`, with three lines of context around each change. */
+function hunksOf(before: string, after: string): Hunk[] {
   const steps = stepsOf(linesOf(before), linesOf(after));
-  if (changedLineCount(steps) === 0) return undefined;
   // The steps a hunk keeps: every change and the context lines within reach of one.
   const keep = Array.from({ length: steps.length }, () => false);
   steps.forEach((step, index) => {
@@ -89,15 +92,17 @@ export function instructionPatch(before: string, after: string): string | undefi
     const to = Math.min(steps.length - 1, index + CONTEXT_LINES);
     for (let near = from; near <= to; near += 1) keep[near] = true;
   });
-  const out = ['--- a/instructions.md', '+++ b/instructions.md'];
+  const hunks: Hunk[] = [];
   let oldLine = 1;
   let newLine = 1;
+  let skipped = 0;
   let index = 0;
   while (index < steps.length) {
     if (keep[index] !== true) {
       const step = steps[index];
       if (step?.kind !== '+') oldLine += 1;
       if (step?.kind !== '-') newLine += 1;
+      skipped += 1;
       index += 1;
       continue;
     }
@@ -113,8 +118,35 @@ export function instructionPatch(before: string, after: string): string | undefi
     }
     const oldCount = hunk.filter((step) => step.kind !== '+').length;
     const newCount = hunk.filter((step) => step.kind !== '-').length;
-    out.push(`@@ -${oldStart},${oldCount} +${newStart},${newCount} @@`);
-    for (const step of hunk) out.push(`${step.kind}${step.text}`);
+    const header = `@@ -${oldStart},${oldCount} +${newStart},${newCount} @@`;
+    hunks.push({ lines: [header, ...hunk.map(({ kind, text }) => `${kind}${text}`)], skipped });
+    skipped = 0;
   }
-  return `${out.join('\n')}\n`;
+  return hunks;
+}
+
+/**
+ * The unified patch from `before` to `after`, with three lines of context around each change, or
+ * `undefined` when the two read the same.
+ */
+export function instructionPatch(before: string, after: string): string | undefined {
+  const hunks = hunksOf(before, after);
+  if (hunks.length === 0) return undefined;
+  const lines = hunks.flatMap((hunk) => hunk.lines);
+  return `${['--- a/instructions.md', '+++ b/instructions.md', ...lines].join('\n')}\n`;
+}
+
+/**
+ * The same change to the file `name`, a patch for each stretch of it, so a page can say between two
+ * of them how many unchanged lines it leaves out.
+ */
+export function filePatches(
+  name: string,
+  before: string,
+  after: string,
+): { readonly patch: string; readonly skipped: number }[] {
+  return hunksOf(before, after).map(({ lines, skipped }) => ({
+    patch: `${[`--- ${name}`, `+++ ${name}`, ...lines].join('\n')}\n`,
+    skipped,
+  }));
 }

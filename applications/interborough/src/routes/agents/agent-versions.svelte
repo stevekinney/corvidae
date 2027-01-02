@@ -46,6 +46,7 @@
   import { queryKeys } from '~/src/lib/query.ts';
   import { humanizeName } from '~/src/lib/plugin-presentation.ts';
   import type { AgentDocuments } from './agent-documents.svelte.ts';
+  import { landOnNotice, pageShowsReads, untilActed } from './agent-notice-view.ts';
   import { restoredSummary, versionSummary } from './agent-settings.ts';
 
   interface Props {
@@ -119,10 +120,22 @@
     restoreOpen = true;
   }
 
+  /** Whether the question closed because the page, which it covered, has something to read first. */
+  let toRead = false;
+  function closeToRead(): void {
+    toRead = true;
+    restoreOpen = false;
+  }
+  /** Lands on what there is to read, once the closed question has given the focus back. */
+  function questionClosed(): void {
+    if (toRead) landOnNotice(untilActed());
+    toRead = false;
+  }
+
   const restore = createMutation(() => ({
     mutationFn: (revision: number) => {
       if (currentHash === null) throw new TypeError('The agent has no file hash to restore over.');
-      return restoreAgentVersion(id, revision, currentHash, { documentsRead: documents?.read });
+      return restoreAgentVersion(id, revision, currentHash, documents?.shown);
     },
     onMutate: () => {
       problem = null;
@@ -140,14 +153,16 @@
     onError: async (error) => {
       const fault = agentFaultOf(error);
       if (fault.kind === 'document-changed') {
-        // The text to read is on the page, which the question covers.
-        restoreOpen = false;
+        closeToRead();
         await documents?.refuse(fault.message);
       } else if (fault.kind === 'stale') {
         problem = AGENT_RESTORE_COPY.stale;
         await queryClient.invalidateQueries({ queryKey: queryKeys.agents.versions(id) });
         await queryClient.invalidateQueries({ queryKey: queryKeys.agents.overrides(id) });
         await queryClient.invalidateQueries({ queryKey: queryKeys.agents.definition(id) });
+        await pageShowsReads();
+        if (documents?.textChange == null) return;
+        closeToRead();
       } else if (fault.kind === 'rejected' && newest !== undefined) {
         problem = `${AGENT_RESTORE_COPY.unchanged(newest)} ${fault.message}`;
       } else {
@@ -388,6 +403,7 @@
     busy={restore.isPending}
     busyLabel={copy.restoreDialog.busy}
     closeOnConfirm={false}
+    onExitComplete={questionClosed}
     onConfirm={() => {
       if (restoring !== null) restore.mutate(restoring);
     }}

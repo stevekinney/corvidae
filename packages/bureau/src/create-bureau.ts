@@ -3105,6 +3105,7 @@ async function constructBureau<const D extends AgentDefinitions>(
         approvalChanges?: ApprovalChanges,
         hides?: HiddenModel,
         expectedReferences?: readonly AgentReferenceDigest[],
+        shownHash?: string,
       ) => Promise<import('./agent-id-rename-store').AgentIdRenameRecord>)
     | undefined;
   /** COR-2429 — which agents a person disabled: the gate `agentCatalog.find` consults. */
@@ -3650,7 +3651,8 @@ async function constructBureau<const D extends AgentDefinitions>(
             'Saved-agent identifier changes are unavailable during startup.',
             'CONFLICT',
           );
-        return renameSavedAgent(from, to, expectedHash, ...rest);
+        const renamed = await renameSavedAgent(from, to, expectedHash, ...rest);
+        return { ...renamed, ...(await fileAgents?.files.renameWarning(to)) };
       },
       snapshots: fileAgents?.snapshots,
       descriptors: () => models.catalog().descriptors,
@@ -5596,6 +5598,7 @@ async function constructBureau<const D extends AgentDefinitions>(
     approvalChanges,
     hides,
     expectedReferences,
+    shownHash,
   ) => {
     if (!savedAgentRenameAdmissionEnabled) {
       throw new BureauError(
@@ -5639,7 +5642,9 @@ async function constructBureau<const D extends AgentDefinitions>(
     let target = existingTarget;
     // COR-3670: what the renamer read. A change that edits nothing makes nobody an author.
     let read =
-      targetDefinition === undefined ? await files?.documentsSavedBy(from, renamer) : undefined;
+      targetDefinition === undefined
+        ? await files?.documentsSavedBy(from, renamer, expectedHash)
+        : undefined;
     if (targetDefinition !== undefined) {
       if (inputHash === undefined) throw new Error('expected an edited rename input hash');
       // A target an interrupted change froze is judged again for whoever resumes it, until the
@@ -5657,6 +5662,7 @@ async function constructBureau<const D extends AgentDefinitions>(
           approvalChanges,
           hides,
           expectedReferences,
+          shownHash,
         });
         target = prepared?.target;
         read = prepared?.read;

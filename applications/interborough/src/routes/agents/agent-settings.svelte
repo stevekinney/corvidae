@@ -95,6 +95,7 @@
   import type { OverridesWriter } from './agent-overrides.ts';
   import AgentDeleteDialog from './agent-delete-dialog.svelte';
   import type { AgentDocuments } from './agent-documents.svelte.ts';
+  import { keepInView, landOnNotice, pageShowsReads, untilActed } from './agent-notice-view.ts';
   import AgentPluginNote from './agent-plugin-note.svelte';
   import AgentVersions from './agent-versions.svelte';
   import {
@@ -283,7 +284,15 @@
   /** Puts the form back as the file now has it, taking up a file that moved while it held changes. */
   function discard(): void {
     const definition = detail?.definition ?? null;
-    if (definition !== null) fill(settingsFormOf(definition), detail?.hash ?? null);
+    if (definition === null) return;
+    const moved = detail?.hash !== seededHash;
+    fill(settingsFormOf(definition), detail?.hash ?? null);
+    if (!moved) return;
+    // The form holds the file as it is, so nothing is left to reload, and the next Save goes with
+    // what the page says to read first.
+    if (stale) problem = null;
+    const acted = untilActed();
+    void tick().then(() => landOnNotice(acted, settingsForm));
   }
 
   // ── The Model section ────────────────────────────────────────────────────────────────────────
@@ -395,6 +404,52 @@
   // ── Save, and what refuses a write ───────────────────────────────────────────────────────────
 
   let problem = $state<string | null>(null);
+  /** Whether `problem` is a file that changed since, which reading it again puts right. */
+  const stale = $derived(problem === copy.stale);
+  let reloading = $state(false);
+  let settingsForm = $state<HTMLFormElement>();
+
+  /**
+   * Reads the agent again, and fills the form from it under what was changed in it. The next Save goes
+   * with what the page then says to read first, so the page lands there.
+   */
+  async function reload(): Promise<void> {
+    const acted = untilActed();
+    reloading = true;
+    try {
+      const now = { throwOnError: true };
+      await Promise.all([
+        queryClient.refetchQueries({ queryKey: queryKeys.agents.definition(id) }, now),
+        queryClient.refetchQueries({ queryKey: queryKeys.agents.overrides(id) }, now),
+      ]);
+    } catch {
+      // It still has to be read, so the reason and its Reload stay.
+      acted.abort();
+      return;
+    } finally {
+      reloading = false;
+    }
+    // The page hands the agent it read down to this tab.
+    await pageShowsReads();
+    problem = null;
+    fillUnderTyped();
+    await tick();
+    landOnNotice(acted, settingsForm);
+  }
+
+  /** Fills the form from the file as it was last read, and keeps what was changed in the form. */
+  function fillUnderTyped(): void {
+    const definition = detail?.definition ?? null;
+    if (baseline === undefined || definition === null) return;
+    const before = baseline;
+    const typed = form;
+    fill(settingsFormOf(definition), detail?.hash ?? null);
+    if (typed.instructions !== before.instructions) instructions = typed.instructions;
+    if (typed.model !== before.model) model = typed.model;
+    if (typed.models.join('\n') !== before.models.join('\n')) models = [...typed.models];
+    if (typed.effort !== before.effort) effort = typed.effort;
+    if (typed.stepLimit !== before.stepLimit) stepLimit = typed.stepLimit;
+  }
 
   function refuse(fault: AgentFault, failure: string): void {
     switch (fault.kind) {
@@ -429,7 +484,7 @@
     }) =>
       // A code agent's save is a version of its overrides; an agent file's is a write to the file.
       overrides === undefined
-        ? updateAgent(id, input.expectedHash, input.definition, { documentsRead: documents?.read })
+        ? updateAgent(id, input.expectedHash, input.definition, documents?.shown)
         : overrides.write(input.expectedHash, input.definition, input.filled),
     onMutate: () => {
       problem = null;
@@ -574,6 +629,16 @@
   const hiddenLabel = { labelVisible: false } as const;
 </script>
 
+{#snippet reloadAction()}
+  <Button
+    variant="secondary"
+    size="sm"
+    loading={reloading}
+    onclick={() => void reload()}
+    label={copy.reload}
+  />
+{/snippet}
+
 <div class="ib-agent-settings" data-testid="agent-settings">
   {#if settings === undefined || detail === undefined}
     <div role="status" aria-busy="true" aria-label={copy.heading}>
@@ -581,9 +646,16 @@
     </div>
   {:else}
     {#if problem !== null}
-      <Alert variant="danger" dismissible onDismiss={() => (problem = null)}>
-        <p>{problem}</p>
-      </Alert>
+      <div {@attach keepInView}>
+        <Alert
+          variant="danger"
+          dismissible
+          onDismiss={() => (problem = null)}
+          {...stale ? { actions: reloadAction } : {}}
+        >
+          <p>{problem}</p>
+        </Alert>
+      </div>
     {/if}
 
     {#if !writable}
@@ -638,6 +710,8 @@
           <AgentPluginNote {plugin} title={pluginTitle} mode="editable" />
         {/if}
         <form
+          bind:this={settingsForm}
+          tabindex="-1"
           class="ib-agent-settings__form"
           aria-label={copy.heading}
           data-testid="agent-settings-form"

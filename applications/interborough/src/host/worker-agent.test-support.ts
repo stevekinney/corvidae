@@ -318,6 +318,7 @@ export async function agentWorld({
       return call(actor, 'bureau.agents.definitions.update', {
         id,
         expectedHash: hash,
+        shownHash: hash,
         definition,
       });
     },

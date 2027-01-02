@@ -804,8 +804,29 @@ describe('a file on a host with members that whoever paired the Worker didn’t 
       expect(await world.chat(actor, agent, fresh('chat')), actor).not.toContain(UNSAVED);
     }
 
+    // A save that doesn't say the text was shown to her leaves it waiting.
+    const { definition, hash } = await world.read(agent);
+    for (const asked of [{}, { shownHash: 'a'.repeat(64) }]) {
+      await accepted(
+        world.call(world.me, 'bureau.agents.definitions.update', {
+          id: agent,
+          expectedHash: hash,
+          definition,
+          ...asked,
+        }),
+      );
+      expect(await world.standing(agent)).toBe(needsSave);
+    }
+    await accepted(
+      world.call('key:admin', 'bureau.agents.definitions.update', {
+        id: agent,
+        expectedHash: hash,
+        definition,
+        shownHash: hash,
+      }),
+    );
+    expect(await world.standing(agent)).toBe(needsSave);
     // Her own save of it as it stands makes the words hers, and it runs.
-    const { definition } = await world.read(agent);
     await accepted(world.update(world.me, agent, definition));
     expect(await world.bytes(agent)).toBe(edited);
     expect(await world.standing(agent)).toBe('ready');

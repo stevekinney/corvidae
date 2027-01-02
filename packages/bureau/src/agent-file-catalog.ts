@@ -194,10 +194,12 @@ import {
   type KeptCodexPayer,
   type WorkerChoiceWrite,
   createAgentFileWriter,
+  warningOf,
 } from './agent-file-writer';
 import {
   type AgentVersionInput,
   type AgentVersionRecord,
+  changedDefinitionKeys,
   createAgentVersionStore,
 } from './agent-version-store';
 import type { AgentSnapshot } from './agent-snapshot-store';
@@ -277,6 +279,33 @@ export interface AgentFileDetail extends AgentListing {
    * `expectedReferences`. Absent where `referenceSizes` is.
    */
   readonly referenceDocuments?: readonly AgentReferenceState[] | undefined;
+  /**
+   * COR-3736 — what a person reads before they save a file whose text was changed outside the
+   * operations since it was last saved. Absent when there is nothing to read, which it always is
+   * where a Worker runs what anybody saved.
+   */
+  readonly textChange?: AgentTextChange | undefined;
+}
+
+/** COR-3736 — how a file's text differs from what a person last saved here. */
+interface AgentTextChange {
+  /**
+   * What to read: beside {@link AgentLastSavedText.text} the definition as it is, written the same
+   * way, and with nothing to compare the file's exact text.
+   */
+  readonly text: string;
+  /** The newest version a person saved, or `null` when nobody has saved this agent here. */
+  readonly lastSaved: AgentLastSavedText | null;
+}
+
+/** COR-3736 — the newest version of an agent that a person saved. */
+interface AgentLastSavedText {
+  /** The version's `revision`. */
+  readonly revision: number;
+  /** When it was saved, as an ISO timestamp. */
+  readonly savedAt: string;
+  /** Its definition as an agent file, or `null` when an operation doesn't write what changed. */
+  readonly text: string | null;
 }
 
 /** COR-3670 — one reference document as a person reads it before they save its agent. */
@@ -294,6 +323,11 @@ export interface AgentReferenceSize {
   readonly path: string;
   /** The byte length of the document's text, encoded as UTF-8: what a run of the agent reads. */
   readonly size: number;
+}
+
+/** `definition` as an agent file that holds nothing else, so two of them compare line by line. */
+function textOfDefinition(definition: AgentFileDefinition): string {
+  return new TextDecoder().decode(serializeNewAgentFile(agentFileInputOf(definition)));
 }
 
 const referenceSizeEncoder = new TextEncoder();
@@ -821,15 +855,20 @@ export interface AgentFileCatalog extends AgentFileWriter {
     ) => Promise<StoredDefinitionEditor | undefined>,
   ): Promise<void>;
   /**
-   * COR-3670 — the documents of `id` when a change that sends only a part of the file may name
-   * `editor` its author, or `undefined`. Where a Worker runs only its owner's words that is only
-   * somebody for whom no document changed ({@link AgentReferenceState.changed}), and, for an agent
-   * over a Worker, who is recorded for the file and those documents as they are now.
+   * COR-3670 — the documents of `id` when a change that sends only a part of the file at `hash` may
+   * name `editor` its author, or `undefined`. Where a Worker runs only its owner's words that is only
+   * who is recorded for the file and those documents as they are.
    */
   documentsSavedBy(
     id: string,
     editor: StoredDefinitionEditor | undefined,
+    hash: string,
   ): Promise<readonly AgentReferenceDigest[] | undefined>;
+  /**
+   * COR-3736 — what a change of identifier to `id` leaves for a person to do, as `update` says it: a
+   * `warning` while the file holds text that nobody has read and saved here.
+   */
+  renameWarning(id: string): Promise<Pick<AgentFileWriteResult, 'warning'>>;
   /** Every file in the directory that is an agent file, ready or invalid, by identifier. */
   list(): readonly AgentListing[];
   /**
@@ -1088,7 +1127,7 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
    * revision reads it to name the saver on the version; a hash with no entry was written outside
    * the writer.
    */
-  const savers = new Map<string, string>();
+  const savers = new Map<string, { readonly savedBy: string; readonly textUnread: boolean }>();
   /**
    * The last record this catalog read or wrote for each identifier: what a file keeps while its
    * record cannot be read or written, and what an agent is first built at before a scan settles it.
@@ -2218,17 +2257,25 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
     documents: readonly AgentReferenceDocument[] | undefined,
   ): AgentVersionInput {
     const { retainedRevisions } = options;
+    const saver = savers.get(`${id}:${hash}`);
     return {
       definition,
       ...(documents === undefined || documents.length === 0
         ? {}
         : { referenceDigests: digestsOf(documents) }),
       savedAt: options.runtime.clock.nowISO(),
-      savedBy: savers.get(`${id}:${hash}`) ?? null,
+      savedBy: saver?.savedBy ?? null,
+      textUnread: saver?.textUnread,
       owner,
-      ...(retainedRevisions === undefined
-        ? {}
-        : { retainedRevisions: () => retainedRevisions(id) }),
+      retainedRevisions: async () => {
+        const kept = new Set((await retainedRevisions?.(id)) ?? []);
+        // What a later change of the text is compared with (COR-3736).
+        if (options.workerFileAgents?.onlyOwnersWords() !== true) return kept;
+        const saved = await versionStore.list(id);
+        const last = await lastSavedByPerson(id, saved);
+        if (last !== undefined) kept.add(last.revision);
+        return kept;
+      },
     };
   }
 
@@ -2573,6 +2620,7 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
   async function documentsSavedBy(
     id: string,
     editor: StoredDefinitionEditor | undefined,
+    hash: string,
   ): Promise<readonly AgentReferenceDigest[] | undefined> {
     // The scan settles an edit made by hand as a revision of its own, which nobody saved.
     await refresh();
@@ -2582,11 +2630,7 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
     if (record.hash !== (entry.identity ?? entry.hash)) return undefined;
     const documents = digestsOf(entry.documents ?? []);
     if (options.workerFileAgents?.onlyOwnersWords() !== true) return documents;
-    if (workersUnder(entry).length === 0) {
-      const reader = editor?.by === 'person' ? editor.principal : undefined;
-      const states = await referenceStatesOf(entry, reader);
-      return states.some(({ changed }) => changed) ? undefined : documents;
-    }
+    if (entry.hash !== hash) return undefined;
     const last = await editors.read(definitionEditorKey('agent', id, record.revision), record.hash);
     return last !== undefined && definitionDigest(last) === definitionDigest(editor)
       ? documents
@@ -2621,6 +2665,90 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
     }));
   }
 
+  /** COR-3736 — the newest of `versions`, which are newest first, that a person saved. */
+  async function lastSavedByPerson(
+    id: string,
+    versions: readonly AgentVersionRecord[],
+  ): Promise<AgentVersionRecord | undefined> {
+    for (const version of versions) {
+      const key = definitionEditorKey('agent', id, version.revision);
+      const editor = await editors.read(key, version.hash);
+      if (editor?.by === 'person') return version;
+    }
+    return undefined;
+  }
+
+  /**
+   * COR-3736 — whether the text of `versions[index]` was saved here: by a save whose author is
+   * recorded, or by one that says its text was read. `versions` are newest first. A version
+   * made because a document or a guardrail changed holds the text of the one before it.
+   */
+  async function textSavedHere(
+    id: string,
+    versions: readonly AgentVersionRecord[],
+    index: number,
+  ): Promise<boolean> {
+    const definition = versions[index]?.definition;
+    if (definition === undefined) return false;
+    for (const version of versions.slice(index)) {
+      if (changedDefinitionKeys(version.definition, definition).length > 0) return false;
+      if (version.savedBy !== null && version.textUnread === false) return true;
+      const key = definitionEditorKey('agent', id, version.revision);
+      if ((await editors.read(key, version.hash)) !== undefined) return true;
+    }
+    return false;
+  }
+
+  /**
+   * COR-3736 — how the text of `entry`, whose file reads `text`, differs from what a person last saved
+   * here, or `undefined` when no hand changed it since. Like {@link referenceStatesOf} it asks nothing
+   * about where the agent runs. A history that can't be read vouches for no text.
+   */
+  async function textChangeOf(
+    entry: FileEntry,
+    text: string | undefined,
+  ): Promise<AgentTextChange | undefined> {
+    const { id, definition } = entry;
+    if (options.workerFileAgents?.onlyOwnersWords() !== true) return undefined;
+    if (definition === undefined || isNamespacedIdentifier(id)) return undefined;
+    const whole = { text: text ?? '', lastSaved: null };
+    try {
+      const saved = await versionStore.list(id);
+      const [newest] = saved;
+      const settled =
+        newest !== undefined && changedDefinitionKeys(newest.definition, definition).length === 0;
+      if (settled && (await textSavedHere(id, saved, 0))) return undefined;
+      const last = await lastSavedByPerson(id, saved);
+      if (last === undefined) return whole;
+      const changed = changedDefinitionKeys(last.definition, definition);
+      if (changed.length === 0) return undefined;
+      const { revision, savedAt } = last;
+      // `examples` are the file's own: no operation writes them, so none can be compared.
+      if (changed.includes('examples')) {
+        return { ...whole, lastSaved: { revision, savedAt, text: null } };
+      }
+      return {
+        text: textOfDefinition(definition),
+        lastSaved: { revision, savedAt, text: textOfDefinition(last.definition) },
+      };
+    } catch (error) {
+      if (!closing) options.diagnose(`Could not read who saved the text of "${id}".`, error);
+    }
+    return whole;
+  }
+
+  /** COR-3736 — see `textRead` of the writer. */
+  async function textRead(
+    id: string,
+    hash: string,
+    shownHash: string | undefined,
+  ): Promise<boolean> {
+    if (options.workerFileAgents?.onlyOwnersWords() !== true || shownHash === hash) return true;
+    await refresh();
+    const entry = directoryWatcher.entries().get(id);
+    return entry?.hash === hash && (await textChangeOf(entry, undefined)) === undefined;
+  }
+
   /**
    * COR-3670 — whether a save of `id` that changes nothing names whoever made it. Over a Worker it
    * does for the person who paired it, as saving is what lets the file run. For any other agent it
@@ -2634,7 +2762,7 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
     if (choices.length > 0) return !choices.some((choice) => hides?.(workerRowOf(choice)) === true);
     if (options.workerFileAgents?.onlyOwnersWords() !== true) return false;
     const record = await revisions.read(id);
-    if ((entry.documents ?? []).length === 0 || record === undefined) return false;
+    if (record === undefined) return false;
     const editor = await editors.read(
       definitionEditorKey('agent', id, record.revision),
       record.hash,
@@ -2699,7 +2827,21 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
       };
     },
     recordEditor: (id, hash, savedBy, read) => recordEditor(id, hash, editorOfActor(savedBy), read),
-    documentsSavedBy: (id, savedBy) => documentsSavedBy(id, editorOfActor(savedBy)),
+    documentsSavedBy: (id, savedBy, hash) => documentsSavedBy(id, editorOfActor(savedBy), hash),
+    textRead,
+    async copyRead(from, savedBy, readHash) {
+      const only = options.workerFileAgents?.onlyOwnersWords() === true;
+      const shipped = from !== undefined && isNamespacedIdentifier(from);
+      if (!only || shipped) return { read: true, named: true };
+      await refresh();
+      const hash = from === undefined ? undefined : directoryWatcher.entries().get(from)?.hash;
+      if (readHash !== undefined && readHash !== hash) return { read: false, named: false };
+      if (from === undefined || hash === undefined) return { read: true, named: true };
+      return {
+        read: await textRead(from, hash, undefined),
+        named: (await documentsSavedBy(from, editorOfActor(savedBy), hash)) !== undefined,
+      };
+    },
     unchangedSaveNames,
     forgetEditor,
     async reclaimRetirementMarker(id) {
@@ -2763,9 +2905,9 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
       return undefined;
     },
     refresh: directoryWatcher.reload,
-    expectSave(id, hash, savedBy) {
+    expectSave(id, hash, savedBy, textUnread) {
       const key = `${id}:${hash}`;
-      savers.set(key, ownerOrLocal(savedBy));
+      savers.set(key, { savedBy: ownerOrLocal(savedBy), textUnread });
       return () => {
         savers.delete(key);
       };
@@ -2777,9 +2919,13 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
 
     async restore(id, revision, restoreOptions) {
       // Read before the first await: the caller owns `restoreOptions`.
-      const { expectedHash, savedBy, approvalChanges, hides, expectedReferences } = restoreOptions;
-      const version = await versionStore.read(id, revision);
+      const { expectedHash, savedBy, approvalChanges, hides, expectedReferences, shownHash } =
+        restoreOptions;
+      const saved = await versionStore.list(id);
+      const index = saved.findIndex((candidate) => candidate.revision === revision);
+      const version = saved[index];
       if (version === undefined) throw unknownAgentVersion(id, revision);
+      const only = options.workerFileAgents?.onlyOwnersWords() === true;
       return writer.update(id, agentFileInputOf(version.definition), {
         expectedHash,
         savedBy,
@@ -2787,6 +2933,9 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
         hides,
         expectedReferences,
         acceptsUnreadReferences: true,
+        shownHash,
+        // The page of the file as it is shows nothing of an earlier version.
+        textUnread: only && !(await textSavedHere(id, saved, index)),
       });
     },
   };
@@ -2817,6 +2966,12 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
     },
 
     documentsSavedBy,
+
+    async renameWarning(id) {
+      await refresh();
+      const entry = directoryWatcher.entries().get(id);
+      return warningOf(entry !== undefined && (await textChangeOf(entry, undefined)) !== undefined);
+    },
 
     async recordRenamer(id, hash, renamerOf) {
       // The last scan may still hide the new identifier, from before the cutover.
@@ -2857,7 +3012,8 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
           `The identifier "${to}" was used before and cannot be reused by an identifier change.`,
         );
       }
-      return writer.publishRenameTarget(from, to, renameOptions);
+      const textUnread = !(await textRead(from, renameOptions.expectedHash, undefined));
+      return writer.publishRenameTarget(from, to, { ...renameOptions, textUnread });
     },
 
     problemsSeenBy,
@@ -2917,8 +3073,10 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
             entry = unreadable(id, error, revision);
           }
         }
+        const textChange = await textChangeOf(entry, text);
         return {
           ...toListing(entry),
+          ...(textChange === undefined ? {} : { textChange }),
           text: text ?? null,
           definition: entry.definition ?? null,
           ...(entry.documents === undefined

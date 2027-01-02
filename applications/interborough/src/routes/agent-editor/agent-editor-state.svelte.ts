@@ -559,7 +559,10 @@ export class AgentEditorState {
     return new AgentEditorState('edit', catalog, detail, context).#settled();
   }
 
-  /** The agent a Codex copy came from, which its save names (COR-3265); nothing for any other form. */
+  /**
+   * The agent a Codex copy came from, which its save names so it may keep its payer (COR-3265);
+   * nothing for any other form. The editor page names the source of every other copy of a file.
+   */
   get copyOf(): string | undefined {
     return this.mode === 'create' && this.codex ? this.#source : undefined;
   }

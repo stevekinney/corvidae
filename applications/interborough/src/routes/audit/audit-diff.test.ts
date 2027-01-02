@@ -1,6 +1,29 @@
 import { describe, expect, test } from 'bun:test';
 
-import { instructionPatch } from './audit-diff.ts';
+import { filePatches, instructionPatch } from './audit-diff.ts';
+
+test('a change to a file is a patch under its name for each stretch, with the lines left out', () => {
+  const lines = Array.from({ length: 20 }, (_, index) => `line ${index + 1}`);
+  const after = lines.with(4, 'changed five').with(17, 'changed eighteen');
+  const patches = filePatches('docs.md', lines.join('\n'), after.join('\n'));
+  expect(patches.map(({ skipped }) => skipped)).toEqual([1, 6]);
+  expect(patches[1]!.patch).toBe(
+    [
+      '--- docs.md',
+      '+++ docs.md',
+      '@@ -15,6 +15,6 @@',
+      ' line 15',
+      ' line 16',
+      ' line 17',
+      '-line 18',
+      '+changed eighteen',
+      ' line 19',
+      ' line 20',
+      '',
+    ].join('\n'),
+  );
+  expect(filePatches('docs.md', 'same\n', 'same')).toEqual([]);
+});
 
 describe('the patch of a change to an agent’s instructions', () => {
   test('keeps the lines that did not change as context around the ones that did', () => {
