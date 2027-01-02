@@ -299,7 +299,7 @@
                     <span
                       class={value === false || value === ''
                         ? 'cinder-pricing-comparison__not-included'
-                        : undefined}>{feature.label}<VisuallyHidden>:&#32;</VisuallyHidden></span
+                        : undefined}>{feature.label}<VisuallyHidden>{': '}</VisuallyHidden></span
                     ><span class="cinder-pricing-comparison__value">
                       {#if typeof value === 'string' && value !== ''}
                         {value}
