@@ -441,6 +441,12 @@ describe('static export', () => {
       expect(indexHtml).toContain('id="shell-root"');
       expect(indexHtml).toContain('id="velveteen-data"');
       expect(indexHtml).toContain('Components for product interfaces');
+      const catalogHtml = await readFile(join(outputDirectory, 'catalog', 'index.html'), 'utf8');
+      expect(catalogHtml).toContain('id="tables-and-grids"');
+      expect(catalogHtml).toContain(
+        '<link rel="canonical" href="https://cinder.website/catalog"/>',
+      );
+      expect(catalogHtml).toContain('href="/page/data-grid"');
       const guideHtml = await readFile(join(outputDirectory, 'guide', 'index.html'), 'utf8');
       expect(guideHtml).toContain('id="prose-title"');
       expect(guideHtml).toContain('<link rel="canonical" href="https://cinder.website/guide"/>');

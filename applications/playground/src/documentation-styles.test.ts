@@ -44,6 +44,14 @@ describe('documentation stylesheet', () => {
     expect(Bun.gzipSync(stylesheet).byteLength).toBeLessThan(100_000);
   });
 
+  test.each(['documentation', 'landing'] as const)(
+    'ships styled Cinder links in the %s frame',
+    async (name) => {
+      const stylesheet = await buildPlaygroundStylesheet(name);
+      expect(stylesheet).toMatch(/\.cinder-link\{[^}]*color:var\(--cinder-accent-text\)/u);
+    },
+  );
+
   test('holds no styles of a component outside its list, so a new component never grows it', async () => {
     // A component the documentation chrome does not use, read from its own source so the test
     // names no hand-kept list of selectors.

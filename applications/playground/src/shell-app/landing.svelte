@@ -22,7 +22,6 @@
   import ScanLineControls from '../brand/scan-line-controls.svelte';
   import { depictHighlighter } from '../depict-highlighter.ts';
   import type { LandingLook } from '../native-document-data.ts';
-  import { COMPONENT_SEARCH_TRIGGER_ATTRIBUTE } from './component-search-shortcut.ts';
   import { buildComponentHref } from './routing.ts';
 
   let { looks }: { looks: readonly LandingLook[] } = $props();
@@ -49,11 +48,6 @@
   let volume = $state(60);
   let range = $state('week');
   let role = $state('editor');
-
-  /** The palette lists every component, on a phone too, where the sidebar's list is not shown. */
-  function openComponentSearch(): void {
-    document.querySelector<HTMLElement>(`[${COMPONENT_SEARCH_TRIGGER_ATTRIBUTE}]`)?.click();
-  }
 </script>
 
 {#snippet button()}
@@ -127,9 +121,7 @@
         />
       </div>
       <div class="lg-hero__actions">
-        <Button variant="primary" size="lg" aria-haspopup="dialog" onclick={openComponentSearch}>
-          Browse components
-        </Button>
+        <Button variant="primary" size="lg" href="/catalog">Browse components</Button>
         <Button variant="secondary" size="lg" href="/theme-builder" data-velveteen-reload>
           Open the theme builder
         </Button>
@@ -142,9 +134,7 @@
     <section aria-labelledby="landing-try">
       <div class="lg-heading-row">
         <h2 id="landing-try">Try a few</h2>
-        <Button variant="link" aria-haspopup="dialog" onclick={openComponentSearch}>
-          See every component
-        </Button>
+        <Button variant="link" href="/catalog">See every component</Button>
       </div>
       <ul class="lg-specimens">
         {#each [{ name: 'button', title: 'Button', summary: 'Trigger an action, or link to one.', specimen: button }, { name: 'toggle', title: 'Toggle', summary: 'Turn one setting on or off.', specimen: toggle }, { name: 'slider', title: 'Slider', summary: 'Pick a value from a range.', specimen: slider }, { name: 'segmented-control', title: 'Segmented control', summary: 'Choose one of a few options.', specimen: segmentedControl }, { name: 'select', title: 'Select', summary: 'Choose one from a longer list.', specimen: select }, { name: 'alert', title: 'Alert', summary: 'Tell someone what changed.', specimen: alert }] as card (card.name)}

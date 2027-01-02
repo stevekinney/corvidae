@@ -10,6 +10,7 @@
   import { getNavigation, navigationContextKey } from '@lostgradient/velveteen/navigation';
   import { hasContext, tick } from 'svelte';
 
+  import { catalogEntry, catalogSearchNames } from './component-catalog.ts';
   import { COMPONENT_SEARCH_LABEL } from './component-search-shortcut.ts';
   import { COMPONENT_SEARCH_EMPTY_TEXT, rankComponents } from './component-search.ts';
 
@@ -25,6 +26,7 @@
   let { open = $bindable(false), components, returnFocusTo, initialQuery }: Props = $props();
 
   let query = $state('');
+  const searchable = $derived(catalogSearchNames(components));
   let seeded = false;
 
   // The palette clears its query as it opens, so the handed-over words go in after that.
@@ -51,17 +53,21 @@
   bind:open
   bind:query
   label={COMPONENT_SEARCH_LABEL}
-  placeholder="Button, Chat, Table…"
+  placeholder="Component name or task"
   triggerRef={returnFocusTo}
 >
   {#snippet items({ query })}
-    {#each rankComponents(components, query) as result (result.name)}
+    {#each rankComponents(searchable, query) as result (result.name)}
+      {@const entry = catalogEntry(result.name)}
       <CommandItem
         value={result.href}
         accessibleLabel={result.label}
         onSelect={() => select(result.href)}
       >
-        {result.label}
+        <span class="search-result">
+          <span>{result.label}</span>
+          {#if entry !== undefined}<small>{entry.family.title}</small>{/if}
+        </span>
       </CommandItem>
     {/each}
   {/snippet}
@@ -75,6 +81,14 @@
 </CommandPalette>
 
 <style>
+  .search-result {
+    display: grid;
+  }
+
+  .search-result small {
+    color: var(--cinder-text-muted);
+  }
+
   .empty {
     display: grid;
     justify-items: center;

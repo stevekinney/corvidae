@@ -8,7 +8,7 @@
 </script>
 
 <ShellDocument {data}>
-  <Shell components={data.components} categories={data.categories}>
+  <Shell components={data.components}>
     {#snippet landing()}
       <Landing looks={data.looks} />
     {/snippet}

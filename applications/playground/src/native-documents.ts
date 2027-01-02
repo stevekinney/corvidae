@@ -6,7 +6,6 @@ import { createApplication, type ServerHooks } from '@lostgradient/velveteen/ser
 
 import { BRAND_FONT_STYLE } from './brand/brand-font.ts';
 import { PLAYGROUND_IMPORT_OPTIMIZATION } from './build-artifacts-shared.ts';
-import { groupComponentsByCategory } from './component-categories.ts';
 import { discoverDocumentedComponents, discoverSidebarComponents } from './discover.ts';
 import { readEnvironmentConfiguration } from './environment-configuration.ts';
 import { type DevelopmentFacades, exampleFacadeOutputs } from './example-facades.ts';
@@ -60,21 +59,11 @@ const siteOrigin = () =>
 
 async function loadSidebar() {
   const components = await discoverSidebarComponents();
-  return { components, categories: await groupComponentsByCategory(components) };
+  return { components };
 }
 
 export function createNativeDocuments(
-  services: Omit<
-    DocumentServices,
-    | 'loadLanding'
-    | 'loadGuide'
-    | 'loadMcpServer'
-    | 'loadTypography'
-    | 'liveReload'
-    | 'liveRevision'
-    | 'exampleVersions'
-    | 'documentedComponents'
-  >,
+  services: Pick<DocumentServices, 'endpoints' | 'renderFixture' | 'loadComponent'>,
   prerendering = false,
   /**
    * Every address the documents answer at, the first being where any other is redirected to. A
@@ -209,6 +198,10 @@ export function createNativeDocuments(
         liveReload: !prerendering && isLiveReloadAdvertised(),
       };
     };
+    const loadSidebarDocument = async () => ({
+      ...(await loadSidebar()),
+      liveReload: !prerendering && isLiveReloadAdvertised(),
+    });
     const platform: DocumentServices = {
       ...services,
       liveReload: () => !prerendering && isLiveReloadAdvertised(),
@@ -237,12 +230,10 @@ export function createNativeDocuments(
           liveReload: !prerendering && isLiveReloadAdvertised(),
         };
       },
+      loadCatalog: loadSidebarDocument,
       loadGuide: () => loadProse('guide'),
       loadMcpServer: () => loadProse('mcpServer'),
-      loadTypography: async () => ({
-        ...(await loadSidebar()),
-        liveReload: !prerendering && isLiveReloadAdvertised(),
-      }),
+      loadTypography: loadSidebarDocument,
       documentedComponents: discoverDocumentedComponents,
     };
     const hooks: ServerHooks = {

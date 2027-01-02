@@ -214,7 +214,7 @@ describe('/ and the live-reload stream', () => {
 });
 
 describe('/', () => {
-  it('returns the landing page with its categorized sidebar and a preview of each look', async () => {
+  it('links the landing page to the catalog and previews each look', async () => {
     const response = await handleRequest(req('/'));
     expect(response.status).toBe(200);
     expect(response.headers.get('Content-Type')).toStartWith('text/html');
@@ -225,7 +225,7 @@ describe('/', () => {
     expect(html).toContain('data-velveteen-start');
     expect(html).toContain('Components for product interfaces');
     expect(html.match(/<h1[\s>]/g)).toHaveLength(1);
-    expect(html).toContain('dx-nav__heading');
+    expect(html).toContain('href="/catalog"');
     expect(html).toContain('data-look="lost-gradient"');
     expect(html).toContain('href="/guide"');
     expect(html).toContain('href="/mcp-server"');
@@ -241,7 +241,7 @@ describe('/guide', () => {
     expect(html).toContain('<title>Guide');
     expect(html.match(/<h1[\s>]/g)).toHaveLength(1);
     expect(html).toContain('href="https://github.com/stevekinney/cinder/blob/main/docs/tokens.md"');
-    expect(html).toContain('dx-nav__heading');
+    expect(html).toContain('href="/catalog"');
   });
 });
 
@@ -570,10 +570,9 @@ describe('/page/:name', () => {
     expect(html).toContain('id="app"');
   });
 
-  it('groups the sidebar by category and marks the current component', async () => {
+  it('marks the current component even when the catalog has no entry for it', async () => {
     const response = await handleRequest(req(`/page/${FIXTURE_COMPONENT}`));
     const html = await response.text();
-    expect(html).toMatch(/<span class="dx-nav__heading[^>]*>[A-Z]/);
     expect(html).toMatch(
       new RegExp(`<a[^>]*href="/page/${FIXTURE_COMPONENT}"[^>]*aria-current="page"`),
     );

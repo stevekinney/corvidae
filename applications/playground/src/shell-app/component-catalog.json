@@ -1,0 +1,1946 @@
+[
+  {
+    "title": "Buttons and actions",
+    "families": [
+      {
+        "title": "Buttons",
+        "components": [
+          {
+            "id": "button",
+            "description": "Primary interactive control for triggering actions or rendering an anchor styled as a button via href."
+          },
+          {
+            "id": "button-group",
+            "description": "Visual and semantic grouping of related buttons that share a single accessible label and present as one connected control."
+          },
+          {
+            "id": "copy-button",
+            "description": "Clipboard action with its own success feedback."
+          },
+          {
+            "id": "floating-action",
+            "description": "Circular button representing the single most important action on a screen."
+          },
+          {
+            "id": "speed-dial",
+            "description": "Floating action cluster that reveals secondary quick actions around a primary FloatingAction trigger."
+          },
+          {
+            "id": "speed-dial-action",
+            "description": "Quick-action leaf for SpeedDial that closes the owning dial after activation.",
+            "parent": "speed-dial"
+          }
+        ]
+      },
+      {
+        "title": "Action bars",
+        "components": [
+          {
+            "id": "toolbar",
+            "description": "Named grouping of related controls that implements the WAI-ARIA toolbar pattern with DOM-driven roving tabindex."
+          },
+          {
+            "id": "toolbar-group",
+            "description": "Compound child for Toolbar that clusters related controls inside the roving tabindex boundary.",
+            "parent": "toolbar",
+            "inline": true,
+            "reference": "Toolbar.Group"
+          },
+          {
+            "id": "toolbar-spacer",
+            "description": "Compound child for Toolbar that grows to consume remaining inline space and pushes following groups to the far edge.",
+            "parent": "toolbar",
+            "inline": true,
+            "reference": "Toolbar.Spacer"
+          },
+          {
+            "id": "docked-action-bar",
+            "description": "Bar that docks a page's main actions to the bottom of its scrolling area, above the safe area and the on-screen keyboard, while the page scrolls behind it."
+          }
+        ]
+      },
+      {
+        "title": "Sharing",
+        "components": [
+          {
+            "id": "share-card",
+            "description": "Compact share card with copy-link, copy-text, and native navigator.share actions, with accessible success announcements and graceful fallback when navigator.share is unavailable."
+          }
+        ]
+      }
+    ],
+    "group": "Components"
+  },
+  {
+    "title": "Forms and input",
+    "families": [
+      {
+        "title": "Form structure",
+        "components": [
+          {
+            "id": "form",
+            "description": "Thin form root that owns asynchronous submit state and prevents duplicate submissions while preserving native form behavior."
+          },
+          {
+            "id": "form-section",
+            "description": "Sectioning wrapper that groups related form fields under a heading or legend and applies a responsive column layout."
+          },
+          {
+            "id": "form-field",
+            "description": "Wrapper primitive that pairs a single control with its label, description, and error and wires the ARIA association via context."
+          },
+          {
+            "id": "form-actions",
+            "description": "Action bar for the end of a form: a summary on the left, the secondary then primary buttons on the right, an optional failed-save alert above them, and an option to stay at the bottom of a long form."
+          },
+          {
+            "id": "label",
+            "description": "Standalone label primitive that associates text with a custom control via for and matches the visual treatment of built-in inputs."
+          },
+          {
+            "id": "schema-form",
+            "description": "Schema-driven form that renders accessible controls from JSON Schema and submits one validated value object."
+          }
+        ]
+      },
+      {
+        "title": "Text entry",
+        "components": [
+          {
+            "id": "input",
+            "description": "Single-line text input with bound value, label, description, and error wiring for form-field accessibility."
+          },
+          {
+            "id": "textarea",
+            "description": "Multi-line text input with label, description, and error wiring plus an optional live character counter against maxlength."
+          },
+          {
+            "id": "phone-input",
+            "description": "International phone-number input pairing a country-code dropdown with an as-you-type national number input and emitting E.164 values."
+          },
+          {
+            "id": "pin-input",
+            "description": "Segmented one-time-code input with auto-advance, paste distribution, and masking support for entering short security codes."
+          },
+          {
+            "id": "shortcut-field",
+            "description": "Keyboard shortcut recorder that captures normalized modifier combinations and announces validation results."
+          },
+          {
+            "id": "tag-input",
+            "description": "Creates tokens from free text."
+          }
+        ]
+      },
+      {
+        "title": "Choices and toggles",
+        "components": [
+          {
+            "id": "checkbox",
+            "description": "Use for independent or tri-state selection in a form or list."
+          },
+          {
+            "id": "checkbox-group",
+            "description": "Provides shared legend, hints and validation for independent choices."
+          },
+          {
+            "id": "radio-group",
+            "description": "One choice in a named group with native radio semantics."
+          },
+          {
+            "id": "radio",
+            "description": "Provide one value and label inside a Radio Group.",
+            "inline": true,
+            "reference": "RadioGroup.Option",
+            "parent": "radio-group"
+          },
+          {
+            "id": "toggle",
+            "description": "Immediate on/off setting."
+          },
+          {
+            "id": "segmented-control",
+            "description": "Choose from a short set of visible options."
+          },
+          {
+            "id": "segment",
+            "description": "Individual option inside a SegmentedControl that renders either a selection button or a route-backed link with shared segmented styling.",
+            "parent": "segmented-control"
+          },
+          {
+            "id": "choice-grid",
+            "description": "Large options with optional correctness and feedback states."
+          },
+          {
+            "id": "choice-grid-item",
+            "description": "Choice tile with selection and answer feedback in a stable cell.",
+            "parent": "choice-grid"
+          },
+          {
+            "id": "rating",
+            "description": "Star rating control with bindable numeric value, optional half-star precision, and a non-interactive readonly display mode."
+          }
+        ]
+      },
+      {
+        "title": "Searchable and multi-value fields",
+        "components": [
+          {
+            "id": "search-field",
+            "description": "Submits or updates a query. Use Autocomplete when the query needs suggestions.",
+            "tasks": ["enter a search query", "clear a search field"]
+          },
+          {
+            "id": "autocomplete",
+            "description": "Free text is a valid result. Suggestions can come from an asynchronous source.",
+            "tasks": ["free text suggestions", "remote suggestions", "optional completion"]
+          },
+          {
+            "id": "select",
+            "description": "Choose one value from a fixed list. Native presentation is the default, with a custom listbox available when options need richer content."
+          },
+          {
+            "id": "combobox",
+            "description": "The committed value comes from the options.",
+            "tasks": ["search a fixed option list", "filter choices", "searchable select"]
+          },
+          {
+            "id": "multi-select",
+            "description": "Multiple fixed values in a compact dropdown."
+          },
+          {
+            "id": "transfer-list",
+            "description": "Membership assignment where both available and chosen sets matter."
+          },
+          {
+            "id": "native-select",
+            "description": "Use the native-only import when the field always uses the platform picker and the bundle should omit the custom listbox and its overlay code.",
+            "inline": true,
+            "parent": "select",
+            "tasks": ["platform picker", "native dropdown"],
+            "reference": "NativeSelect",
+            "importFrom": "@lostgradient/cinder/native-select"
+          }
+        ]
+      },
+      {
+        "title": "Numbers and continuous controls",
+        "components": [
+          {
+            "id": "number-input",
+            "description": "Enter an exact numeric value with optional step controls."
+          },
+          {
+            "id": "slider",
+            "description": "Choose a value or range along a single scale."
+          },
+          {
+            "id": "knob",
+            "description": "Rotary control for a single value."
+          },
+          {
+            "id": "xy-pad",
+            "description": "Simultaneous two-axis control."
+          }
+        ]
+      },
+      {
+        "title": "Color controls",
+        "components": [
+          {
+            "id": "color-field",
+            "description": "Exact keyboard or pasted color entry."
+          },
+          {
+            "id": "color-picker",
+            "description": "Freeform visual color selection."
+          },
+          {
+            "id": "color-swatch-picker",
+            "description": "Choice constrained to a preset palette."
+          }
+        ]
+      },
+      {
+        "title": "Files and drag-and-drop",
+        "components": [
+          {
+            "id": "file-upload",
+            "description": "File picker and drag-and-drop surface that validates files locally and can render upload progress rows.",
+            "tasks": ["attach a file", "upload progress"]
+          },
+          {
+            "id": "drop-zone",
+            "description": "Takes files dropped anywhere in the window, showing an overlay while a file is dragged over the page, and optionally files pasted from the clipboard.",
+            "tasks": ["drop or paste a file", "drag files anywhere"]
+          }
+        ]
+      }
+    ],
+    "group": "Components"
+  },
+  {
+    "title": "Dates and scheduling",
+    "families": [
+      {
+        "title": "Date and time inputs",
+        "components": [
+          {
+            "id": "date-picker",
+            "description": "Date field with a calendar trigger and optional time controls.",
+            "tasks": ["date input with calendar", "date field", "calendar popup"]
+          },
+          {
+            "id": "calendar",
+            "description": "Place a date chooser directly in a page or custom field.",
+            "tasks": ["pick a date", "inline date chooser", "choose a day"]
+          },
+          {
+            "id": "date-range-field",
+            "description": "Two endpoints with range validation and optional presets.",
+            "tasks": ["choose start and end dates", "filter by date range"]
+          },
+          {
+            "id": "time-field",
+            "description": "Standalone time-of-day field that collects a canonical time string with optional timezone selection."
+          },
+          {
+            "id": "duration-field",
+            "description": "Number plus unit for a duration that is stored in milliseconds, so a person types 30 and picks seconds while the value stays one number."
+          }
+        ]
+      },
+      {
+        "title": "Schedules and recurrence",
+        "components": [
+          {
+            "id": "event-calendar",
+            "description": "Dated events across calendar days and weeks.",
+            "tasks": ["appointments", "calendar events", "show an appointment", "dated events"]
+          },
+          {
+            "id": "week-schedule",
+            "description": "Recurring weekly display such as opening hours.",
+            "tasks": [
+              "recurring opening hours",
+              "business hours",
+              "weekly hours",
+              "store hours",
+              "happy hour"
+            ]
+          },
+          {
+            "id": "schedule-builder",
+            "description": "Authors recurrence and previews future executions.",
+            "tasks": ["schedule a recurring job", "repeat a task", "cron editor", "next run"]
+          }
+        ]
+      }
+    ],
+    "group": "Components"
+  },
+  {
+    "title": "Navigation",
+    "families": [
+      {
+        "title": "Application navigation",
+        "components": [
+          {
+            "id": "navigation",
+            "description": "Top-level application header that pairs a brand mark with a horizontal set of navigation items and an optional mobile menu toggle."
+          },
+          {
+            "id": "navigation-item",
+            "description": "Single wayfinding item that renders as an anchor when given href or as a button when given onclick, with active-state aria-current."
+          },
+          {
+            "id": "sidebar",
+            "description": "Responsive layout shell that anchors a collapsible column beside main content and becomes a popover drawer below a configurable breakpoint."
+          },
+          {
+            "id": "side-navigation",
+            "description": "Vertical navigation column that hosts grouped side-navigation-item entries with a required accessible label for the landmark."
+          },
+          {
+            "id": "side-navigation-group",
+            "description": "Collapsible labelled bucket inside side-navigation that groups related side-navigation-item entries under a single heading.",
+            "parent": "side-navigation"
+          },
+          {
+            "id": "side-navigation-item",
+            "description": "Single list-wrapped navigation entry tuned for the vertical layout of side-navigation, delegating rendering to navigation-item.",
+            "parent": "side-navigation"
+          },
+          {
+            "id": "app-bar",
+            "description": "Sticky chrome with its own navigation and actions."
+          },
+          {
+            "id": "mega-menu",
+            "description": "Wide primary navigation menu with trigger/content panels, shared viewport, active indicator, and nested submenu support."
+          }
+        ]
+      },
+      {
+        "title": "Page wayfinding",
+        "components": [
+          {
+            "id": "breadcrumbs",
+            "description": "Shows the current page and its ancestors. On a phone it can show the parent as a back link at first paint."
+          },
+          {
+            "id": "skip-link",
+            "description": "Visually hidden skip link that moves keyboard focus to a landmark element, letting keyboard and screen reader users bypass repeated navigation."
+          },
+          {
+            "id": "table-of-contents",
+            "description": "On-page heading outline that renders nested anchor links and highlights the active section while scrolling."
+          },
+          {
+            "id": "tabs",
+            "description": "Switch between content panels through a shared tab list."
+          },
+          {
+            "id": "tab",
+            "description": "Single selectable tab trigger inside a tabs composite that registers with the parent context and controls a matching tab-panel or caller-owned panel id.",
+            "parent": "tabs"
+          },
+          {
+            "id": "tab-list",
+            "description": "Tablist container inside a tabs composite that wraps tab triggers and exposes the ARIA tablist role with orientation metadata.",
+            "parent": "tabs"
+          },
+          {
+            "id": "tab-panel",
+            "description": "Content region inside a tabs composite that becomes visible when its sibling tab with the matching value is active.",
+            "parent": "tabs"
+          }
+        ]
+      },
+      {
+        "title": "Finding and paging",
+        "components": [
+          {
+            "id": "find-bar",
+            "description": "Docked, backend-agnostic find controls with debounced query notifications and match navigation."
+          },
+          {
+            "id": "pagination",
+            "description": "Page-number control for paged result sets that exposes previous, next, and numeric jumps with elided middle pages."
+          },
+          {
+            "id": "load-more",
+            "description": "Sentinel-based infinite-scroll trigger with an always-visible button fallback and accessible status states."
+          }
+        ]
+      }
+    ],
+    "group": "Components"
+  },
+  {
+    "title": "Menus and overlays",
+    "families": [
+      {
+        "title": "Action menus",
+        "components": [
+          {
+            "id": "dropdown",
+            "description": "Open a menu of actions from a nearby trigger."
+          },
+          {
+            "id": "dropdown-trigger",
+            "description": "Button-shaped trigger that opens a dropdown menu, optionally rendering a trailing disclosure caret.",
+            "parent": "dropdown"
+          },
+          {
+            "id": "dropdown-menu",
+            "description": "Popover-backed menu surface that hosts dropdown-item rows and owns arrow-key, Home, End, and Escape navigation.",
+            "parent": "dropdown"
+          },
+          {
+            "id": "dropdown-item",
+            "description": "Selectable menuitem inside a dropdown-menu that handles activation, keyboard support, and optional close-on-select behavior.",
+            "parent": "dropdown"
+          },
+          {
+            "id": "dropdown-label",
+            "description": "Non-interactive heading row that groups related dropdown-item rows inside a dropdown-menu.",
+            "parent": "dropdown"
+          },
+          {
+            "id": "dropdown-separator",
+            "description": "Horizontal divider with role=\"separator\" that visually segments groups of rows inside a dropdown-menu.",
+            "parent": "dropdown"
+          },
+          {
+            "id": "dropdown-group",
+            "description": "Accessible group boundary that clusters related dropdown-item rows inside a dropdown-menu.",
+            "parent": "dropdown"
+          },
+          {
+            "id": "context-menu",
+            "description": "Open an action menu at the pointer or by long-pressing a region."
+          },
+          {
+            "id": "context-menu-trigger",
+            "description": "Compose-only trigger region that opens a context-menu on right-click or touch long-press.",
+            "parent": "context-menu"
+          },
+          {
+            "id": "menu-bar",
+            "description": "Persistent application command menus such as File and Edit."
+          }
+        ]
+      },
+      {
+        "title": "Command search",
+        "components": [
+          {
+            "id": "command-palette",
+            "description": "Global keyboard launcher across commands, destinations or records.",
+            "tasks": [
+              "global search",
+              "keyboard launcher",
+              "find a command",
+              "quick switcher",
+              "search pages"
+            ]
+          },
+          {
+            "id": "command-menu",
+            "description": "Show contextual commands at the text cursor while the person types.",
+            "tasks": [
+              "slash commands",
+              "inline commands",
+              "text cursor",
+              "caret commands",
+              "insert a command"
+            ]
+          },
+          {
+            "id": "command-item",
+            "description": "Use as a selectable result in either Command Menu or Command Palette.",
+            "parent": "command-menu"
+          }
+        ]
+      },
+      {
+        "title": "Dialogs and confirmations",
+        "components": [
+          {
+            "id": "modal",
+            "description": "General dialog for arbitrary content."
+          },
+          {
+            "id": "modal-region",
+            "description": "Host imperative modal registration and promise-based confirmation within a subtree.",
+            "parent": "modal"
+          },
+          {
+            "id": "confirm-dialog",
+            "description": "Cancel/confirm flow with destructive and async behavior.",
+            "tasks": ["confirm a destructive action", "confirm delete", "cancel and confirm"]
+          },
+          {
+            "id": "alert-dialog",
+            "description": "Blocking acknowledgment with a deliberately different dismissal contract.",
+            "tasks": ["require acknowledgement", "blocking warning"]
+          },
+          {
+            "id": "inline-confirm",
+            "description": "In-flow confirmation for actions that can stay in context."
+          },
+          {
+            "id": "drawer",
+            "description": "Edge-anchored content or navigation."
+          }
+        ]
+      },
+      {
+        "title": "Anchored help and previews",
+        "components": [
+          {
+            "id": "popover",
+            "description": "Anchored floating panel positioned by Floating UI that hosts non-modal contextual content beside a trigger element."
+          },
+          {
+            "id": "hover-card",
+            "description": "Hover-and-focus triggered rich preview card for non-interactive contextual content."
+          },
+          {
+            "id": "tooltip",
+            "description": "Hover-and-focus triggered descriptive hint anchored to a focusable child element, wired through aria-describedby.",
+            "tasks": ["hover help", "explain an icon"]
+          }
+        ]
+      },
+      {
+        "title": "Overlay utilities",
+        "components": [
+          {
+            "id": "portal",
+            "description": "Headless portal primitive that moves a subtree into a target element while preserving inline rendering as an explicit opt-out."
+          },
+          {
+            "id": "backdrop",
+            "description": "Full-viewport fixed scrim primitive for custom overlay patterns such as loading dimmers and image lightboxes."
+          },
+          {
+            "id": "click-away-listener",
+            "description": "Headless utility that calls a function when the user clicks or taps outside a subtree."
+          },
+          {
+            "id": "focus-trap",
+            "description": "Headless focus-trap primitive that keeps Tab navigation within a container and restores focus on teardown."
+          }
+        ]
+      }
+    ],
+    "group": "Components"
+  },
+  {
+    "title": "Feedback and status",
+    "families": [
+      {
+        "title": "Notices",
+        "components": [
+          {
+            "id": "alert",
+            "description": "Urgent feedback announced near its source.",
+            "tasks": ["announce an urgent error", "save failed", "live error message"]
+          },
+          {
+            "id": "banner",
+            "description": "Persistent page-level message.",
+            "tasks": [
+              "site-wide notice",
+              "maintenance notice",
+              "persistent announcement",
+              "offline message"
+            ]
+          },
+          {
+            "id": "callout",
+            "description": "Static note next to the relevant content.",
+            "tasks": ["inline guidance", "documentation tip", "static note"]
+          },
+          {
+            "id": "toast-region",
+            "description": "Transient queued announcements."
+          }
+        ]
+      },
+      {
+        "title": "Loading and recovery",
+        "components": [
+          {
+            "id": "skeleton",
+            "description": "Reserves visible space for the coming content.",
+            "tasks": ["loading placeholder", "content placeholder"]
+          },
+          {
+            "id": "spinner",
+            "description": "Indeterminate work with an accessible status label.",
+            "tasks": ["unknown completion", "loading spinner"]
+          },
+          {
+            "id": "inline-loading",
+            "description": "Reports loading, success and failure for a nearby action."
+          },
+          {
+            "id": "empty-state",
+            "description": "Empty view that can fill its own region, route or dialog."
+          },
+          {
+            "id": "error-state",
+            "description": "Centred error placeholder with a disc, title, description, progress line, retry, secondary action and details disclosure for a failed load, or a neutral not-found state."
+          },
+          {
+            "id": "stale-region",
+            "description": "Wrapper for a page whose data may be old that keeps that data at full contrast and turns off only the controls that change something, each described by why."
+          }
+        ]
+      },
+      {
+        "title": "Status and progress",
+        "components": [
+          {
+            "id": "status-dot",
+            "description": "Colored dot indicator that communicates static entity state or live realtime connection state with an accessible text label."
+          },
+          {
+            "id": "connection-indicator",
+            "description": "Quiet inline dot-and-word status for a live connection, telling connecting, live, reconnecting, polling, stale, out-of-date, and closed apart by shape and text, not color alone."
+          },
+          {
+            "id": "progress",
+            "description": "Completion of an operation, including indeterminate progress.",
+            "tasks": ["completion percentage", "task completion bar"]
+          },
+          {
+            "id": "meter",
+            "description": "Show a measurement on a known scale.",
+            "tasks": ["measure a level", "battery level"]
+          },
+          {
+            "id": "attempts-indicator",
+            "description": "Segmented bar with one segment per allowed attempt, filled for the attempts made, that reads as an image named \"2 of 5 attempts\"."
+          },
+          {
+            "id": "steps",
+            "description": "Progress indicator for wizards, checklists, and status lists. The skipped state is stepper-only."
+          }
+        ]
+      }
+    ],
+    "group": "Components"
+  },
+  {
+    "title": "Layout",
+    "families": [
+      {
+        "title": "Placement and sizing",
+        "components": [
+          {
+            "id": "container",
+            "description": "Centered content-width wrapper for the narrow-column reading pattern, capping inline size at a configurable width token."
+          },
+          {
+            "id": "stack",
+            "description": "One-dimensional flex layout primitive for arranging direct children with controlled direction, spacing, alignment, and wrapping."
+          },
+          {
+            "id": "grid",
+            "description": "CSS grid container for explicit columns, intrinsic auto-fill layouts, and two-dimensional placement."
+          },
+          {
+            "id": "grid-item",
+            "description": "Optional placement child for Grid that controls column and row spans or explicit track placement.",
+            "parent": "grid"
+          },
+          {
+            "id": "masonry",
+            "description": "Pure CSS waterfall layout that packs variable-height children into balanced columns."
+          },
+          {
+            "id": "aspect-ratio",
+            "description": "Generic media box that enforces a fixed aspect ratio for arbitrary embedded content using the native CSS aspect-ratio property."
+          }
+        ]
+      },
+      {
+        "title": "Surfaces and sections",
+        "components": [
+          {
+            "id": "surface",
+            "description": "Neutral background primitive that establishes a tonal layer for nested content and broadcasts its tone to descendants via context."
+          },
+          {
+            "id": "card",
+            "description": "Surface container that groups related content with optional header, title, description, and footer regions."
+          },
+          {
+            "id": "divider",
+            "description": "Thin decorative or semantic separator between content regions, with optional vertical orientation and tonal variants."
+          },
+          {
+            "id": "section",
+            "description": "Container for a headed content region."
+          },
+          {
+            "id": "section-heading",
+            "description": "Introduce a section within the page, with optional supporting text, actions or tabs."
+          },
+          {
+            "id": "page-header",
+            "description": "Introduce a route with a title and actions, optionally using a large title or hero band."
+          }
+        ]
+      },
+      {
+        "title": "Panes and scrolling",
+        "components": [
+          {
+            "id": "resizable-panels",
+            "description": "Measured splitter layout that renders adjacent resize handles between panes and emits persisted layout state after pointer, keyboard, and collapse interactions."
+          },
+          {
+            "id": "list-detail",
+            "description": "Resizable list-and-detail layout with a list header, keyboard selection, the open item kept in the URL, a remembered divider width, and a one-pane-at-a-time layout on narrow containers."
+          },
+          {
+            "id": "preview-panel",
+            "description": "Bounded preview layout shell with title, status, optional chrome regions, and nested overflow discipline."
+          },
+          {
+            "id": "scroll-area",
+            "description": "Bounded scrolling container that constrains overflowing content within a max height or width while remaining keyboard-focusable."
+          }
+        ]
+      }
+    ],
+    "group": "Components"
+  },
+  {
+    "title": "Content and identity",
+    "families": [
+      {
+        "title": "Text and links",
+        "components": [
+          {
+            "id": "text",
+            "description": "Run of text in one of the typography variants display, h1 to h5, caption, or body that inherits its color from its container."
+          },
+          {
+            "id": "link",
+            "description": "Inline text link with consistent focus ring and underline behavior."
+          },
+          {
+            "id": "markdown",
+            "description": "Renders Markdown source as formatted content, synchronously by default, with opt-in lazy math, code blocks, scrolling tables, and optional link and image policies."
+          },
+          {
+            "id": "visually-hidden",
+            "description": "Utility primitive that hides content visually while keeping it available to assistive technology, with an optional focusable mode for skip links."
+          }
+        ]
+      },
+      {
+        "title": "Keyboard instructions",
+        "components": [
+          {
+            "id": "kbd",
+            "description": "Inline element that styles a single keystroke or shortcut sequence with the semantic kbd tag."
+          },
+          {
+            "id": "shortcut-hint",
+            "description": "Inline shortcut hint that renders a key combo via Kbd alongside an action label, with an accessible text representation not reliant on visual keycaps alone."
+          },
+          {
+            "id": "keyboard-shortcuts",
+            "description": "Grouped keyboard-shortcut reference that renders key combos via Kbd with accessible labels not reliant only on visual keycaps."
+          }
+        ]
+      },
+      {
+        "title": "People and labels",
+        "components": [
+          {
+            "id": "avatar",
+            "description": "Profile graphic that renders a user image with automatic initials fallback when the source is missing or fails to load."
+          },
+          {
+            "id": "avatar-group",
+            "description": "Show a group of people with overlapping avatars and an overflow count."
+          },
+          {
+            "id": "badge",
+            "description": "Compact passive status or count."
+          },
+          {
+            "id": "chip",
+            "description": "Tag, applied filter, or selected entity that can be removed or toggled."
+          },
+          {
+            "id": "featured-icon",
+            "description": "Sets an icon inside a tinted shape, in soft, solid or outline form, to lead a feature, an empty state, a contact method or a modal."
+          }
+        ]
+      },
+      {
+        "title": "Disclosure",
+        "components": [
+          {
+            "id": "accordion",
+            "description": "Coordinates several disclosures and their expansion behavior.",
+            "tasks": ["expand multiple sections", "expandable panels"]
+          },
+          {
+            "id": "accordion-item",
+            "description": "Collapsible panel within an accordion that toggles its content visibility under a heading button.",
+            "parent": "accordion"
+          },
+          {
+            "id": "collapsible",
+            "description": "Single trigger/content disclosure.",
+            "tasks": ["expand one section", "show more", "hide one panel"]
+          },
+          {
+            "id": "disclosure-trigger",
+            "description": "Control an expandable region whose layout and state are owned by the caller."
+          }
+        ]
+      },
+      {
+        "title": "Time and references",
+        "components": [
+          {
+            "id": "relative-time",
+            "description": "Live-updating relative or absolute time label in the viewer's zone, with the other reading in a tooltip."
+          },
+          {
+            "id": "citation",
+            "description": "Inline citation marker opening one list of source references."
+          },
+          {
+            "id": "qr-code",
+            "description": "Encodes a string payload as an inline SVG QR code with an explicit accessible label."
+          }
+        ]
+      }
+    ],
+    "group": "Components"
+  },
+  {
+    "title": "Lists and tables",
+    "families": [
+      {
+        "title": "Record lists and rows",
+        "components": [
+          {
+            "id": "data-list",
+            "description": "Semantic record-list container with density, grouping and live insertion support."
+          },
+          {
+            "id": "stacked-list-item",
+            "description": "Use for dense record rows with an optional title link or a fixed status column."
+          },
+          {
+            "id": "grouped-list",
+            "description": "Owns the grouped surface and list structure. Keeps its own row anatomy."
+          },
+          {
+            "id": "grouped-list-item",
+            "description": "Use inside a Grouped List for an inset row with an icon, secondary line, and trailing value or action.",
+            "parent": "grouped-list"
+          },
+          {
+            "id": "selectable-row",
+            "description": "Default interactive row. Supports a native button or link and independent trailing controls.",
+            "tasks": [
+              "clickable row with buttons",
+              "independent row actions",
+              "open record details"
+            ]
+          },
+          {
+            "id": "action-row",
+            "description": "Use for one full-width button with passive trailing content, such as a count or chevron.",
+            "tasks": ["whole row button", "one action per row"]
+          },
+          {
+            "id": "edge-to-edge-list",
+            "description": "Layout wrapper that runs a list out to both screen edges below 640px while its rows keep their content on the page's gutter."
+          }
+        ]
+      },
+      {
+        "title": "List behavior",
+        "components": [
+          {
+            "id": "filter-bar",
+            "description": "Filtering toolbar with status segments, facets, and search. On narrow screens it folds into a select and a Filter menu. Server markup wraps until the browser measures the row."
+          },
+          {
+            "id": "sortable-list",
+            "description": "Keyboard-and-pointer reorderable list that emits onReorder when the user drags or arrow-keys an item into a new position with announcer feedback."
+          },
+          {
+            "id": "virtual-list",
+            "description": "Windowing primitive for long lists along either axis, rendering only the visible rows plus overscan, with fixed-height rows by default and opt-in measured rows."
+          },
+          {
+            "id": "sortable-list-editor-row",
+            "description": "Provide an editable row within a sortable list. Keep reordering on its own control so editing and dragging remain separate.",
+            "inline": true,
+            "parent": "sortable-list",
+            "reference": "SortableListEditorRow",
+            "importFrom": "@lostgradient/cinder"
+          }
+        ]
+      },
+      {
+        "title": "Tables and grids",
+        "components": [
+          {
+            "id": "data-table",
+            "description": "Default when records and column definitions are already data. Builds on Table.",
+            "tasks": ["show records", "API rows", "sort a table", "columns and rows"]
+          },
+          {
+            "id": "table",
+            "description": "Use for custom cells, headers or spans that call for markup-level composition.",
+            "tasks": ["custom table", "column spanning", "custom header", "table markup"]
+          },
+          {
+            "id": "table-header",
+            "description": "Header section of a table that groups column-header rows and exposes selection state to its descendants.",
+            "parent": "table"
+          },
+          {
+            "id": "table-header-cell",
+            "description": "Column header cell within a table-header that labels a column and optionally triggers sort changes when sortable.",
+            "parent": "table"
+          },
+          {
+            "id": "table-body",
+            "description": "Body section of a table that groups data rows and establishes the body section context for nested rows.",
+            "parent": "table"
+          },
+          {
+            "id": "table-row",
+            "description": "Row within a table that groups header or body cells and participates in row-selection state when configured.",
+            "parent": "table"
+          },
+          {
+            "id": "table-cell",
+            "description": "Data cell within a table-row that renders one column value with configurable horizontal alignment.",
+            "parent": "table"
+          },
+          {
+            "id": "data-grid",
+            "description": "Use when keyboard cell navigation, range selection or cell editing is part of the interaction.",
+            "tasks": [
+              "editable cells",
+              "spreadsheet",
+              "edit a cell",
+              "cell keyboard navigation",
+              "cell selection"
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Tile and tree collections",
+        "components": [
+          {
+            "id": "grid-list",
+            "description": "Responsive grid container that arranges grid-list-item tiles into auto-sized columns."
+          },
+          {
+            "id": "grid-list-item",
+            "description": "Tile within a grid-list that combines an image, title, subtitle, meta, and action slots and may link via href.",
+            "parent": "grid-list"
+          },
+          {
+            "id": "tree",
+            "description": "Composite root that renders a hierarchical tree of tree-item nodes with keyboard navigation and selection state."
+          },
+          {
+            "id": "tree-item",
+            "description": "Node within a tree that exposes a label, optional children, and expand and selection state through the tree context.",
+            "parent": "tree"
+          },
+          {
+            "id": "tree-expand-all",
+            "description": "Expand or collapse registered branches inside a Tree.",
+            "inline": true,
+            "reference": "Tree.ExpandAll",
+            "parent": "tree"
+          },
+          {
+            "id": "tree-select-all",
+            "description": "Select or clear a level inside a Tree with checkbox selection.",
+            "inline": true,
+            "reference": "Tree.SelectAll",
+            "parent": "tree"
+          }
+        ]
+      },
+      {
+        "title": "Activity and timelines",
+        "components": [
+          {
+            "id": "timeline",
+            "description": "Timestamped milestones with continuity and grouping."
+          },
+          {
+            "id": "timeline-item",
+            "description": "Timeline renders one entry from its entry data. Customize entries through the Timeline API.",
+            "inline": true,
+            "parent": "timeline"
+          },
+          {
+            "id": "feed",
+            "description": "Activity stream with append and follow-latest behavior."
+          },
+          {
+            "id": "feed-event",
+            "description": "Individual entry within a feed that pairs a timestamp with a content snippet and optional leading icon.",
+            "parent": "feed"
+          },
+          {
+            "id": "feed-boundary",
+            "description": "Separator entry inside a feed marking a stream discontinuity such as a reconnect or a sequence gap.",
+            "parent": "feed"
+          }
+        ]
+      },
+      {
+        "title": "Record details",
+        "components": [
+          {
+            "id": "description-list",
+            "description": "Renders an ordered set of term and value pairs that describe attributes of a single entity."
+          },
+          {
+            "id": "key-facts",
+            "description": "Row of typed facts, each an icon plus a value with an optional link, separated by space rather than a glyph, wrapping only between facts."
+          },
+          {
+            "id": "inspector",
+            "description": "Group of quiet property rows for a detail page: a label, a value and an affordance, with each editable row becoming an editor on activation."
+          },
+          {
+            "id": "inspector-row",
+            "description": "Show an individual label and value with optional inline or popover editing.",
+            "parent": "inspector"
+          }
+        ]
+      }
+    ],
+    "group": "Components"
+  },
+  {
+    "title": "Charts and metrics",
+    "families": [
+      {
+        "title": "Common charts",
+        "components": [
+          {
+            "id": "area-chart",
+            "description": "Filled SVG area chart for showing magnitude and cumulative trends across an ordered x domain."
+          },
+          {
+            "id": "line-chart",
+            "description": "Responsive SVG line chart for comparing one or more numeric series over an ordered x domain."
+          },
+          {
+            "id": "bar-chart",
+            "description": "Responsive SVG bar chart for grouped or stacked category comparisons."
+          },
+          {
+            "id": "donut-chart",
+            "description": "Categories as parts of one whole.",
+            "tasks": ["parts of a whole", "category share"]
+          },
+          {
+            "id": "ring-chart",
+            "description": "Multiple measures progressing toward their own targets.",
+            "tasks": ["multiple targets", "activity rings"]
+          },
+          {
+            "id": "dot-plot",
+            "description": "Plots individual observations, paired values and estimates with intervals across categories."
+          },
+          {
+            "id": "matrix-chart",
+            "description": "Categorical × categorical heatmap for dense analytics, confusion matrices, and correlation grids."
+          },
+          {
+            "id": "radar-chart",
+            "description": "Compares one or more series across three or more categorical axes as filled polygons on a radar grid."
+          },
+          {
+            "id": "gantt-chart",
+            "description": "Draws bars on a time axis, one row per stage or resource, to show work that overlaps."
+          }
+        ]
+      },
+      {
+        "title": "Headline and inline metrics",
+        "components": [
+          {
+            "id": "statistic-group",
+            "description": "Grid container that arranges a set of statistic tiles into a responsive multi-column layout with shared labelling."
+          },
+          {
+            "id": "statistic",
+            "description": "Show one formatted metric, with an optional change indicator.",
+            "parent": "statistic-group"
+          },
+          {
+            "id": "spotlight",
+            "description": "The one focal value of a screen, set at display size in neutral text, with an optional liveness dot and a caveat line for staleness directly under it."
+          },
+          {
+            "id": "sparkbar",
+            "description": "Compact labeled meter with a thin fill bar for inline cost, token, or quota breakdowns, or, given points, a thin trend line with an end dot."
+          }
+        ]
+      },
+      {
+        "title": "Audio visualizations",
+        "components": [
+          {
+            "id": "waveform",
+            "description": "Responsive SVG rendering of time-domain audio amplitude data as a waveform path or bar display."
+          },
+          {
+            "id": "spectrum-chart",
+            "description": "Responsive SVG frequency-bin bar chart for visualizing audio spectrum magnitude data."
+          },
+          {
+            "id": "spectrogram",
+            "description": "Responsive SVG time × frequency heatmap for visualizing audio spectrogram data."
+          }
+        ]
+      }
+    ],
+    "group": "Components"
+  },
+  {
+    "title": "Media",
+    "families": [
+      {
+        "title": "Images and previews",
+        "components": [
+          {
+            "id": "image",
+            "description": "Responsive image wrapper that handles aspect ratio, lazy loading, placeholder, and a fallback for load failures."
+          },
+          {
+            "id": "image-compare",
+            "description": "Compares two screenshots side by side in panes that scroll together, or overlaid with a wipe the reader drags or steps with a slider."
+          },
+          {
+            "id": "zoom-pan-viewer",
+            "description": "Interactive viewport for zooming and panning images, diagrams, and rendered Mermaid content."
+          },
+          {
+            "id": "carousel",
+            "description": "Rotating content viewport with previous/next controls, picker dots, and optional autoplay."
+          }
+        ]
+      },
+      {
+        "title": "Playback",
+        "components": [
+          {
+            "id": "audio-player",
+            "description": "Native audio element with its own controls for play, pause, replay, seeking, and elapsed and total time."
+          },
+          {
+            "id": "video-player",
+            "description": "Native video element with its own controls for play, pause, replay, seeking, elapsed and total time, mute, and full screen."
+          },
+          {
+            "id": "video-thumbnail",
+            "description": "Muted, control-free video that stands in for an image: it shows a chosen frame and can play a preview while the pointer or focus is on it."
+          }
+        ]
+      },
+      {
+        "title": "Map presentation",
+        "components": [
+          {
+            "id": "map-marker",
+            "description": "Anchored map pin button with live, idle, selected and cluster states, a visible label so state is never colour alone, and a target of at least 44px."
+          },
+          {
+            "id": "map-legend",
+            "description": "Key to the marker states of a map, drawn with the same shapes as the markers, and a map attribution that is always rendered, defaulting to the OpenStreetMap and ODbL credit."
+          }
+        ]
+      }
+    ],
+    "group": "Components"
+  },
+  {
+    "title": "Code and data",
+    "families": [
+      {
+        "title": "Code presentation",
+        "components": [
+          {
+            "id": "code-block",
+            "description": "Block container for multi-line source code with optional syntax highlighting and a copy-to-clipboard control."
+          },
+          {
+            "id": "code-location",
+            "description": "Compact chip that identifies a source file and optional line and column."
+          },
+          {
+            "id": "copyable-value",
+            "description": "Show a formatted value such as an identifier or address beside its copy control.",
+            "tasks": ["copy an identifier", "copy an address"]
+          }
+        ]
+      },
+      {
+        "title": "Code and structured data editing",
+        "components": [
+          {
+            "id": "code-editor",
+            "description": "Edit source code or Markdown in a highlighted, lazily loaded CodeMirror view over a native textarea that posts with its form."
+          },
+          {
+            "id": "json-editor",
+            "description": "Controlled free-form JSON editor in one frame: validity status and Format sit in a toolbar row above a lazily loaded CodeMirror view with marked problem lines, backed by a native textarea."
+          },
+          {
+            "id": "json-schema-editor",
+            "description": "Multi-view editor for authoring JSON Schema documents with form, raw JSON, and diff modes plus undo history and validation."
+          },
+          {
+            "id": "key-value-editor",
+            "description": "Edits string key/value pairs and masks values selected as secrets."
+          }
+        ]
+      },
+      {
+        "title": "Structured data inspection",
+        "components": [
+          {
+            "id": "json-viewer",
+            "description": "Collapsible tree visualization of an arbitrary JSON value with hard depth and byte caps and a fallback for oversized payloads."
+          },
+          {
+            "id": "json-diff-viewer",
+            "description": "Structural comparison of two JSON values: added, removed and changed entries at any depth, with unchanged entries collapsed and long levels paged.",
+            "tasks": ["compare JSON values", "changed JSON fields"]
+          },
+          {
+            "id": "payload-inspector",
+            "description": "Card for any payload: sentence-case fields by default, a Fields / JSON switch, count and size, one copy action, secret masking, and states from streaming to failed."
+          },
+          {
+            "id": "schema-view",
+            "description": "Read-only view of a JSON Schema: one row per field with its label, a coloured type mark, an asterisk when required, the description and facts, nested fields folding."
+          }
+        ]
+      },
+      {
+        "title": "Source diffs",
+        "components": [
+          {
+            "id": "source-diff-viewer",
+            "description": "Unified source patch. Link Editor Diff Viewer for Markdown comparison."
+          },
+          {
+            "id": "diff-statistics",
+            "description": "Summarize added, removed, and modified lines beside a source diff or file name.",
+            "parent": "source-diff-viewer"
+          }
+        ]
+      }
+    ],
+    "group": "Components"
+  },
+  {
+    "title": "Product patterns",
+    "families": [
+      {
+        "title": "Settings and permissions",
+        "components": [
+          {
+            "id": "setting-row",
+            "description": "Settings row with a control, guidance, save state, validation and policy context."
+          },
+          {
+            "id": "policy-lock",
+            "description": "Policy ownership and source for a setting."
+          },
+          {
+            "id": "theme-switch",
+            "description": "Three-position Light, System, Dark switch on a quiet sky and night track, for choosing a color theme."
+          },
+          {
+            "id": "access-gate",
+            "description": "Application authorization scope.",
+            "tasks": [
+              "missing authorization scope",
+              "insufficient permissions",
+              "restrict a feature"
+            ]
+          },
+          {
+            "id": "capability-gate",
+            "description": "Browser permission or feature support.",
+            "tasks": [
+              "missing browser permission",
+              "browser permission denied",
+              "unsupported browser",
+              "microphone access"
+            ]
+          },
+          {
+            "id": "permission-matrix",
+            "description": "Categorical permission matrix for scanning discrete access states across scopes and operations."
+          },
+          {
+            "id": "secret-value-field",
+            "description": "Displays a masked secret (API key, token, webhook secret) with copy action and optional reveal toggle."
+          }
+        ]
+      },
+      {
+        "title": "Sign-in and account security",
+        "components": [
+          {
+            "id": "sign-in-form",
+            "description": "Signs a person in with an emailed code, a passkey, another service or a recovery code, with forms that work before the page hydrates."
+          },
+          {
+            "id": "passkey-list",
+            "description": "Lists a person's passkeys, adds one through a callback and removes one through a form that names the ways in that would remain."
+          },
+          {
+            "id": "session-list",
+            "description": "Lists where a person is signed in, marks the current session and ends one or all the others through forms."
+          }
+        ]
+      },
+      {
+        "title": "Plans and limits",
+        "components": [
+          {
+            "id": "plan-summary",
+            "description": "Shows a person's current plan, where it stands, what it includes and a button to manage it, or an empty state when there is no plan."
+          },
+          {
+            "id": "pricing-card",
+            "description": "Presents a single pricing plan with its name, price, feature list, and a call-to-action button."
+          },
+          {
+            "id": "pricing-comparison",
+            "description": "Compares plans feature by feature in a table with a sticky plan header, and as one stacked block per plan when its container is narrow."
+          },
+          {
+            "id": "quota-meter",
+            "description": "Show quota usage, with reset and unlimited states where applicable."
+          },
+          {
+            "id": "upgrade-prompt",
+            "description": "Says which plan opens a locked feature and what it costs, with a link or a form to upgrade, as a block or a single row."
+          }
+        ]
+      },
+      {
+        "title": "Automation and operations",
+        "components": [
+          {
+            "id": "invocation-rule-builder",
+            "description": "Render and edit conditional automation rules that read as sentences of conditions and actions."
+          },
+          {
+            "id": "run-step-timeline",
+            "description": "Show the state of an execution workflow, including branches, retries and compensation."
+          },
+          {
+            "id": "restart-state",
+            "description": "The screen people see while the Interborough host restarts: a page takeover with the steps, the reconnect attempts with Try again, and what to check and run if it fails."
+          },
+          {
+            "id": "kanban-board",
+            "description": "Controlled multi-column board for reordering cards within and across workflow columns with keyboard, pointer, and live-region feedback."
+          }
+        ]
+      },
+      {
+        "title": "Parameters and routing",
+        "components": [
+          {
+            "id": "parameter-field",
+            "description": "Numeric parameter editor that distinguishes an inherited base value from a local override and makes reset state explicit."
+          },
+          {
+            "id": "mapping-range",
+            "description": "Edit ordered source endpoints, including reversed and flat mappings."
+          },
+          {
+            "id": "transfer-curve",
+            "description": "Preview a linear mapping with visible endpoint, midpoint and direction text."
+          },
+          {
+            "id": "routing-diagram",
+            "description": "Show an input, its processing stages and an output. Let people open a stage in the surrounding editor."
+          }
+        ]
+      },
+      {
+        "title": "Agent review and tool activity",
+        "components": [
+          {
+            "id": "decision-deck",
+            "description": "Stack of decision cards for working through a review queue on a phone: drag a card to accept or reject it, or press the equal round buttons, with Undo, progress and an all-caught-up state."
+          },
+          {
+            "id": "approval-card",
+            "description": "Durable human-in-the-loop approval surface for reviewing risky tool operations before they execute."
+          },
+          {
+            "id": "approval-group",
+            "description": "One bordered group of compact approval rows under a heading such as \"2 approvals waiting\", for two or more approvals that wait together."
+          },
+          {
+            "id": "tool-picker",
+            "description": "Dialog for choosing tools and skills from a searchable list grouped by source, with each tool's risk and starting level, a counter, a loading state and collapsing groups for long lists."
+          },
+          {
+            "id": "tool-call-rail",
+            "description": "One turn's tool calls on a rail: a one-line row per call, the first and last few with the middle folded, failures and calls that need a person always in view, and the run's end state."
+          },
+          {
+            "id": "tool-call-panel",
+            "description": "Tool-call details and approval side panel. It docks from 1280 pixels and uses a drawer below that width."
+          }
+        ]
+      },
+      {
+        "title": "Product guidance",
+        "components": [
+          {
+            "id": "guidance-region",
+            "description": "Context-scoped registry for versioned, dismissible product guidance claims."
+          }
+        ]
+      }
+    ],
+    "group": "Patterns"
+  },
+  {
+    "title": "Marketing and publishing",
+    "families": [
+      {
+        "title": "Landing pages",
+        "components": [
+          {
+            "id": "hero",
+            "description": "Marketing introduction built around a pitch and media."
+          },
+          {
+            "id": "call-to-action",
+            "description": "Closes a marketing page, or a section of one, with a headline, a description and calls to action, stacked, centred, justified across a row, or split beside media."
+          },
+          {
+            "id": "footer",
+            "description": "Footer composition primitive with brand copy, grouped links, and legal row content."
+          },
+          {
+            "id": "badge-group",
+            "description": "Combine a badge with a short announcement, often above a hero heading."
+          },
+          {
+            "id": "logo-cloud",
+            "description": "Shows the logos of customers or partners as one uniform set, in a wrapping row, a grid of equal cells, or beside a pitch."
+          },
+          {
+            "id": "feature-list",
+            "description": "Presents a product's features, each with an optional icon, a title, a description and a learn-more link, as title-led blocks in columns or as compact run-in lines."
+          },
+          {
+            "id": "testimonial",
+            "description": "Shows one customer quote with who said it, and optionally the customer's logo and a star rating, on a plain or card surface."
+          },
+          {
+            "id": "marquee",
+            "description": "Auto-scrolling horizontal or vertical ticker that loops content continuously with reduced-motion-safe behavior."
+          },
+          {
+            "id": "stacked-sections",
+            "description": "Scroll-driven stack of full-width sections that pin in turn, each new section sliding over the last while the covered ones shrink back."
+          }
+        ]
+      },
+      {
+        "title": "Articles and frequently asked questions",
+        "components": [
+          {
+            "id": "article-header",
+            "description": "The top of a long-form page: a title with an optional eyebrow and standfirst, a byline with date and reading time, tags, and a cover picture with a caption."
+          },
+          {
+            "id": "article-card",
+            "description": "Shows one blog post as a card: an optional image, category, title, excerpt, author, date and reading time, with the title as the one link over the whole card."
+          },
+          {
+            "id": "faq",
+            "description": "Present question-and-answer content in an expandable or static layout."
+          }
+        ]
+      },
+      {
+        "title": "Contact and team",
+        "components": [
+          {
+            "id": "contact-methods",
+            "description": "Lists the ways to reach a team, each with an icon tile, a title, a line of detail and an address or number that is a link when it has a destination."
+          },
+          {
+            "id": "job-listing",
+            "description": "Lists open positions, each a link with a department, a short description, a location and an employment type, optionally grouped under a heading for each department."
+          },
+          {
+            "id": "person-card",
+            "description": "Presents one team member: a large avatar or a portrait photo, a name as the heading, a role, a short bio and icon-only profile links."
+          },
+          {
+            "id": "newsletter-signup",
+            "description": "An email sign-up form: one email field, a submit button, an optional privacy line, and the pending, success and error outcomes of the submit."
+          }
+        ]
+      }
+    ],
+    "group": "Patterns"
+  },
+  {
+    "title": "Utilities",
+    "families": [
+      {
+        "title": "Localization",
+        "components": [
+          {
+            "id": "locale-provider",
+            "description": "Context provider that supplies a shared locale and text direction default to locale-aware descendant components."
+          }
+        ]
+      }
+    ],
+    "group": "Reference"
+  },
+  {
+    "title": "Chat",
+    "families": [
+      {
+        "title": "Conversation composition",
+        "components": [
+          {
+            "id": "chat",
+            "description": "Opinionated conversation surface bundling message list, composer, attachments, and scroll affordances for AI or support transcripts."
+          },
+          {
+            "id": "chat-composer-popover",
+            "description": "Show slash commands and mentions in a Chat composer.",
+            "parent": "chat"
+          },
+          {
+            "id": "chat-conversation-header",
+            "description": "Present the active conversation’s title and related controls above Chat.",
+            "parent": "chat"
+          },
+          {
+            "id": "chat-conversation-list",
+            "description": "Navigate among transcripts in a list alongside Chat.",
+            "parent": "chat"
+          },
+          {
+            "id": "chat-navigation-rail",
+            "description": "Navigates user-authored transcript turns with keyboard and pointer scrubbing.",
+            "parent": "chat"
+          },
+          {
+            "id": "chat-sub-session",
+            "description": "Show a reduced transcript for a nested conversation.",
+            "parent": "chat"
+          },
+          {
+            "id": "chat-question",
+            "description": "Show a question that needs an answer from the person using Chat.",
+            "inline": true,
+            "parent": "chat",
+            "reference": "ChatQuestion",
+            "importFrom": "@lostgradient/chat"
+          },
+          {
+            "id": "chat-conversation-list-header",
+            "description": "Put controls and labelling above a Chat conversation list.",
+            "inline": true,
+            "parent": "chat-conversation-list",
+            "reference": "ChatConversationListHeader",
+            "importFrom": "@lostgradient/chat"
+          }
+        ]
+      },
+      {
+        "title": "Transcript presentation",
+        "components": [
+          {
+            "id": "message",
+            "description": "Render a message bubble with a role label and optional timestamp."
+          },
+          {
+            "id": "chat-note",
+            "description": "Show a note inline within a chat message.",
+            "inline": true,
+            "parent": "chat-message",
+            "reference": "ChatNote",
+            "importFrom": "@lostgradient/chat"
+          },
+          {
+            "id": "chat-date-separator",
+            "description": "Mark where messages cross a conversation date boundary.",
+            "inline": true,
+            "parent": "chat",
+            "reference": "ChatDateSeparator",
+            "importFrom": "@lostgradient/chat"
+          },
+          {
+            "id": "chat-message",
+            "description": "Render a message with Chat-specific context and structured content.",
+            "inline": true,
+            "parent": "chat",
+            "reference": "ChatMessage",
+            "importFrom": "@lostgradient/chat"
+          },
+          {
+            "id": "chat-message-assets",
+            "description": "Present the files and other assets surfaced with a Chat message.",
+            "inline": true,
+            "parent": "chat-message",
+            "reference": "ChatMessageAssets",
+            "importFrom": "@lostgradient/chat"
+          },
+          {
+            "id": "message-attachments",
+            "description": "Render the attachment list belonging to a message.",
+            "inline": true,
+            "parent": "chat-message",
+            "reference": "MessageAttachments",
+            "importFrom": "@lostgradient/chat"
+          },
+          {
+            "id": "message-content",
+            "description": "Render the body and supported parts of a Chat message.",
+            "inline": true,
+            "parent": "chat-message",
+            "reference": "MessageContent",
+            "importFrom": "@lostgradient/chat"
+          },
+          {
+            "id": "tool-approval-part",
+            "description": "Render approval controls within a Chat tool-call message.",
+            "inline": true,
+            "parent": "chat-message",
+            "tasks": ["approve a chat tool call"],
+            "reference": "ToolApprovalPart",
+            "importFrom": "@lostgradient/chat"
+          }
+        ]
+      },
+      {
+        "title": "Artifacts and embedded apps",
+        "components": [
+          {
+            "id": "a2ui-surface",
+            "description": "Render a structured agent interface from A2UI data and hand user actions back to the conversation host.",
+            "inline": true,
+            "parent": "chat",
+            "reference": "A2uiSurface",
+            "importFrom": "@lostgradient/chat"
+          },
+          {
+            "id": "artifact-panel",
+            "description": "Show an artifact in a panel alongside the conversation.",
+            "inline": true,
+            "parent": "chat-artifact-layout",
+            "reference": "ArtifactPanel",
+            "importFrom": "@lostgradient/chat"
+          },
+          {
+            "id": "artifact-viewer",
+            "description": "Render an artifact’s content using the host’s available renderers.",
+            "inline": true,
+            "parent": "chat-artifact-layout",
+            "reference": "ArtifactViewer",
+            "importFrom": "@lostgradient/chat"
+          },
+          {
+            "id": "chat-artifact-layout",
+            "description": "Arrange the conversation and its artifact panel together.",
+            "inline": true,
+            "parent": "chat",
+            "reference": "ChatArtifactLayout",
+            "importFrom": "@lostgradient/chat"
+          },
+          {
+            "id": "mcp-app",
+            "description": "Host an embedded app within the conversation.",
+            "inline": true,
+            "parent": "chat",
+            "reference": "McpApp",
+            "importFrom": "@lostgradient/chat"
+          }
+        ]
+      },
+      {
+        "title": "Composer",
+        "components": [
+          {
+            "id": "chat-attachment-preview",
+            "description": "Preview a pending composer attachment before sending.",
+            "inline": true,
+            "parent": "chat-input",
+            "reference": "ChatAttachmentPreview",
+            "importFrom": "@lostgradient/chat"
+          },
+          {
+            "id": "chat-composer-settings",
+            "description": "Show composer settings beside the message controls.",
+            "inline": true,
+            "parent": "chat-input",
+            "reference": "ChatComposerSettings",
+            "importFrom": "@lostgradient/chat"
+          },
+          {
+            "id": "chat-input",
+            "description": "Compose and send a message with the chat input and attachment controls.",
+            "inline": true,
+            "parent": "chat",
+            "reference": "ChatInput",
+            "importFrom": "@lostgradient/chat"
+          }
+        ]
+      },
+      {
+        "title": "Conversation tools",
+        "components": [
+          {
+            "id": "conversation-export-actions",
+            "description": "Offer actions for copying or downloading a conversation transcript.",
+            "inline": true,
+            "parent": "chat",
+            "reference": "ConversationExportActions",
+            "importFrom": "@lostgradient/chat"
+          },
+          {
+            "id": "chat-branch-action",
+            "description": "Offer a branch action at a reply in Chat.",
+            "inline": true,
+            "parent": "chat",
+            "reference": "ChatBranchAction",
+            "importFrom": "@lostgradient/chat"
+          },
+          {
+            "id": "chat-context-meter",
+            "description": "Show the usage of a conversation’s context window.",
+            "inline": true,
+            "parent": "chat",
+            "reference": "ChatContextMeter",
+            "importFrom": "@lostgradient/chat"
+          },
+          {
+            "id": "chat-reply-details",
+            "description": "Present details and usage for an individual reply.",
+            "inline": true,
+            "parent": "chat",
+            "reference": "ChatReplyDetails",
+            "importFrom": "@lostgradient/chat"
+          }
+        ]
+      }
+    ],
+    "group": "Package guides"
+  },
+  {
+    "title": "Editor",
+    "families": [
+      {
+        "title": "Markdown editing",
+        "components": [
+          {
+            "id": "markdown-editor",
+            "description": "Provide a rich Markdown authoring surface with a formatting toolbar."
+          },
+          {
+            "id": "markdown-field",
+            "description": "Collect Markdown inside a labelled form field."
+          },
+          {
+            "id": "link-popover",
+            "description": "Offer link editing for a custom Markdown editor host, such as the Chat composer.",
+            "inline": true,
+            "parent": "markdown-editor",
+            "reference": "LinkPopover",
+            "importFrom": "@lostgradient/editor"
+          }
+        ]
+      },
+      {
+        "title": "Review and comments",
+        "components": [
+          {
+            "id": "review-editor",
+            "description": "Markdown editing with anchored review threads."
+          },
+          {
+            "id": "selection-popover",
+            "description": "Floating toolbar anchored to a text selection that exposes a comment-on-selection action with an inline composer.",
+            "parent": "review-editor"
+          },
+          {
+            "id": "diff-review",
+            "description": "Owns a review session spanning comments and one or more diff targets."
+          },
+          {
+            "id": "diff-review-comments",
+            "description": "Show the comments and resolution filter for a Diff Review session.",
+            "parent": "diff-review"
+          },
+          {
+            "id": "diff-viewer",
+            "description": "Two Markdown documents with word-level comparison."
+          },
+          {
+            "id": "export-actions",
+            "description": "Present export choices for a Review Editor session.",
+            "inline": true,
+            "parent": "review-editor",
+            "reference": "ExportActions",
+            "importFrom": "@lostgradient/editor"
+          },
+          {
+            "id": "thread-popover",
+            "description": "Display one anchored discussion in a floating editor panel.",
+            "inline": true,
+            "parent": "review-editor",
+            "reference": "ThreadPopover",
+            "importFrom": "@lostgradient/editor"
+          },
+          {
+            "id": "comment-list",
+            "description": "Display the comments in a review thread.",
+            "inline": true,
+            "parent": "review-editor",
+            "reference": "CommentList",
+            "importFrom": "@lostgradient/editor"
+          },
+          {
+            "id": "comment-composer",
+            "description": "Collect a new comment or reply for a review thread.",
+            "inline": true,
+            "parent": "review-editor",
+            "reference": "CommentComposer",
+            "importFrom": "@lostgradient/editor"
+          }
+        ]
+      }
+    ],
+    "group": "Package guides"
+  },
+  {
+    "title": "Terminal",
+    "families": [
+      {
+        "title": "Terminal sessions and output",
+        "components": [
+          {
+            "id": "terminal",
+            "description": "Interactive session renderer from the Terminal package.",
+            "tasks": ["interactive terminal", "shell session"]
+          },
+          {
+            "id": "terminal-frame",
+            "description": "Reusable Cinder chrome for embedding a consumer-owned terminal."
+          },
+          {
+            "id": "terminal-output",
+            "description": "Read-only stream with ANSI presentation, independent of the interactive package.",
+            "tasks": ["read only logs", "ANSI output"]
+          }
+        ]
+      }
+    ],
+    "group": "Package guides"
+  }
+]

@@ -14,24 +14,24 @@
   import type { Snippet } from 'svelte';
 
   import ComponentPage from '../component-page.svelte';
-  import type { ComponentCategory, ProseContent } from '../native-document-data.ts';
+  import type { ProseContent } from '../native-document-data.ts';
 
   type Props = {
     components: string[];
-    categories: ComponentCategory[];
+    catalog?: boolean;
     /** The landing page's content. */
     landing?: Snippet;
     /** The content of a page written in Markdown. */
     prose?: ProseContent;
   };
 
-  let { components, categories, landing, prose }: Props = $props();
+  let { components, catalog = false, landing, prose }: Props = $props();
 
   /** The color-token entry point: the theme builder's catalogue editor, filtered to colors. */
   const COLOR_TOKEN_ENTRY_HREF = '/theme-builder?filter=color';
 </script>
 
-<ComponentPage {landing} {prose} sidebarComponents={components} sidebarCategories={categories}>
+<ComponentPage {landing} {prose} {catalog} sidebarComponents={components}>
   {#snippet toolbarActions()}
     <Tooltip text="Edit color tokens" placement="bottom"
       ><Button
