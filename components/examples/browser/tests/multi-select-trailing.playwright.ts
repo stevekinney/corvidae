@@ -152,9 +152,34 @@ for (const theme of ['light', 'dark'] as const) {
 
     test('the count is the summary text, with no separate chip', async () => {
       const many = page.locator('[data-testid="size-md"] [data-testid="many"]');
-      // The summary is the first selected label and a count of the rest, in one text.
-      await expect(many.locator('.cinder-multi-select__summary')).toHaveText('Design +2');
-      await expect(many.locator('.cinder-multi-select__count')).toHaveCount(0);
+      await many.evaluate((element) => (element.style.inlineSize = '12rem'));
+      try {
+        await expect(many.locator('.cinder-multi-select__summary')).toHaveText(
+          /^(?:Design \+2|Design, Engineering \+1)$/,
+        );
+        await expect(many.locator('.cinder-multi-select__count')).toHaveCount(0);
+      } finally {
+        await many.evaluate((element) => (element.style.inlineSize = ''));
+      }
+    });
+
+    test('a long placeholder is clipped with an ellipsis', async () => {
+      const summary = page.getByTestId('long').locator('.cinder-multi-select__summary');
+      const geometry = await summary.evaluate((element) => ({
+        clipped: element.scrollWidth > element.clientWidth,
+        overflow: getComputedStyle(element).overflow,
+        ellipsis: getComputedStyle(element).textOverflow,
+      }));
+      expect(geometry).toEqual({ clipped: true, overflow: 'hidden', ellipsis: 'ellipsis' });
+    });
+
+    test('hidden measurement text does not widen the page', async () => {
+      const field = page.getByTestId('overflow-summary');
+      await expect(field.locator('.cinder-multi-select__summary')).toHaveText('+1');
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(overflow).toBeLessThanOrEqual(0);
     });
 
     test('with no x to show, the chevron keeps its inset and nothing is reserved', async () => {

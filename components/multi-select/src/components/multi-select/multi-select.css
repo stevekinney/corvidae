@@ -149,6 +149,19 @@
     white-space: nowrap;
   }
 
+  .cinder-multi-select__summary[data-cinder-empty] {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .cinder-multi-select__measurement-container {
+    position: absolute;
+    inline-size: 0;
+    block-size: 0;
+    overflow: clip;
+  }
+
   .cinder-multi-select__summary-measure {
     position: absolute;
     inline-size: max-content;

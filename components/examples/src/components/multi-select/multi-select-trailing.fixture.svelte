@@ -57,6 +57,14 @@
   {/each}
 
   <section class="multi-select-trailing__states">
+    <div data-testid="overflow-summary">
+      <MultiSelect
+        id="overflow-summary"
+        label="Long selection"
+        items={[{ id: 'long', label: 'A very long team name '.repeat(100) }]}
+        selectedIds={['long']}
+      />
+    </div>
     <div data-testid="summary-fit">
       <MultiSelect
         id="summary-fit"

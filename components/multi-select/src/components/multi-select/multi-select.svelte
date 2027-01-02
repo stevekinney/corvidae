@@ -643,17 +643,18 @@
       <span
         bind:this={summaryElement}
         class="cinder-multi-select__summary"
+        data-cinder-empty={selectedCount === 0 || undefined}
         title={selectedLabels.join(', ')}
       >
         {summaryText}
       </span>
       <span class="cinder-_field-chevron cinder-multi-select__chevron" aria-hidden="true"></span>
     </button>
-    {#each summaryCandidates as candidate, index (index)}
-      <span class="cinder-multi-select__summary-measure" data-summary-candidate aria-hidden="true"
-        >{candidate}</span
-      >
-    {/each}
+    <span class="cinder-multi-select__measurement-container" aria-hidden="true">
+      {#each summaryCandidates as candidate, index (index)}
+        <span class="cinder-multi-select__summary-measure" data-summary-candidate>{candidate}</span>
+      {/each}
+    </span>
 
     {#if selectedCount > 0 && !field.disabled && !readonly}
       <button
