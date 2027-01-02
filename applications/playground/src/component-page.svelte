@@ -814,7 +814,7 @@
     return list;
   });
 
-  let activeSection = $state('overview');
+  let activeSection: string | undefined = $state();
   // The section a pressed tab names, until the reader scrolls. A short section near the end of the
   // page cannot reach the top of the screen, so where the page stops does not say which was asked for.
   let chosenSection: string | null = null;
@@ -824,6 +824,7 @@
 
   // On a phone the strip is wider than the screen, and the current tab would sit under its fade.
   $effect(() => {
+    if (activeSection === undefined) return;
     const tab = tabStrip?.querySelector<HTMLElement>(`[href="#${activeSection}"]`);
     if (tabStrip === undefined || tab == null) return;
     const strip = tabStrip.getBoundingClientRect();
@@ -866,6 +867,13 @@
   $effect(() => {
     const ids = sections.map((section) => section.id);
     if (ids.length === 0) return;
+    // A fragment within a short section may land at the bottom of the document.
+    // Keep the requested section current until the reader starts navigating again.
+    const fragment = document.getElementById(window.location.hash.slice(1));
+    const fragmentSection = fragment?.closest('section[id]')?.id;
+    if (fragmentSection !== undefined && ids.includes(fragmentSection)) {
+      chosenSection = fragmentSection;
+    }
     let ticking = false;
     let rafHandle: ReturnType<typeof requestAnimationFrame> | undefined;
 

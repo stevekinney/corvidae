@@ -599,6 +599,10 @@ test('catalog search selection follows a task or an inline reference', async ({ 
   await page.getByRole('option', { name: 'Native select' }).click();
   await expect(page).toHaveURL(/\/page\/select#part-native-select$/);
   await expect(page.locator('#part-native-select')).toContainText('NativeSelect');
+  const partsIndexLink = page.getByRole('link', { name: 'Parts', exact: true });
+  await expect(partsIndexLink).toHaveAttribute('aria-current', 'location');
+  await page.reload();
+  await expect(partsIndexLink).toHaveAttribute('aria-current', 'location');
   await expect(page.locator('#part-native-select')).toContainText(
     '@lostgradient/cinder/native-select',
   );
