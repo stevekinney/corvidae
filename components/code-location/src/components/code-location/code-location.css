@@ -14,9 +14,9 @@
     font-size: inherit;
   }
   .cinder-code-location__separator {
-    color: var(--cinder-text-muted);
+    color: var(--cinder-text-subtle);
   }
   .cinder-code-location__number {
-    color: var(--cinder-text-secondary);
+    color: var(--cinder-text-default);
   }
 }

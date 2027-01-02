@@ -7,4 +7,8 @@
   import { Citation } from '@lostgradient/cinder';
 </script>
 
-<Citation sources={[{ label: 'Component metadata guide', url: '/docs/components' }]} />
+<p>
+  Component metadata documents the available props.<Citation
+    sources={[{ label: 'Component metadata guide', url: '/docs/components' }]}
+  />
+</p>

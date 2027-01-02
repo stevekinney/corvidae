@@ -537,7 +537,12 @@ describe('display feedback live stages', () => {
       prop('copyFloating', 'boolean'),
       prop('language', 'text'),
     ]);
-    expect(code).toMatchObject({ copyable: true, copyFloating: true, language: 'typescript' });
+    expect(code).toMatchObject({
+      copyable: true,
+      copyFloating: true,
+      language: 'typescript',
+      wrap: true,
+    });
     expect(propsFor('donut-chart', [prop('centerLabel', 'text')])).toMatchObject({
       centerLabel: 'Total',
     });
@@ -545,6 +550,10 @@ describe('display feedback live stages', () => {
       propsFor('code-location', [prop('line', 'number'), prop('lineEnd', 'number')]),
     ).toMatchObject({ line: 3, lineEnd: 8 });
     expect(propsFor('knob', [prop('value', 'number')])).toMatchObject({ value: 43 });
+    expect(propsFor('message', [prop('nameVisible', 'boolean')])).toMatchObject({
+      role: 'assistant',
+      nameVisible: false,
+    });
   });
 });
 

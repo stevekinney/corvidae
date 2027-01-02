@@ -104,10 +104,11 @@ const PREVIEW_CONTENT: Readonly<Record<string, PreviewContent>> = {
   checkbox: { props: { label: 'Accept the terms' } },
   'code-block': {
     props: {
-      code: "const response = await fetch('/api/projects');\nconst projects = await response.json();",
+      code: "const result = await fetch('/api/projects');\nconsole.log(await result.json());",
       language: 'typescript',
       copyable: true,
       copyFloating: true,
+      wrap: true,
     },
   },
   'code-location': { props: { file: 'src/routes/projects.ts', line: 3, lineEnd: 8 } },
@@ -245,6 +246,7 @@ const PREVIEW_CONTENT: Readonly<Record<string, PreviewContent>> = {
     },
   },
   meter: { props: { ariaLabel: 'Storage used', value: 62, max: 100 } },
+  message: { props: { role: 'assistant', nameVisible: false }, children: 'How can I help?' },
   'multi-select': {
     props: {
       label: 'Notify',
