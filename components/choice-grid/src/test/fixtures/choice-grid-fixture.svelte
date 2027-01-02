@@ -6,6 +6,7 @@
     label: string;
     disabled?: boolean;
     state?: ChoiceGridItemState;
+    keyboardShortcut?: string;
   };
 </script>
 
@@ -61,6 +62,7 @@
       value={item.value}
       disabled={item.disabled ?? false}
       state={item.state ?? 'neutral'}
+      {...item.keyboardShortcut === undefined ? {} : { keyboardShortcut: item.keyboardShortcut }}
     >
       {item.label}
     </ChoiceGridItem>

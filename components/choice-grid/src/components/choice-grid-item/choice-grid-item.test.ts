@@ -22,6 +22,19 @@ const items = [
 ];
 
 describe('ChoiceGridItem', () => {
+  test('exposes only the shortcuts supplied by the caller on the answer buttons', () => {
+    const { getByRole } = render(Wrapper, {
+      onActivate: () => {},
+      items: [
+        { value: 'a', label: 'A', keyboardShortcut: '1' },
+        { value: 'b', label: 'B' },
+      ],
+    });
+
+    expect(getByRole('button', { name: 'A' }).getAttribute('aria-keyshortcuts')).toBe('1');
+    expect(getByRole('button', { name: 'B' }).hasAttribute('aria-keyshortcuts')).toBe(false);
+  });
+
   test('renders role="radio" with aria-checked in single-select mode', () => {
     const { container } = render(Wrapper, { value: 'a', ariaLabel: 'Pick one', items });
     const first = container.querySelectorAll('[role="radio"]')[0];
