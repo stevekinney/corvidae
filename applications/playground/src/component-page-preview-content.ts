@@ -104,7 +104,7 @@ const PREVIEW_CONTENT: Readonly<Record<string, PreviewContent>> = {
   checkbox: { props: { label: 'Accept the terms' } },
   'code-block': {
     props: {
-      code: "const result = await fetch('/api/projects');\nconsole.log(await result.json());",
+      code: 'const id = 42;\nfetch(`/api/projects/${id}`);',
       language: 'typescript',
       copyable: true,
       copyFloating: true,

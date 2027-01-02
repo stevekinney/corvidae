@@ -105,7 +105,7 @@ describe('AppBar (COR-2321)', () => {
     expect(getByText('Saved reservation')).toBeDefined();
     await fireEvent.click(getByRole('button', { name: 'Back' }));
     expect(getByRole('heading', { name: 'Reservations' })).toBeDefined();
-    await fireEvent.click(getByRole('button', { name: 'Table for two at 7:00 p.m. Friday' }));
+    await fireEvent.click(getByRole('button', { name: /Table for two at 7:00\s+p\.m\. Friday/ }));
     expect(getByRole('button', { name: 'Unsave reservation' })).toBeDefined();
   });
   test('titleWrap marks the bar, and leaving it unset adds nothing', () => {

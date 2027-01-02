@@ -19,6 +19,7 @@
   {#if showingReservation}
     <AppBar
       title="Reservation"
+      titleWrap
       headingLevel={2}
       back={{ onclick: () => (showingReservation = false) }}
       actions={[
@@ -31,15 +32,15 @@
     />
     <section style="padding: var(--cinder-space-4); min-block-size: 30rem;">
       <h3>Table for two</h3>
-      <p>Friday at 7:00 p.m.</p>
+      <p>Friday at <time datetime="19:00">7:00&#160;p.m.</time></p>
       <p>{saved ? 'Saved reservation' : 'Reservation details'}</p>
       <p>Scroll to see the bar stay in place.</p>
     </section>
   {:else}
-    <AppBar title="Reservations" headingLevel={2} />
+    <AppBar title="Reservations" titleWrap headingLevel={2} />
     <div style="padding: var(--cinder-space-4);">
       <Button variant="secondary" onclick={() => (showingReservation = true)}
-        >Table for two at 7:00 p.m. Friday</Button
+        >Table for two at 7:00&#160;p.m. Friday</Button
       >
     </div>
   {/if}
