@@ -365,10 +365,16 @@
     node.addEventListener('click', handleBodyClick);
     node.addEventListener('dblclick', handleBodyDoubleClick);
     node.addEventListener('keydown', handleBodyKeydown);
+    node.addEventListener('mousedown', handleBodyMouseDown);
+    node.addEventListener('mouseover', handleBodyMouseOver);
+    window.addEventListener('mouseup', handleBodyMouseUp);
     return () => {
       node.removeEventListener('click', handleBodyClick);
       node.removeEventListener('dblclick', handleBodyDoubleClick);
       node.removeEventListener('keydown', handleBodyKeydown);
+      node.removeEventListener('mousedown', handleBodyMouseDown);
+      node.removeEventListener('mouseover', handleBodyMouseOver);
+      window.removeEventListener('mouseup', handleBodyMouseUp);
     };
   };
   const focusEditingInput: Attachment<HTMLInputElement> = (node) => {
@@ -1453,32 +1459,41 @@
   async function copySelectedCells(): Promise<void> {
     const cells =
       selectionState.selectedCellCoordinates.length > 0
-        ? sortCellsByGridOrder(selectionState.selectedCellCoordinates)
+        ? selectionState.selectedCellCoordinates
         : activeCellCoordinates
           ? [activeCellCoordinates]
           : [];
     if (cells.length === 0) return;
 
-    const rowsByDomId = new Map(keyedRows.map((row) => [row.rowDomId, row.row]));
-    const columnsByKey = new Map(columnModel.renderColumns.map((column) => [column.key, column]));
-    const cellsByRow = new Map<string, DataGridCellCoordinate[]>();
+    const selectedKeys = new Set(cells.map(getCellCoordinateKey));
+    let startRow = rowDomIds.length;
+    let endRow = -1;
+    let startColumn = columnKeys.length;
+    let endColumn = -1;
     for (const cell of cells) {
-      const rowCells = cellsByRow.get(cell.rowId);
-      if (rowCells) rowCells.push(cell);
-      else cellsByRow.set(cell.rowId, [cell]);
+      const rowIndex = selectionState.rowIndexByRowId.get(cell.rowId);
+      const columnIndex = selectionState.columnIndexByColumnKey.get(cell.columnKey);
+      if (rowIndex !== undefined && columnIndex !== undefined) {
+        startRow = Math.min(startRow, rowIndex);
+        endRow = Math.max(endRow, rowIndex);
+        startColumn = Math.min(startColumn, columnIndex);
+        endColumn = Math.max(endColumn, columnIndex);
+      }
     }
-    const text = [...cellsByRow.entries()]
-      .map(([rowId, rowCells]) => {
-        const row = rowsByDomId.get(rowId);
-        if (!row) return '';
-        return rowCells
-          .map((cell) => {
-            const column = columnsByKey.get(cell.columnKey);
-            if (!column) return '';
-            return formatDataGridValue(getDataGridColumnValue(row, column));
+    if (endRow < 0) return;
+    const text = sortedKeyedRows
+      .slice(startRow, endRow + 1)
+      .map(({ row, rowDomId }) =>
+        columnModel.renderColumns
+          .slice(startColumn, endColumn + 1)
+          .map((column) => {
+            if (!selectedKeys.has(getCellCoordinateKey({ rowId: rowDomId, columnKey: column.key })))
+              return '';
+            const value = formatDataGridValue(getDataGridColumnValue(row, column));
+            return /["\t\r\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
           })
-          .join('\t');
-      })
+          .join('\t'),
+      )
       .join('\n');
 
     const copied = await copyToClipboard(text);
@@ -1494,22 +1509,56 @@
     liveRegionAnnouncementSequence += 1;
   }
 
-  function sortCellsByGridOrder(
-    cells: readonly DataGridCellCoordinate[],
-  ): DataGridCellCoordinate[] {
-    const rowIndexes = new Map(rowDomIds.map((rowId, index) => [rowId, index]));
-    const columnIndexes = new Map(columnKeys.map((columnKey, index) => [columnKey, index]));
-    const sortedCells = [...cells];
-    sortedCells.sort((left, right) => {
-      const leftRowIndex = rowIndexes.get(left.rowId) ?? Number.POSITIVE_INFINITY;
-      const rightRowIndex = rowIndexes.get(right.rowId) ?? Number.POSITIVE_INFINITY;
-      if (leftRowIndex !== rightRowIndex) return leftRowIndex - rightRowIndex;
+  let selectionMouseDown:
+    | {
+        event: MouseEvent;
+        cell: NonNullable<ReturnType<typeof getCellEventDetail>>;
+        dragged: boolean;
+      }
+    | undefined;
+  let suppressDragClick = false;
 
-      const leftColumnIndex = columnIndexes.get(left.columnKey) ?? Number.POSITIVE_INFINITY;
-      const rightColumnIndex = columnIndexes.get(right.columnKey) ?? Number.POSITIVE_INFINITY;
-      return leftColumnIndex - rightColumnIndex;
-    });
-    return sortedCells;
+  function handleBodyMouseDown(event: MouseEvent): void {
+    suppressDragClick = false;
+    if (event.button !== 0 || isInteractiveEventTarget(event)) return;
+    const cell = getCellEventDetail(event);
+    if (!cell) return;
+    event.preventDefault();
+    selectionMouseDown = { event, cell, dragged: false };
+  }
+
+  function handleBodyMouseOver(event: MouseEvent): void {
+    if (!selectionMouseDown || !(event.buttons & 1) || isInteractiveEventTarget(event)) return;
+    const cell = getCellEventDetail(event);
+    if (!cell) return;
+    if (
+      !selectionMouseDown.dragged &&
+      cell.rowDomId === selectionMouseDown.cell.rowDomId &&
+      cell.columnKey === selectionMouseDown.cell.columnKey
+    )
+      return;
+    if (!selectionMouseDown.dragged) {
+      const start = selectionMouseDown.cell;
+      handleCellClick(
+        selectionMouseDown.event,
+        start.rowId,
+        start.rowDomId,
+        start.columnKey,
+        start.rowIndex,
+      );
+      selectionMouseDown.dragged = true;
+    }
+    requestedActiveRowIndex = cell.rowIndex;
+    requestedActiveColumnKey = cell.columnKey;
+    selectionState.setActiveCell(
+      { rowId: cell.rowDomId, columnKey: cell.columnKey },
+      { extend: true },
+    );
+  }
+
+  function handleBodyMouseUp(): void {
+    suppressDragClick = selectionMouseDown?.dragged ?? false;
+    selectionMouseDown = undefined;
   }
 
   function handleCellClick(
@@ -1531,6 +1580,10 @@
   }
 
   function handleBodyClick(event: MouseEvent): void {
+    if (suppressDragClick) {
+      suppressDragClick = false;
+      return;
+    }
     const cell = getCellEventDetail(event);
     if (!cell) return;
     handleCellClick(event, cell.rowId, cell.rowDomId, cell.columnKey, cell.rowIndex);
