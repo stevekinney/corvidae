@@ -11,7 +11,7 @@ test('the scroller paints edge shadows and a disabled gutter takes the frame sur
   // A layer above the content, so a marked line's tint cannot cover a shadow.
   expect(runtime).toContain('[`.${classPrefix}__cue`]');
   expect(runtime).toContain("const edgeShadow = 'var(--cinder-scroll-shadow-color)'");
-  expect(runtime).toContain('var(--_${classPrefix}-gutter, var(--cinder-surface-raised))');
+  expect(runtime).toContain('var(--_${classPrefix}-gutter, var(--cinder-surface-inset))');
   expect(css).toMatch(/--_cinder-code-editor-gutter: var\(--cinder-control-background-disabled\)/);
 });
 
