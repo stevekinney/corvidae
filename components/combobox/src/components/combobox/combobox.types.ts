@@ -128,6 +128,8 @@ export type ComboboxProps<T extends string = string, AllowCustom extends boolean
   label?: string;
   /** Accessible name for the input when no visible label is rendered. */
   'aria-label'?: string;
+  /** Space-separated IDs naming the control, in the order they should be announced. */
+  'aria-labelledby'?: string;
   /** Placeholder when no value is selected. */
   placeholder?: string;
   /**
@@ -191,6 +193,10 @@ export type ComboboxProps<T extends string = string, AllowCustom extends boolean
    * `input`, whose list stays anchored under the field at every width.
    */
   sheetBelow?: string | false;
+  /** Panel width strategy. Use `menu` for a narrow trigger with longer choices.
+   * @default "match-anchor"
+   */
+  widthMode?: 'content' | 'match-anchor' | 'menu' | 'none';
   /**
    * `input` types into the closed field; `picker` is a button that opens a panel with its own
    * search field. See `ComboboxPresentation`. `customValueAllowed` has no effect on a picker,
