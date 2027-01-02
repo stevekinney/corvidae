@@ -117,11 +117,12 @@
   }
 </script>
 
-<!-- svelte-ignore a11y_no_noninteractive_tabindex (Both dynamic roles are interactive; keeping one element preserves focus when the selection mode changes.) -->
-<div
+<svelte:element
+  this={context.explicitActivation ? 'button' : 'div'}
   bind:this={elementRef}
-  role={context.multiple ? 'checkbox' : 'radio'}
-  aria-checked={isSelected}
+  type={context.explicitActivation ? 'button' : undefined}
+  role={context.explicitActivation ? undefined : context.multiple ? 'checkbox' : 'radio'}
+  aria-checked={context.explicitActivation ? undefined : isSelected}
   aria-disabled={isDisabled || undefined}
   aria-describedby={isCard && description ? descriptionId : undefined}
   tabindex={tabIndex}
@@ -135,11 +136,13 @@
   onkeydown={handleKeydown}
 >
   {#if isCard}
-    <span class="cinder-choice-grid-item__indicator" aria-hidden="true">
-      {#if isSelected}
-        {@render mark(context.multiple ? 'check' : 'dot')}
-      {/if}
-    </span>
+    {#if !context.explicitActivation}
+      <span class="cinder-choice-grid-item__indicator" aria-hidden="true">
+        {#if isSelected}
+          {@render mark(context.multiple ? 'check' : 'dot')}
+        {/if}
+      </span>
+    {/if}
     <span class="cinder-choice-grid-item__card">
       <span class="cinder-choice-grid-item__heading">
         {#if icon}
@@ -166,7 +169,7 @@
   {:else if isSelected && !isCard}
     {@render mark('check')}
   {/if}
-</div>
+</svelte:element>
 
 <!-- Inline, so a mark loads no image: a policy of `default-src 'none'` blocks a `data:` URL mask. -->
 {#snippet mark(shape: 'check' | 'dot' | 'correct' | 'incorrect' | 'pending')}

@@ -25,6 +25,30 @@ const items = [
 // ---------------------------------------------------------------------------
 
 describe('ChoiceGrid roving keyboard focus', () => {
+  test('explicit activation moves focus without submitting and can submit the same item again', async () => {
+    const activated: string[] = [];
+    const view = render(Wrapper, {
+      ariaLabel: 'Answer',
+      items: [items[0]!, { ...items[1]!, disabled: true }, items[2]!],
+      onActivate: (value) => activated.push(value),
+    });
+    expect(view.getByRole('group', { name: 'Answer' })).toBeTruthy();
+    const first = view.getByRole('button', { name: 'Option A' });
+    const last = view.getByRole('button', { name: 'Option C' });
+    first.focus();
+    await fireEvent.keyDown(first, { key: 'ArrowRight' });
+    expect(document.activeElement).toBe(last);
+    expect(last.tabIndex).toBe(0);
+    expect(first.tabIndex).toBe(-1);
+    expect(activated).toEqual([]);
+
+    await fireEvent.keyDown(last, { key: 'Enter' });
+    await fireEvent.keyDown(last, { key: ' ' });
+    await fireEvent.click(last);
+    await fireEvent.click(view.getByRole('button', { name: 'Option B' }));
+    expect(activated).toEqual(['c', 'c', 'c']);
+  });
+
   test('keeps the focused item when selection mode changes', async () => {
     const view = render(Wrapper, { ariaLabel: 'Options', items });
     view.getByRole('radio', { name: 'Option B' }).focus();

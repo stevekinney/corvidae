@@ -24,6 +24,7 @@
     columns = 'responsive',
     size,
     minColumnWidth,
+    onActivate,
   }: {
     value?: string | null;
     values?: string[];
@@ -34,6 +35,7 @@
     columns?: 'responsive' | 1 | 2 | 3 | 4;
     size?: ChoiceGridSize;
     minColumnWidth?: string;
+    onActivate?: (value: string) => void;
   } = $props();
 
   // `exactOptionalPropertyTypes` rejects passing `size={undefined}` /
@@ -50,6 +52,7 @@
   {columns}
   {...sizeProp}
   {...minColumnWidthProp}
+  {...onActivate ? { onActivate } : {}}
   bind:value
   bind:values
 >

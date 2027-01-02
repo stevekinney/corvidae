@@ -49,6 +49,9 @@ export type ChoiceGridContext = {
   /** True when the grid allows multiple simultaneous selections. */
   readonly multiple: boolean;
 
+  /** True when items run actions instead of holding a selection. */
+  readonly explicitActivation: boolean;
+
   /** True when ALL items are disabled (the grid-level disabled prop). */
   readonly disabled: boolean;
 
@@ -170,6 +173,13 @@ export type ChoiceGridProps = Omit<
 
   /** Disables all items in the grid. */
   disabled?: boolean;
+
+  /**
+   * Render items as buttons that run an action without changing selection.
+   * Arrow keys move focus; Enter, Space and clicks activate the item.
+   * Selection props are ignored while this callback is provided.
+   */
+  onActivate?: (value: string) => void;
 
   /** Additional class names merged with `.cinder-choice-grid`. */
   class?: string;
