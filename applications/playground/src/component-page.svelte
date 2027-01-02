@@ -1,6 +1,7 @@
 <!-- dev-only playground scaffold; immutable page data is injected server-side -->
 <script lang="ts">
-  import { untrack, type Component, type Snippet } from 'svelte';
+  import { hasContext, untrack, type Component, type Snippet } from 'svelte';
+  import { afterNavigate, navigationStateContextKey } from '@lostgradient/velveteen/navigation';
   import {
     Accordion,
     AccordionItem,
@@ -862,6 +863,20 @@
     };
   }
 
+  function sectionForFragment(hash: string): string | null {
+    const fragment = document.getElementById(hash.slice(1));
+    const section = fragment?.closest('section[id]')?.id;
+    return sections.some(({ id }) => id === section) ? (section ?? null) : null;
+  }
+
+  if (hasContext(navigationStateContextKey)) {
+    afterNavigate(({ from, to }) => {
+      if (from.pathname !== to.pathname || from.hash === to.hash) return;
+      chosenSection = sectionForFragment(to.hash);
+      if (chosenSection !== null) activeSection = chosenSection;
+    });
+  }
+
   // Wire the scroll-spy listener. Reads the data-driven `sections` so it never
   // tracks a section that was omitted; the pure calculator does the math.
   $effect(() => {
@@ -869,11 +884,7 @@
     if (ids.length === 0) return;
     // A fragment within a short section may land at the bottom of the document.
     // Keep the requested section current until the reader starts navigating again.
-    const fragment = document.getElementById(window.location.hash.slice(1));
-    const fragmentSection = fragment?.closest('section[id]')?.id;
-    if (fragmentSection !== undefined && ids.includes(fragmentSection)) {
-      chosenSection = fragmentSection;
-    }
+    chosenSection = sectionForFragment(window.location.hash);
     let ticking = false;
     let rafHandle: ReturnType<typeof requestAnimationFrame> | undefined;
 

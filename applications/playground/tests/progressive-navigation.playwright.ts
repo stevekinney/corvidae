@@ -603,6 +603,12 @@ test('catalog search selection follows a task or an inline reference', async ({ 
   await expect(partsIndexLink).toHaveAttribute('aria-current', 'location');
   await page.reload();
   await expect(partsIndexLink).toHaveAttribute('aria-current', 'location');
+  await page.goto('/page/select');
+  await page.getByRole('button', { name: 'Search components' }).click();
+  await search.fill('platform picker');
+  await page.getByRole('option', { name: 'Native select' }).click();
+  await expect(page).toHaveURL(/\/page\/select#part-native-select$/);
+  await expect(partsIndexLink).toHaveAttribute('aria-current', 'location');
   await expect(page.locator('#part-native-select')).toContainText(
     '@lostgradient/cinder/native-select',
   );
