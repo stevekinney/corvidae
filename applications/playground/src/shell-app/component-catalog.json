@@ -188,19 +188,12 @@
           {
             "id": "search-field",
             "description": "Submits or updates a query. Use Autocomplete when the query needs suggestions.",
-            "tasks": [
-              "enter a search query",
-              "clear a search field"
-            ]
+            "tasks": ["enter a search query", "clear a search field"]
           },
           {
             "id": "autocomplete",
             "description": "Free text is a valid result. Suggestions can come from an asynchronous source.",
-            "tasks": [
-              "free text suggestions",
-              "remote suggestions",
-              "optional completion"
-            ]
+            "tasks": ["free text suggestions", "remote suggestions", "optional completion"]
           },
           {
             "id": "select",
@@ -209,11 +202,7 @@
           {
             "id": "combobox",
             "description": "The committed value comes from the options.",
-            "tasks": [
-              "search a fixed option list",
-              "filter choices",
-              "searchable select"
-            ]
+            "tasks": ["search a fixed option list", "filter choices", "searchable select"]
           },
           {
             "id": "multi-select",
@@ -228,12 +217,9 @@
             "description": "Use the native-only import when the field always uses the platform picker and the bundle should omit the custom listbox and its overlay code.",
             "inline": true,
             "parent": "select",
-            "tasks": [
-              "platform picker",
-              "native dropdown"
-            ],
+            "tasks": ["platform picker", "native dropdown"],
             "reference": "NativeSelect",
-            "importFrom": "@lostgradient/cinder"
+            "importFrom": "@lostgradient/cinder/native-select"
           }
         ]
       },
@@ -281,18 +267,12 @@
           {
             "id": "file-upload",
             "description": "File picker and drag-and-drop surface that validates files locally and can render upload progress rows.",
-            "tasks": [
-              "attach a file",
-              "upload progress"
-            ]
+            "tasks": ["attach a file", "upload progress"]
           },
           {
             "id": "drop-zone",
             "description": "Takes files dropped anywhere in the window, showing an overlay while a file is dragged over the page, and optionally files pasted from the clipboard.",
-            "tasks": [
-              "drop or paste a file",
-              "drag files anywhere"
-            ]
+            "tasks": ["drop or paste a file", "drag files anywhere"]
           }
         ]
       }
@@ -308,28 +288,17 @@
           {
             "id": "date-picker",
             "description": "Date field with a calendar trigger and optional time controls.",
-            "tasks": [
-              "date input with calendar",
-              "date field",
-              "calendar popup"
-            ]
+            "tasks": ["date input with calendar", "date field", "calendar popup"]
           },
           {
             "id": "calendar",
             "description": "Inline date selection primitive. Give it a page for embedded use and cross-link from Date Picker.",
-            "tasks": [
-              "pick a date",
-              "inline date chooser",
-              "choose a day"
-            ]
+            "tasks": ["pick a date", "inline date chooser", "choose a day"]
           },
           {
             "id": "date-range-field",
             "description": "Two endpoints with range validation and optional presets.",
-            "tasks": [
-              "choose start and end dates",
-              "filter by date range"
-            ]
+            "tasks": ["choose start and end dates", "filter by date range"]
           },
           {
             "id": "time-field",
@@ -347,12 +316,7 @@
           {
             "id": "event-calendar",
             "description": "Dated events across calendar days and weeks.",
-            "tasks": [
-              "appointments",
-              "calendar events",
-              "show an appointment",
-              "dated events"
-            ]
+            "tasks": ["appointments", "calendar events", "show an appointment", "dated events"]
           },
           {
             "id": "week-schedule",
@@ -368,12 +332,7 @@
           {
             "id": "schedule-builder",
             "description": "Authors recurrence and previews future executions.",
-            "tasks": [
-              "schedule a recurring job",
-              "repeat a task",
-              "cron editor",
-              "next run"
-            ]
+            "tasks": ["schedule a recurring job", "repeat a task", "cron editor", "next run"]
           }
         ]
       }
@@ -580,19 +539,12 @@
           {
             "id": "confirm-dialog",
             "description": "Cancel/confirm flow with destructive and async behavior.",
-            "tasks": [
-              "confirm a destructive action",
-              "confirm delete",
-              "cancel and confirm"
-            ]
+            "tasks": ["confirm a destructive action", "confirm delete", "cancel and confirm"]
           },
           {
             "id": "alert-dialog",
             "description": "Blocking acknowledgment with a deliberately different dismissal contract.",
-            "tasks": [
-              "require acknowledgement",
-              "blocking warning"
-            ]
+            "tasks": ["require acknowledgement", "blocking warning"]
           },
           {
             "id": "inline-confirm",
@@ -618,10 +570,7 @@
           {
             "id": "tooltip",
             "description": "Hover-and-focus triggered descriptive hint anchored to a focusable child element, wired through aria-describedby.",
-            "tasks": [
-              "hover help",
-              "explain an icon"
-            ]
+            "tasks": ["hover help", "explain an icon"]
           }
         ]
       },
@@ -658,11 +607,7 @@
           {
             "id": "alert",
             "description": "Urgent feedback announced near its source.",
-            "tasks": [
-              "announce an urgent error",
-              "save failed",
-              "live error message"
-            ]
+            "tasks": ["announce an urgent error", "save failed", "live error message"]
           },
           {
             "id": "banner",
@@ -677,11 +622,7 @@
           {
             "id": "callout",
             "description": "Static note next to the relevant content.",
-            "tasks": [
-              "inline guidance",
-              "documentation tip",
-              "static note"
-            ]
+            "tasks": ["inline guidance", "documentation tip", "static note"]
           },
           {
             "id": "toast-region",
@@ -695,18 +636,12 @@
           {
             "id": "skeleton",
             "description": "Reserves visible space for the coming content.",
-            "tasks": [
-              "loading placeholder",
-              "content placeholder"
-            ]
+            "tasks": ["loading placeholder", "content placeholder"]
           },
           {
             "id": "spinner",
             "description": "Indeterminate work with an accessible status label.",
-            "tasks": [
-              "unknown completion",
-              "loading spinner"
-            ]
+            "tasks": ["unknown completion", "loading spinner"]
           },
           {
             "id": "inline-loading",
@@ -740,18 +675,12 @@
           {
             "id": "progress",
             "description": "Completion of an operation, including indeterminate progress.",
-            "tasks": [
-              "completion percentage",
-              "task completion bar"
-            ]
+            "tasks": ["completion percentage", "task completion bar"]
           },
           {
             "id": "meter",
             "description": "Measurement on a scale. Cross-link Quota Meter for quota-specific language.",
-            "tasks": [
-              "measure a level",
-              "battery level"
-            ]
+            "tasks": ["measure a level", "battery level"]
           },
           {
             "id": "attempts-indicator",
@@ -924,10 +853,7 @@
           {
             "id": "accordion",
             "description": "Coordinates several disclosures and their expansion behavior.",
-            "tasks": [
-              "expand multiple sections",
-              "expandable panels"
-            ]
+            "tasks": ["expand multiple sections", "expandable panels"]
           },
           {
             "id": "accordion-item",
@@ -937,11 +863,7 @@
           {
             "id": "collapsible",
             "description": "Single trigger/content disclosure.",
-            "tasks": [
-              "expand one section",
-              "show more",
-              "hide one panel"
-            ]
+            "tasks": ["expand one section", "show more", "hide one panel"]
           },
           {
             "id": "disclosure-trigger",
@@ -1004,10 +926,7 @@
           {
             "id": "action-row",
             "description": "Use for one full-width button with passive trailing content, such as a count or chevron.",
-            "tasks": [
-              "whole row button",
-              "one action per row"
-            ]
+            "tasks": ["whole row button", "one action per row"]
           },
           {
             "id": "edge-to-edge-list",
@@ -1046,22 +965,12 @@
           {
             "id": "data-table",
             "description": "Default when records and column definitions are already data. Builds on Table.",
-            "tasks": [
-              "show records",
-              "API rows",
-              "sort a table",
-              "columns and rows"
-            ]
+            "tasks": ["show records", "API rows", "sort a table", "columns and rows"]
           },
           {
             "id": "table",
             "description": "Use for custom cells, headers or spans that call for markup-level composition.",
-            "tasks": [
-              "custom table",
-              "column spanning",
-              "custom header",
-              "table markup"
-            ]
+            "tasks": ["custom table", "column spanning", "custom header", "table markup"]
           },
           {
             "id": "table-header",
@@ -1213,18 +1122,12 @@
           {
             "id": "donut-chart",
             "description": "Categories as parts of one whole.",
-            "tasks": [
-              "parts of a whole",
-              "category share"
-            ]
+            "tasks": ["parts of a whole", "category share"]
           },
           {
             "id": "ring-chart",
             "description": "Multiple measures progressing toward their own targets.",
-            "tasks": [
-              "multiple targets",
-              "activity rings"
-            ]
+            "tasks": ["multiple targets", "activity rings"]
           },
           {
             "id": "dot-plot",
@@ -1360,10 +1263,7 @@
           {
             "id": "copyable-value",
             "description": "A formatted value plus CopyButton. Link from Copy Button examples.",
-            "tasks": [
-              "copy an identifier",
-              "copy an address"
-            ]
+            "tasks": ["copy an identifier", "copy an address"]
           }
         ]
       },
@@ -1398,10 +1298,7 @@
           {
             "id": "json-diff-viewer",
             "description": "Structural comparison of two JSON values: added, removed and changed entries at any depth, with unchanged entries collapsed and long levels paged.",
-            "tasks": [
-              "compare JSON values",
-              "changed JSON fields"
-            ]
+            "tasks": ["compare JSON values", "changed JSON fields"]
           },
           {
             "id": "payload-inspector",
@@ -1815,9 +1712,7 @@
             "description": "Render approval controls within a Chat tool-call message.",
             "inline": true,
             "parent": "chat-message",
-            "tasks": [
-              "approve a chat tool call"
-            ],
+            "tasks": ["approve a chat tool call"],
             "reference": "ToolApprovalPart",
             "importFrom": "@lostgradient/chat"
           }
@@ -2032,10 +1927,7 @@
           {
             "id": "terminal",
             "description": "Interactive session renderer from the Terminal package.",
-            "tasks": [
-              "interactive terminal",
-              "shell session"
-            ]
+            "tasks": ["interactive terminal", "shell session"]
           },
           {
             "id": "terminal-frame",
@@ -2044,10 +1936,7 @@
           {
             "id": "terminal-output",
             "description": "Read-only stream with ANSI presentation, independent of the interactive package.",
-            "tasks": [
-              "read only logs",
-              "ANSI output"
-            ]
+            "tasks": ["read only logs", "ANSI output"]
           }
         ]
       }
