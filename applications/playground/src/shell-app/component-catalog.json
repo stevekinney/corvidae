@@ -137,7 +137,7 @@
         "components": [
           {
             "id": "checkbox",
-            "description": "Independent or tri-state selection. Keep Checkbox usable on its own."
+            "description": "Use for independent or tri-state selection in a form or list."
           },
           {
             "id": "checkbox-group",
@@ -160,7 +160,7 @@
           },
           {
             "id": "segmented-control",
-            "description": "Small visible choice set. Link to Tabs for switching visible panels."
+            "description": "Choose from a short set of visible options."
           },
           {
             "id": "segment",
@@ -197,7 +197,7 @@
           },
           {
             "id": "select",
-            "description": "Default to native presentation for a fixed set. Keep the deliberate listbox presentation on the same page."
+            "description": "Choose one value from a fixed list. Native presentation is the default, with a custom listbox available when options need richer content."
           },
           {
             "id": "combobox",
@@ -228,11 +228,11 @@
         "components": [
           {
             "id": "number-input",
-            "description": "Exact numeric entry. Cross-link Slider and Knob for spatial adjustment."
+            "description": "Enter an exact numeric value with optional step controls."
           },
           {
             "id": "slider",
-            "description": "One-dimensional value or range. Keep alongside Knob and Xy Pad."
+            "description": "Choose a value or range along a single scale."
           },
           {
             "id": "knob",
@@ -292,7 +292,7 @@
           },
           {
             "id": "calendar",
-            "description": "Inline date selection primitive. Give it a page for embedded use and cross-link from Date Picker.",
+            "description": "Place a date chooser directly in a page or custom field.",
             "tasks": ["pick a date", "inline date chooser", "choose a day"]
           },
           {
@@ -398,7 +398,7 @@
           },
           {
             "id": "tabs",
-            "description": "Switches the visible panel. Keep separate from choosing a field value."
+            "description": "Switch between content panels through a shared tab list."
           },
           {
             "id": "tab",
@@ -445,7 +445,7 @@
         "components": [
           {
             "id": "dropdown",
-            "description": "Trigger-anchored menu for contextual actions. Cross-link Select for input values."
+            "description": "Open a menu of actions from a nearby trigger."
           },
           {
             "id": "dropdown-trigger",
@@ -479,7 +479,7 @@
           },
           {
             "id": "context-menu",
-            "description": "Pointer or long-press menu. Cross-link the menu parts it shares with Dropdown."
+            "description": "Open an action menu at the pointer or by long-pressing a region."
           },
           {
             "id": "context-menu-trigger",
@@ -508,7 +508,7 @@
           },
           {
             "id": "command-menu",
-            "description": "Caret-anchored commands while typing. Link its item reference from the palette too.",
+            "description": "Show contextual commands at the text cursor while the person types.",
             "tasks": [
               "slash commands",
               "inline commands",
@@ -679,7 +679,7 @@
           },
           {
             "id": "meter",
-            "description": "Measurement on a scale. Cross-link Quota Meter for quota-specific language.",
+            "description": "Show a measurement on a known scale.",
             "tasks": ["measure a level", "battery level"]
           },
           {
@@ -749,11 +749,11 @@
           },
           {
             "id": "section-heading",
-            "description": "Heading inside the content area. Compare against Page Header and Section in one guide."
+            "description": "Introduce a section within the page, with optional supporting text, actions or tabs."
           },
           {
             "id": "page-header",
-            "description": "Route-level title and actions. Keep its large-title and hero-band presentations together."
+            "description": "Introduce a route with a title and actions, optionally using a large title or hero band."
           }
         ]
       },
@@ -831,7 +831,7 @@
           },
           {
             "id": "avatar-group",
-            "description": "Keep as the multi-person pattern beside Avatar."
+            "description": "Show a group of people with overlapping avatars and an overflow count."
           },
           {
             "id": "badge",
@@ -867,7 +867,7 @@
           },
           {
             "id": "disclosure-trigger",
-            "description": "Trigger for a separately owned region. Keep available to layouts that own the target and state."
+            "description": "Control an expandable region whose layout and state are owned by the caller."
           }
         ]
       },
@@ -1262,7 +1262,7 @@
           },
           {
             "id": "copyable-value",
-            "description": "A formatted value plus CopyButton. Link from Copy Button examples.",
+            "description": "Show a formatted value such as an identifier or address beside its copy control.",
             "tasks": ["copy an identifier", "copy an address"]
           }
         ]
@@ -1408,7 +1408,7 @@
           },
           {
             "id": "quota-meter",
-            "description": "Quota preset built on Meter. Document alongside plan limits and link back to the Meter reference."
+            "description": "Show quota usage, with reset and unlimited states where applicable."
           },
           {
             "id": "upgrade-prompt",
@@ -1425,7 +1425,7 @@
           },
           {
             "id": "run-step-timeline",
-            "description": "Execution workflow with branch, retry and compensation states. Cross-link from Timelines."
+            "description": "Show the state of an execution workflow, including branches, retries and compensation."
           },
           {
             "id": "restart-state",
@@ -1519,7 +1519,7 @@
           },
           {
             "id": "badge-group",
-            "description": "Announcement treatment combining a badge and a message. Compare in the marketing family beside Hero."
+            "description": "Combine a badge with a short announcement, often above a hero heading."
           },
           {
             "id": "logo-cloud",
@@ -1611,7 +1611,7 @@
           },
           {
             "id": "chat-composer-popover",
-            "description": "Chat-specific slash-command and mention surface. Cross-link Command Menu.",
+            "description": "Show slash commands and mentions in a Chat composer.",
             "parent": "chat"
           },
           {
@@ -1657,7 +1657,7 @@
         "components": [
           {
             "id": "message",
-            "description": "Generic Cinder message bubble. Link from Chat without moving its package."
+            "description": "Render a message bubble with a role label and optional timestamp."
           },
           {
             "id": "chat-note",
@@ -1840,11 +1840,11 @@
         "components": [
           {
             "id": "markdown-editor",
-            "description": "Rich authoring surface. Cross-link Code Editor for source-first editing."
+            "description": "Provide a rich Markdown authoring surface with a formatting toolbar."
           },
           {
             "id": "markdown-field",
-            "description": "Form-facing Markdown control. Keep distinct from the editor surface."
+            "description": "Collect Markdown inside a labelled form field."
           },
           {
             "id": "link-popover",
