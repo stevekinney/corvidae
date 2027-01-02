@@ -71,7 +71,6 @@
       examples={data.examples}
       exampleOwner={data.exampleOwner}
       sidebarComponents={snapshot || preview ? [] : data.sidebarComponents}
-      sidebarCategories={snapshot || preview ? [] : data.sidebarCategories}
       overviewComponent={snapshot || preview ? undefined : data.overviewComponent}
       loadBareComponentModule={loaders?.component}
       {scenarioLoaders}

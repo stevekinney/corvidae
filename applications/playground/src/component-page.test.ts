@@ -2,7 +2,7 @@
 /**
  * Regression tests for the example-mount `$effect` in `component-page.svelte`,
  * plus (see the `.dx-nav` describe block below) coverage of the sidebar's
- * compound-family grouping.
+ * catalog family navigation.
  *
  * The original effect deferred each mount into a `queueMicrotask` callback that
  * pushed into a per-run `localApps` array. When the effect re-ran, the previous
@@ -313,128 +313,50 @@ describe('component-page mount-error keying (overview vs example)', () => {
   });
 });
 
-describe('component-page .dx-nav compound-family grouping', () => {
-  /**
-   * A `<li>`'s own direct-child link, distinguished from a nested child's link
-   * one level down inside its `.dx-nav__sublist`. Implemented via `element`
-   * traversal rather than the CSS `:scope` combinator — happy-dom's
-   * `Element.querySelector` does not resolve `:scope` relative to the calling
-   * element (confirmed empirically: `li.querySelector(':scope > a')` returns
-   * `null` even when a direct-child `<a>` exists), so `:scope`-based direct-
-   * child queries silently find nothing under this harness.
-   */
-  function ownLink(element: Element): Element | undefined {
-    return [...element.children].find(
-      (child) => child.tagName === 'A' && child.classList.contains('dx-nav__link'),
-    );
-  }
-
-  function ownSublist(element: Element): Element | undefined {
-    return [...element.children].find((child) => child.classList.contains('dx-nav__sublist'));
-  }
-
-  /** The family `<li>` in any category whose OWN link (not a nested child's) matches `href`. */
-  function findTopLevelListItem(href: string): Element | null {
-    const items = document.querySelectorAll('.dx-nav__group > li');
-    for (const item of items) {
-      if (ownLink(item)?.getAttribute('href') === href) return item;
-    }
-    return null;
-  }
-
-  test('puts each family under its root component’s category', async () => {
+describe('component-page catalog navigation', () => {
+  test('opens the current family and groups its canonical links under a comparison', async () => {
     const { unmount } = render(ComponentPage, {
-      componentName: 'button',
+      componentName: 'data-table',
       documentation: null,
-      sidebarComponents: ['button', 'chat', 'chat-composer-popover', 'tab'],
-      sidebarCategories: [
-        { label: 'Actions', components: ['button', 'chat-composer-popover'] },
-        { label: 'Navigation', components: ['tab'] },
-        { label: 'Domain', components: ['chat'] },
-      ],
+      sidebarComponents: ['button', 'table', 'data-table', 'data-grid'],
     });
     await tick();
 
-    const groups = [...document.querySelectorAll('.dx-nav__group')].map((group) => ({
-      label: document.getElementById(group.getAttribute('aria-labelledby') ?? '')?.textContent,
-      links: [...group.querySelectorAll('a')].map((link) => link.getAttribute('href')),
-    }));
-    expect(groups).toEqual([
-      { label: 'Actions', links: ['/page/button'] },
-      // The root is not listed here, so its only part's category places it.
-      { label: 'Navigation', links: ['/page/tabs', '/page/tab'] },
-      { label: 'Domain', links: ['/page/chat', '/page/chat-composer-popover'] },
+    const family = document.querySelector('details[data-component-family="tables-and-grids"]');
+    expect(family?.hasAttribute('open')).toBe(true);
+    expect(family?.closest('.dx-nav__group')?.getAttribute('aria-labelledby')).toBe(
+      'navigation-category-lists-and-tables',
+    );
+    expect([...family!.querySelectorAll('a')].map((link) => link.getAttribute('href'))).toEqual([
+      '/catalog#tables-and-grids',
+      '/page/data-table',
+      '/page/table',
+      '/page/data-grid',
     ]);
-
+    expect(family?.querySelector('[aria-current="page"]')?.getAttribute('href')).toBe(
+      '/page/data-table',
+    );
+    expect(
+      document.querySelector('details[data-component-family="buttons"]')?.hasAttribute('open'),
+    ).toBe(false);
     unmount();
   });
 
-  test('groups chat sub-parts under the chat root; unrelated components stay top-level', async () => {
+  test('keeps a nested direct link active without treating it as another choice', async () => {
     const { unmount } = render(ComponentPage, {
-      componentName: 'button',
+      componentName: 'chat-composer-popover',
       documentation: null,
-      sidebarComponents: ['button', 'chat', 'chat-composer-popover', 'chat-conversation-header'],
+      sidebarComponents: ['button', 'chat', 'chat-composer-popover'],
     });
     await tick();
 
-    const chatItem = findTopLevelListItem('/page/chat');
-    expect(chatItem).not.toBeNull();
-
-    const sublist = chatItem === null ? undefined : ownSublist(chatItem);
-    expect(sublist).toBeDefined();
-    const childHrefs = [...(sublist?.querySelectorAll('a.dx-nav__link--child') ?? [])].map((link) =>
-      link.getAttribute('href'),
+    const family = document.querySelector(
+      'details[data-component-family="conversation-composition"]',
     );
-    expect(childHrefs).toEqual(['/page/chat-composer-popover', '/page/chat-conversation-header']);
-
-    // chat-composer-popover's link is nested, not a direct .dx-nav__group child.
-    expect(findTopLevelListItem('/page/chat-composer-popover')).toBeNull();
-
-    // button remains a direct top-level entry with no sublist.
-    const buttonItem = findTopLevelListItem('/page/button');
-    expect(buttonItem).not.toBeNull();
-    expect(buttonItem === null ? undefined : ownSublist(buttonItem)).toBeUndefined();
-
-    unmount();
-  });
-
-  test('synthesizes the chat group when only its parts are listed', async () => {
-    const { unmount } = render(ComponentPage, {
-      componentName: 'button',
-      documentation: null,
-      sidebarComponents: ['chat-composer-popover', 'chat-conversation-header', 'button'],
-    });
-    await tick();
-
-    const chatItem = findTopLevelListItem('/page/chat');
-    expect(chatItem).not.toBeNull();
-    const sublist = chatItem === null ? undefined : ownSublist(chatItem);
-    expect(sublist).toBeDefined();
-    const childHrefs = [...(sublist?.querySelectorAll('a.dx-nav__link--child') ?? [])].map((link) =>
-      link.getAttribute('href'),
+    expect(family?.querySelector('[aria-current="page"]')?.getAttribute('href')).toBe(
+      '/page/chat-composer-popover',
     );
-    expect(childHrefs).toEqual(['/page/chat-composer-popover', '/page/chat-conversation-header']);
-
-    unmount();
-  });
-
-  test('synthesizes a single-child tabs group for a directly-passed compose-only leaf', async () => {
-    const { unmount } = render(ComponentPage, {
-      componentName: 'button',
-      documentation: null,
-      sidebarComponents: ['tab'],
-    });
-    await tick();
-
-    const tabsItem = findTopLevelListItem('/page/tabs');
-    expect(tabsItem).not.toBeNull();
-    const sublist = tabsItem === null ? undefined : ownSublist(tabsItem);
-    expect(sublist).toBeDefined();
-    const childHrefs = [...(sublist?.querySelectorAll('a.dx-nav__link--child') ?? [])].map((link) =>
-      link.getAttribute('href'),
-    );
-    expect(childHrefs).toEqual(['/page/tab']);
-
+    expect(family?.querySelector('a[href="/page/chat"]')).not.toBeNull();
     unmount();
   });
 });

@@ -15,7 +15,6 @@ import {
   resolveFixtureFilePath,
   resolveFixtureHostPath,
 } from '@lostgradient/testing';
-import { groupComponentsByCategory } from './component-categories.ts';
 import {
   isJsonValue,
   validateComponentDocumentationPayload,
@@ -643,7 +642,6 @@ async function loadNativeComponent(
       isDocumentation ? discoverSidebarComponents() : [],
     ]);
   if (isDocumentation && documentation === null) return null;
-  const sidebarCategories = await groupComponentsByCategory(sidebarComponents);
 
   return {
     componentName,
@@ -651,7 +649,6 @@ async function loadNativeComponent(
     examples,
     ...(exampleOwner === componentName ? {} : { exampleOwner }),
     sidebarComponents,
-    sidebarCategories,
     stylesheets: componentStylesheetUrls,
     liveReload: isLiveReloadAdvertised(),
     snapshot,

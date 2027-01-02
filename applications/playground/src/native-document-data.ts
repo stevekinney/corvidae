@@ -2,16 +2,12 @@ import type { CodeBlockInfo } from '@lostgradient/markdown';
 
 import type { ComponentDocumentationPayload } from './component-documentation-types.ts';
 
-/** One group of the sidebar: a category's label and the components in it. */
-export type ComponentCategory = { label: string; components: string[] };
-
 /** One cell of the landing page's brand row: a look and the custom properties that give it. */
 export type LandingLook = { id: string; name: string; style: string };
 
 /** What the sidebar shows, on every documentation page. */
 type SidebarData = {
   components: string[];
-  categories: ComponentCategory[];
 };
 
 export type LandingDocumentData = SidebarData & {
@@ -19,8 +15,8 @@ export type LandingDocumentData = SidebarData & {
   liveReload: boolean;
 };
 
-/** The typography page, whose content is all in its component. */
-export type TypographyDocumentData = SidebarData & { liveReload: boolean };
+/** A page with static content and the shared catalog sidebar. */
+export type SidebarDocumentData = SidebarData & { liveReload: boolean };
 
 /** A page written in Markdown: its hero's title and lede, and its rendered prose. */
 export type ProseContent = {
@@ -49,7 +45,6 @@ export type ComponentDocumentData = {
    */
   exampleOwner?: string | undefined;
   sidebarComponents: string[];
-  sidebarCategories: ComponentCategory[];
   stylesheets: string[];
   liveReload: boolean;
   liveRevision?: number;
@@ -87,9 +82,10 @@ export type DocumentServices = {
   renderFixture: (url: URL, componentName: string) => Promise<Response>;
   loadComponent: (url: URL, name: string) => Promise<ComponentDocumentData | null>;
   loadLanding: () => Promise<LandingDocumentData>;
+  loadCatalog: () => Promise<SidebarDocumentData>;
   loadGuide: () => Promise<ProseDocumentData>;
   loadMcpServer: () => Promise<ProseDocumentData>;
-  loadTypography: () => Promise<TypographyDocumentData>;
+  loadTypography: () => Promise<SidebarDocumentData>;
   /** Every component with a page, for the sitemap. */
   documentedComponents: () => Promise<string[]>;
 };

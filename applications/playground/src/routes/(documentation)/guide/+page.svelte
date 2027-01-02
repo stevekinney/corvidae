@@ -7,5 +7,5 @@
 </script>
 
 <ShellDocument {data}>
-  <Shell components={data.components} categories={data.categories} prose={data.prose} />
+  <Shell components={data.components} prose={data.prose} />
 </ShellDocument>

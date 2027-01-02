@@ -35,9 +35,18 @@
   import GithubMark from './github-mark.svelte';
   import { COMPOUND_COMPONENT_PARENTS } from './shell-app/compound-families.generated.ts';
   import ChatPreview from './shell-app/chat-preview.svelte';
+  import {
+    COMPONENT_CATALOG_PATH,
+    catalogComponentHref,
+    catalogComponentLabel,
+    catalogEntry,
+    catalogFamilyHref,
+    catalogNavigation,
+    catalogParts,
+  } from './shell-app/component-catalog.ts';
   import ComponentSearch from './shell-app/component-search.svelte';
   import { componentLabel, humanizeComponentName } from './shell-app/humanize.ts';
-  import type { ComponentCategory, ProseContent } from './native-document-data.ts';
+  import type { ProseContent } from './native-document-data.ts';
   import { buildComponentHref, readFocusModeFromSearch } from './shell-app/routing.ts';
   import { persistScrollPosition, revealCurrentLink } from './shell-app/sidebar-scroll.ts';
   import { createEventSource } from './shell-app/event-source.svelte.ts';
@@ -135,8 +144,6 @@
      * bundle. Empty means no sidebar (snapshot and preview surfaces).
      */
     sidebarComponents?: string[];
-    /** The sidebar's groups. Without them the components are one unlabelled list. */
-    sidebarCategories?: ComponentCategory[];
     /** Featured example loaded with the document and hydrated by Velveteen. */
     overviewComponent?: Component | undefined;
     /**
@@ -144,6 +151,7 @@
      * sidebar, same theme control.
      */
     landing?: Snippet | undefined;
+    catalog?: boolean;
     /** A page written in Markdown (the guide, the MCP server page), shown in the prose column. */
     prose?: ProseContent | undefined;
     /** Extra top-bar actions, e.g. the landing page's colour-token trigger. */
@@ -171,9 +179,9 @@
     documentation: documentationProp,
     documentationError: documentationErrorProp,
     sidebarComponents = [],
-    sidebarCategories = [],
     overviewComponent,
     landing,
+    catalog = false,
     prose,
     toolbarActions,
     overlays,
@@ -385,53 +393,12 @@
   /** Focus mode expands the stage over the viewport; Escape exits. */
   let isFocusMode = $state(false);
 
-  /**
-   * Groups the sidebar's components by compound-family root, keyed on first
-   * appearance so alphabetical ordering is preserved (`chat` sorts immediately
-   * before `chat-composer-popover`, so its group lands in the same spot the
-   * flat list already put it). A group is created on demand under a child's
-   * root key even when the root itself is absent: a caller can pass a
-   * compose-only leaf without its root, and the child stays reachable under a
-   * synthesized group rather than rendering as an orphaned top-level entry.
-   */
-  type NavigationGroup = { name: string; children: string[] };
-
-  const navigationGroups = $derived.by((): NavigationGroup[] => {
-    const groups = new Map<string, NavigationGroup>();
-    for (const name of sidebarComponents) {
-      const root = COMPOUND_COMPONENT_PARENTS[name];
-      if (root !== undefined) {
-        const group = groups.get(root) ?? { name: root, children: [] };
-        group.children.push(name);
-        groups.set(root, group);
-        continue;
-      }
-      if (!groups.has(name)) groups.set(name, { name, children: [] });
-    }
-    return [...groups.values()];
-  });
-
-  /**
-   * The families under their category's label. A family goes where its root is categorized, so a
-   * part never leaves its root for another group. Without categories the families are one
-   * unlabelled list.
-   */
-  const navigationCategories = $derived.by(() => {
-    if (sidebarCategories.length === 0) return [{ label: '', families: navigationGroups }];
-    const owner = new Map(
-      sidebarCategories.flatMap(({ label, components }) =>
-        components.map((name) => [name, label] as const),
-      ),
-    );
-    return sidebarCategories
-      .map(({ label }) => ({
-        label,
-        families: navigationGroups.filter(
-          ({ name, children }) => (owner.get(name) ?? owner.get(children[0] ?? '')) === label,
-        ),
-      }))
-      .filter(({ families }) => families.length > 0);
-  });
+  const catalogCategories = $derived(catalogNavigation(sidebarComponents));
+  const activeCatalogEntry = $derived(catalogEntry(componentName));
+  const unmappedComponents = $derived(
+    sidebarComponents.filter((name) => catalogEntry(name) === undefined),
+  );
+  const componentParts = $derived(catalogParts(componentName));
 
   /*
    * Escape exits focus mode.
@@ -839,7 +806,8 @@
     if (documentation.component.a11y !== undefined) {
       list.push({ id: 'accessibility', label: 'Accessibility' });
     }
-    if (documentation.component.related.length > 0) {
+    if (componentParts.length > 0) list.push({ id: 'parts', label: 'Parts' });
+    if (documentation.component.related.length > 0 || activeCatalogEntry !== undefined) {
       list.push({ id: 'related', label: 'Related' });
     }
     return list;
@@ -1838,10 +1806,35 @@
                 </section>
               {/if}
 
+              {#if componentParts.length > 0}
+                <section id="parts" class="dx-section">
+                  <h2 class="dx-section__title">Parts</h2>
+                  <dl class="dx-catalog-parts">
+                    {#each componentParts as part (part.id)}
+                      {@render catalogPart(part)}
+                    {/each}
+                  </dl>
+                </section>
+              {/if}
+
               <!-- -- Related -- -->
-              {#if component.related.length > 0}
+              {#if component.related.length > 0 || activeCatalogEntry !== undefined}
                 <section id="related" class="dx-section">
                   <h2 class="dx-section__title">Related</h2>
+                  {#if activeCatalogEntry !== undefined}
+                    <p>
+                      <a href={catalogFamilyHref(activeCatalogEntry.family)}
+                        >Compare {activeCatalogEntry.family.title.toLowerCase()}</a
+                      >
+                    </p>
+                    {#if activeCatalogEntry.component.parent !== undefined}
+                      <p>
+                        <a href={catalogComponentHref(activeCatalogEntry.component.parent)}>
+                          See {componentLabel(activeCatalogEntry.component.parent)} composition
+                        </a>
+                      </p>
+                    {/if}
+                  {/if}
                   <div class="dx-related">
                     {#each component.related as related (related)}
                       <a class="dx-rel" href={buildComponentHref(related)} target="_top">
@@ -1950,31 +1943,54 @@
           >Component documentation and examples</span
         >
         <ul class="dx-nav__list">
-          {#each navigationCategories as category, index (category.label)}
+          <li>
+            <a
+              class="dx-nav__link"
+              href={COMPONENT_CATALOG_PATH}
+              aria-current={catalog ? 'page' : undefined}
+            >
+              Component catalog
+            </a>
+          </li>
+          {#each catalogCategories as category (category.id)}
             <li>
-              {#if category.label !== ''}
-                <span class="dx-nav__heading" id="navigation-category-{index}"
-                  >{category.label}</span
-                >
-              {/if}
-              <ul
-                class="dx-nav__group"
-                aria-labelledby={category.label === '' ? undefined : `navigation-category-${index}`}
+              <span class="cinder-sr-only" id={'navigation-category-' + category.id}
+                >{category.title}</span
               >
-                {#each category.families as family (family.name)}
+              <ul class="dx-nav__group" aria-labelledby={'navigation-category-' + category.id}>
+                {#each category.families as family (family.id)}
                   <li>
-                    {@render navigationLink(family.name, false)}
-                    {#if family.children.length > 0}
-                      <ul class="dx-nav__sublist">
-                        {#each family.children as child (child)}
-                          <li>{@render navigationLink(child, true)}</li>
-                        {/each}
-                      </ul>
+                    {#if family.options.length > 0}
+                      <details
+                        open={activeCatalogEntry?.family.id === family.id}
+                        data-component-family={family.id}
+                      >
+                        <summary class="dx-nav__link dx-nav__family">{family.title}</summary>
+                        <ul class="dx-nav__sublist">
+                          <li>
+                            <a
+                              class="dx-nav__link dx-nav__link--child"
+                              href={catalogFamilyHref(family)}>Compare options</a
+                            >
+                          </li>
+                          {#each family.options as option (option.id)}
+                            <li>{@render navigationLink(option.id, true)}</li>
+                          {/each}
+                          {#if activeCatalogEntry?.family.id === family.id && activeCatalogEntry.component.parent !== undefined}
+                            <li>{@render navigationLink(componentName, true)}</li>
+                          {/if}
+                        </ul>
+                      </details>
+                    {:else}
+                      <a class="dx-nav__link" href={catalogFamilyHref(family)}>{family.title}</a>
                     {/if}
                   </li>
                 {/each}
               </ul>
             </li>
+          {/each}
+          {#each unmappedComponents as name (name)}
+            <li>{@render navigationLink(name, false)}</li>
           {/each}
         </ul>
         <!-- The dock stays pinned to the bottom of the scrolling column, so the
@@ -2058,6 +2074,31 @@
         {/if}
       {/if}
     {/each}
+  </div>
+{/snippet}
+
+{#snippet catalogPart(part: ReturnType<typeof catalogParts>[number])}
+  <div id={'part-' + part.id} class="dx-catalog-part">
+    <dt>
+      {#if part.inline}
+        <code>{part.reference ?? catalogComponentLabel(part)}</code>
+      {:else}
+        <a href={catalogComponentHref(part.id)}>{catalogComponentLabel(part)}</a>
+      {/if}
+    </dt>
+    <dd>
+      {part.description}
+      {#if part.importFrom !== undefined}<code class="dx-part-import"
+          >import &#123; {part.reference} &#125; from '{part.importFrom}'</code
+        >{/if}
+      {#if part.inline && catalogParts(part.id).length > 0}
+        <dl class="dx-catalog-parts">
+          {#each catalogParts(part.id) as child (child.id)}
+            {@render catalogPart(child)}
+          {/each}
+        </dl>
+      {/if}
+    </dd>
   </div>
 {/snippet}
 
@@ -2288,14 +2329,6 @@
     margin: 0;
   }
 
-  .dx-nav__heading {
-    display: block;
-    padding: 0 var(--cinder-space-2) var(--cinder-space-1);
-    color: var(--cinder-text-default);
-    font-size: var(--cinder-text-sm);
-    font-weight: var(--cinder-font-semibold);
-  }
-
   .dx-nav__link {
     display: flex;
     align-items: center;
@@ -2307,6 +2340,30 @@
     font-size: var(--cinder-text-sm);
     line-height: 1.25rem;
     text-decoration: none;
+  }
+
+  .dx-nav__family {
+    display: list-item;
+    list-style-position: inside;
+    cursor: pointer;
+  }
+
+  .dx-catalog-parts {
+    display: grid;
+    gap: var(--cinder-space-3);
+  }
+
+  .dx-catalog-parts dd {
+    margin: 0;
+  }
+
+  .dx-part-import {
+    display: block;
+    overflow-wrap: anywhere;
+  }
+
+  .dx-catalog-part {
+    scroll-margin-block-start: calc(var(--dx-nav-bar-height, 0px) + var(--cinder-space-3));
   }
 
   .dx-nav__link--child {

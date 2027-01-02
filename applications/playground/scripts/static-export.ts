@@ -415,6 +415,12 @@ export async function runStaticExport(
     assertDocumentationMetadata('landing page', rootHtml, baseUrl, '/');
     collect(rootHtml);
   }
+  const catalogHtml = await render('/catalog', context);
+  if (catalogHtml !== null) {
+    assertExactlyOneH1('component catalog', catalogHtml);
+    assertDocumentationMetadata('component catalog', catalogHtml, baseUrl, '/catalog');
+    collect(catalogHtml);
+  }
   const guideHtml = await render('/guide', context);
   if (guideHtml !== null) {
     assertExactlyOneH1('guide', guideHtml);
@@ -472,6 +478,7 @@ export async function runStaticExport(
   // The preview frame is deliberately absent: it is noindex and never a sitemap entry.
   const canonicalRoutes = [
     '/',
+    '/catalog',
     '/guide',
     '/mcp-server',
     '/typography',
