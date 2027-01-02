@@ -66,8 +66,8 @@
   const normalizedTypeToConfirm = $derived(typeToConfirm?.trim() || undefined);
   const normalizedTypeToConfirmLabel = $derived(typeToConfirmLabel?.trim() || undefined);
   let typedConfirmation = $state('');
-  let previousOpen = open;
-  // The first value is read once, on purpose: the effect below compares it with every later one.
+  // The effects below compare the initial values with later values.
+  let previousOpen = untrack(() => open);
   let previousPending = untrack(() => pending);
   const typedConfirmationMatches = $derived(
     normalizedTypeToConfirm === undefined ||

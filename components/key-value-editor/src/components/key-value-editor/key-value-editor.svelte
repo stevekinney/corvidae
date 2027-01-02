@@ -4,7 +4,7 @@
 
 <script lang="ts">
   import X from '@lucide/svelte/icons/x';
-  import { tick } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { default as Button } from '@lostgradient/button/components/button/index.ts';
   import { default as Input } from '@lostgradient/input/components/input/index.ts';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
@@ -27,9 +27,10 @@
     ...rest
   }: KeyValueEditorProps = $props();
   const instanceId = $props.id();
-  let rows = $state<KeyValueEntry[]>(entries);
+  const initialEntries = untrack(() => entries);
+  let rows = $state<KeyValueEntry[]>(initialEntries);
   let editorElement = $state<HTMLDivElement>();
-  let lastExternalEntries = entries;
+  let lastExternalEntries = initialEntries;
   // The empty row after the last pair. It is not in `entries` until a person types into it; its id
   // is minted up front, so the first keystroke turns it into a real row in the same keyed slot and
   // the input being typed into keeps its DOM node and focus.

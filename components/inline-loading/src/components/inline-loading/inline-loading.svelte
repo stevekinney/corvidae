@@ -32,7 +32,7 @@
     ...rest
   }: InlineLoadingProps = $props();
 
-  let visualStatus = $state<InlineLoadingStatus>(status);
+  let visualStatus = $state<InlineLoadingStatus>(untrack(() => status));
   let successTimer: ReturnType<typeof setTimeout> | null = null;
 
   const normalizedDescription = $derived(description?.trim() ? description.trim() : undefined);
