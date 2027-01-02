@@ -98,10 +98,12 @@ describe('SpeedDialAction', () => {
 
   test('an action with no visible label names itself with a title, and a labelled one does not', async () => {
     render(SpeedDialActionFixture, { props: { labelPlacement: 'none' } });
-    expect((await openAction()).getAttribute('title')).toBe('Create');
+    const unlabelledAction = await openAction();
+    expect(unlabelledAction.getAttribute('title')).toBe('Create');
     cleanup();
     render(SpeedDialActionFixture, { props: { labelPlacement: 'start' } });
-    expect((await openAction()).hasAttribute('title')).toBe(false);
+    const labelledAction = await openAction();
+    expect(labelledAction.hasAttribute('title')).toBe(false);
   });
 
   test('flat index import is SSR-safe', async () => {
@@ -114,13 +116,15 @@ describe('SpeedDialAction', () => {
 describe('SpeedDialAction disabled row', () => {
   test('marks a disabled action row so its label chip dims with the circle, and only that row', async () => {
     render(SpeedDialActionFixture, { props: { disabled: true } });
-    const row = (await openAction()).closest('.cinder-speed-dial-action');
+    const action = await openAction();
+    const row = action.closest('.cinder-speed-dial-action');
     expect(row?.hasAttribute('data-cinder-disabled')).toBe(true);
   });
 
   test('an enabled action row carries no disabled marker', async () => {
     render(SpeedDialActionFixture, { props: {} });
-    const row = (await openAction()).closest('.cinder-speed-dial-action');
+    const action = await openAction();
+    const row = action.closest('.cinder-speed-dial-action');
     expect(row?.hasAttribute('data-cinder-disabled')).toBe(false);
   });
 });
