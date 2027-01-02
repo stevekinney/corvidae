@@ -1687,10 +1687,14 @@
                                   >
                                   <details class="props-type__more">
                                     <summary>Show full type</summary>
-                                    <code class="props-type">{full}</code>
+                                    <code class="props-type"
+                                      ><span>{@render wrappedType(full)}</span></code
+                                    >
                                   </details>
                                 {:else}
-                                  <code class="props-type">{full}</code>
+                                  <code class="props-type"
+                                    ><span>{@render wrappedType(full)}</span></code
+                                  >
                                 {/if}
                               {:else}
                                 {@const previewCount = unionPreviewCount(typeMembers.length)}
@@ -1709,7 +1713,9 @@
                                       >{#if index > 0}<span
                                           class="props-type__sep"
                                           aria-hidden="true">|</span
-                                        >{/if}<span class="props-type__value">{member}</span></span
+                                        >{/if}<span class="props-type__value"
+                                        >{@render wrappedType(member)}</span
+                                      ></span
                                     >
                                   {/each}
                                 </code>
@@ -1724,7 +1730,9 @@
                                       {#each typeMembers.slice(previewCount) as member, index (index)}
                                         <span class="props-type__member"
                                           ><span class="props-type__sep" aria-hidden="true">|</span
-                                          ><span class="props-type__value">{member}</span></span
+                                          ><span class="props-type__value"
+                                            >{@render wrappedType(member)}</span
+                                          ></span
                                         >
                                       {/each}
                                     </code>
@@ -1823,7 +1831,7 @@
                 <section id="related" class="dx-section">
                   <h2 class="dx-section__title">Related</h2>
                   {#if activeCatalogEntry !== undefined}
-                    <p>
+                    <p class="dx-family-comparison">
                       <Link href={catalogFamilyHref(activeCatalogEntry.family)}
                         >Compare {activeCatalogEntry.family.title.toLowerCase()}</Link
                       >
@@ -2076,6 +2084,11 @@
       {/if}
     {/each}
   </div>
+{/snippet}
+
+{#snippet wrappedType(value: string)}
+  {#each value.split(/(?<=[<,])/u) as segment, index (index)}{#if index > 0}<wbr
+      />{/if}{segment}{/each}
 {/snippet}
 
 {#snippet catalogPart(part: ReturnType<typeof catalogParts>[number])}
@@ -3821,6 +3834,10 @@
   }
 
   /* ===== Related ===== */
+  .dx-family-comparison {
+    margin-block-end: var(--cinder-space-3);
+  }
+
   .dx-related {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));

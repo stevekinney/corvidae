@@ -173,7 +173,7 @@
           },
           {
             "id": "choice-grid-item",
-            "description": "Selectable answer tile used inside a ChoiceGrid; carries selected, disabled, correct, incorrect, and pending states without shifting cell dimensions.",
+            "description": "Choice tile with selection and answer feedback in a stable cell.",
             "parent": "choice-grid"
           },
           {
@@ -386,7 +386,7 @@
         "components": [
           {
             "id": "breadcrumbs",
-            "description": "Hierarchical wayfinding trail showing the ancestor path of the current page with the final entry marked as aria-current; on a phone, a back link chosen in CSS on the first paint."
+            "description": "Shows the current page and its ancestors. On a phone it can show the parent as a back link at first paint."
           },
           {
             "id": "skip-link",
@@ -649,7 +649,7 @@
           },
           {
             "id": "empty-state",
-            "description": "One centred stack for a view with nothing to show; page placement also fills a route or dialog."
+            "description": "Empty view that can fill its own region, route or dialog."
           },
           {
             "id": "error-state",
@@ -1335,7 +1335,7 @@
         "components": [
           {
             "id": "setting-row",
-            "description": "Settings-page row: label, raw key and guidance with save status, errors and policy under them; its control sits at right, then stacks at its container's automatic or public tablet breakpoint."
+            "description": "Settings row with a control, guidance, save state, validation and policy context."
           },
           {
             "id": "policy-lock",
@@ -1483,7 +1483,7 @@
           },
           {
             "id": "tool-call-panel",
-            "description": "One tool call's side panel: its state, its input and result as fields, a failure's message first with next steps, and a waiting call's note and decision. Docks from 1280px; a Drawer below."
+            "description": "Tool-call details and approval side panel. It docks from 1280 pixels and uses a drawer below that width."
           }
         ]
       },

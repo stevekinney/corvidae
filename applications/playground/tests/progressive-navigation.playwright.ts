@@ -599,4 +599,15 @@ test('catalog search selection follows a task or an inline reference', async ({ 
   await page.getByRole('option', { name: 'Native select' }).click();
   await expect(page).toHaveURL(/\/page\/select#part-native-select$/);
   await expect(page.locator('#part-native-select')).toContainText('NativeSelect');
+  await expect(page.locator('#part-native-select')).toContainText(
+    '@lostgradient/cinder/native-select',
+  );
+  const changeHandler = page.getByRole('row').filter({
+    has: page.getByText('onchange', { exact: true }),
+  });
+  await expect(
+    changeHandler
+      .getByText('ChangeEventHandler<HTMLSelectElement>', { exact: true })
+      .locator('wbr'),
+  ).toHaveCount(1);
 });
