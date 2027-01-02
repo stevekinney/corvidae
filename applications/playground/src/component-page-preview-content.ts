@@ -177,6 +177,37 @@ const PREVIEW_CONTENT: Readonly<Record<string, PreviewContent>> = {
       value: '{\n  "region": "us-west-2",\n  "dryRun": true\n}',
     },
   },
+  'json-schema-editor': {
+    props: {
+      id: 'order-schema',
+      schema: {
+        type: 'object',
+        title: 'Order',
+        required: ['customer', 'amount'],
+        properties: {
+          customer: {
+            type: 'object',
+            description: 'Billing details',
+            required: ['name'],
+            properties: {
+              name: { type: 'string', description: 'Customer name' },
+              address: {
+                type: 'object',
+                properties: { city: { type: 'string', description: 'Billing city' } },
+              },
+            },
+          },
+          amount: { type: 'number', description: 'Total in cents' },
+          currency: { $ref: '#/$defs/Currency', description: 'ISO currency code' },
+          notes: { type: 'string', description: 'Delivery instructions' },
+        },
+        $defs: {
+          Currency: { type: 'string', enum: ['USD', 'EUR', 'GBP'] },
+          Region: { type: 'string', description: 'Delivery region' },
+        },
+      },
+    },
+  },
   kbd: { children: 'Esc' },
   'key-facts': {
     props: {

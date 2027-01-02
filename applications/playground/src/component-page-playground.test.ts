@@ -525,6 +525,33 @@ describe('image seeds', () => {
 });
 
 describe('structural seeds', () => {
+  test('the JSON Schema editor preview and copied code share a nested schema', () => {
+    const model = buildPlaygroundModel({
+      ...manifest([
+        { name: 'id', control: { kind: 'text' }, bindable: false, optional: false },
+        {
+          name: 'schema',
+          control: { kind: 'unknown', rawType: 'unknown' },
+          bindable: false,
+          optional: true,
+        },
+      ]),
+      kebabName: 'json-schema-editor',
+    });
+    const schema = model.seeds.find((seed) => seed.name === 'schema');
+    expect(schema?.value).toMatchObject({
+      required: ['customer', 'amount'],
+      properties: {
+        customer: { properties: { address: { properties: { city: { type: 'string' } } } } },
+        currency: { $ref: '#/$defs/Currency' },
+      },
+      $defs: { Currency: { type: 'string' } },
+    });
+    expect(buildSnippet('JsonSchemaEditor', model.controls, {}, model.seeds)).toContain(
+      '#/$defs/Currency',
+    );
+    expect(toMountProps(model.controls, {}, model.seeds)).toMatchObject({ schema: schema?.value });
+  });
   const list = (name: string, extra: Partial<PropManifest> = {}): PropManifest => ({
     name,
     control: { kind: 'array', rawType: 'string[]', element: { kind: 'string' } },
