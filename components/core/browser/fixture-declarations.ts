@@ -42,6 +42,8 @@ export const appFixtureDeclarations = {
   'own-forms': ['assertion'],
   'page-header': ['assertion'],
   'page-header-wide-actions': ['assertion'],
+  'passkey-list': ['assertion'],
+  'person-card': ['assertion'],
   popover: ['assertion'],
   portal: ['assertion'],
   'pricing-card': ['assertion'],
