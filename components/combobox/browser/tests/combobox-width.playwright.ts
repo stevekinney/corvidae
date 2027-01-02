@@ -10,7 +10,8 @@ for (const width of [375, 1426]) {
       const control = page.locator(`#${id}`);
       await control.click();
       const panel = page.locator(`#${id}-panel`);
-      await expect(panel).toHaveAttribute('data-cinder-width', 'match-anchor');
+      await expect(panel).toBeVisible();
+      await expect(panel).toHaveAttribute('data-cinder-position-ready', 'true');
       const controlBox = await control.boundingBox();
       const panelBox = await panel.boundingBox();
       expect(controlBox).not.toBeNull();
@@ -24,7 +25,8 @@ for (const width of [375, 1426]) {
     await trigger.focus();
     await trigger.press('Enter');
     const panel = page.locator('#width-menu-panel');
-    await expect(panel).toHaveAttribute('data-cinder-width', 'menu');
+    await expect(panel).toBeVisible();
+    await expect(panel).toHaveAttribute('data-cinder-position-ready', 'true');
     const option = panel.getByRole('option', { name: /United States of America/ });
     await expect(option).toBeVisible();
     const geometry = await option.evaluate((element) => {
