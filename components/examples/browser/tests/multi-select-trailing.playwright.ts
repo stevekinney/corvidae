@@ -79,6 +79,10 @@ test('the summary fits whole selected names and counts what does not fit', async
     .toBe('Design, Engineering, Research, An exceptionally long selected team name');
   await field.evaluate((element) => (element.style.inlineSize = '12rem'));
   await expect.poll(visibleText).toMatch(/^Design(?:, Engineering)? \+[23]$/);
+  await field.getByRole('button', { name: 'Change label' }).click();
+  await expect.poll(visibleText).toBe('+4');
+  await field.getByRole('button', { name: 'Change label' }).click();
+  await expect.poll(visibleText).toMatch(/^Design(?:, Engineering)? \+[23]$/);
   await field.evaluate((element) => (element.style.inlineSize = '5rem'));
   await expect.poll(visibleText).toBe('+4');
   await page.context().close();

@@ -219,14 +219,19 @@
 
   $effect(() => {
     const summary = summaryElement;
-    summaryCandidates;
+    const candidateLabels = summaryCandidates;
     if (!summary || typeof ResizeObserver === 'undefined') return;
     const measure = () => {
       const available = summary.clientWidth;
       const candidates = controlElement?.querySelectorAll<HTMLElement>('[data-summary-candidate]');
       let count = 0;
       candidates?.forEach((candidate, index) => {
-        if (candidate.offsetWidth <= available) count = index + 1;
+        if (
+          candidate.textContent === candidateLabels[index] &&
+          candidate.offsetWidth <= available
+        ) {
+          count = index + 1;
+        }
       });
       visibleLabelCount = count;
     };

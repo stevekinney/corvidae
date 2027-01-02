@@ -13,6 +13,7 @@
   const sizes = ['sm', 'md', 'lg'] as const;
   const longPlaceholder =
     'Choose every team that should hear about this release before it ships to customers';
+  let longFirstLabel = $state(false);
 </script>
 
 <!-- The trailing controls of a closed MultiSelect, measured in a browser: the clear x and the
@@ -60,9 +61,17 @@
       <MultiSelect
         id="summary-fit"
         label="Summary fit"
-        items={[...items, { id: 'long', label: 'An exceptionally long selected team name' }]}
+        items={[
+          ...items.map((item) =>
+            item.id === 'design' && longFirstLabel
+              ? { ...item, label: 'An exceptionally long first selected team name' }
+              : item,
+          ),
+          { id: 'long', label: 'An exceptionally long selected team name' },
+        ]}
         selectedIds={['design', 'engineering', 'research', 'long']}
       />
+      <button type="button" onclick={() => (longFirstLabel = !longFirstLabel)}>Change label</button>
     </div>
     <div class="multi-select-trailing__narrow" data-testid="long">
       <MultiSelect id="trailing-long" label="Long" {items} placeholder={longPlaceholder} />

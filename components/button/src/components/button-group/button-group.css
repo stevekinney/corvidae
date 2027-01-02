@@ -82,7 +82,18 @@
   }
 
   .cinder-button-group > .cinder-dropdown[data-cinder-button-group-item]:not(:first-child)::before {
-    background: var(--cinder-border-muted);
+    box-sizing: border-box;
+    background: transparent;
+  }
+
+  .cinder-button-group[data-cinder-orientation='horizontal']
+    > .cinder-dropdown[data-cinder-button-group-item]:not(:first-child)::before {
+    border-inline-start: 1px solid var(--cinder-border-muted);
+  }
+
+  .cinder-button-group[data-cinder-orientation='vertical']
+    > .cinder-dropdown[data-cinder-button-group-item]:not(:first-child)::before {
+    border-block-start: 1px solid var(--cinder-border-muted);
   }
 
   .cinder-button-group[data-cinder-orientation='horizontal']
