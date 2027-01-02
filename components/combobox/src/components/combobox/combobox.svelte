@@ -73,6 +73,7 @@
     options = [],
     label,
     'aria-label': ariaLabel,
+    'aria-labelledby': ariaLabelledBy,
     placeholder,
     monospace = false,
     filter,
@@ -86,6 +87,7 @@
     size = 'md',
     appearance,
     sheetBelow: sheetBelowProp,
+    widthMode = 'match-anchor',
     presentation = 'input',
     searchPlaceholder = 'Search',
     loading = false,
@@ -888,7 +890,7 @@
     focusManagement: 'preserve' as const,
     wireTriggerAria: false,
     closeOnEscape: false,
-    widthMode: 'match-anchor' as const,
+    widthMode,
     sheetBelow,
     portalScopeClass: classNames('cinder-combobox', className),
   });
@@ -1179,6 +1181,7 @@
     aria-expanded={nativeTrigger ? undefined : open}
     aria-controls={open ? listboxId : undefined}
     aria-label={ariaLabel?.trim() || undefined}
+    aria-labelledby={ariaLabelledBy}
     aria-invalid={fieldAriaInvalid}
     aria-required={(!nativeTrigger && resolvedRequired) || undefined}
     aria-busy={loading || undefined}
@@ -1248,6 +1251,7 @@
         value={textInputValue}
         aria-autocomplete="list"
         aria-label={ariaLabel?.trim() || undefined}
+        aria-labelledby={ariaLabelledBy}
         aria-expanded={open}
         aria-controls={open ? listboxId : undefined}
         aria-activedescendant={activeOptionId}

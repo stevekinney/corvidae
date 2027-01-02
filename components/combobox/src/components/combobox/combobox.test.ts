@@ -100,6 +100,29 @@ function render(...args: Parameters<typeof renderIntoContainer>) {
 }
 
 describe('Combobox', () => {
+  test.each(['input', 'picker'] as const)(
+    'uses external labels for the %s control',
+    (presentation) => {
+      const first = document.createElement('span');
+      first.id = 'country-label';
+      first.textContent = 'Country';
+      const second = document.createElement('span');
+      second.id = 'country-status';
+      second.textContent = 'United States';
+      document.body.append(first, second);
+      const { container } = render(Combobox, {
+        id: 'country',
+        options: fruits,
+        presentation,
+        'aria-label': 'Fallback',
+        'aria-labelledby': 'country-status country-label',
+      });
+      const control = container.querySelector('#country');
+      expect(control).toHaveAttribute('aria-labelledby', 'country-status country-label');
+      expect(control).toHaveAccessibleName('United States Country');
+    },
+  );
+
   // The type requires `options`, but an untyped mount without them always drew an empty field.
   test('mounts without `options`', () => {
     const { container } = renderIntoContainer(Combobox, {
