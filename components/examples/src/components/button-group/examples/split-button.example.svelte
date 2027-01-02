@@ -18,7 +18,7 @@
 <ButtonGroup label="Save options">
   <Button>Save</Button>
   <Dropdown id="save-options">
-    <DropdownTrigger aria-label="More save options" />
+    <DropdownTrigger iconOnly aria-label="More save options" />
     <DropdownMenu>
       <DropdownItem>Save as draft</DropdownItem>
       <DropdownItem>Save and publish</DropdownItem>

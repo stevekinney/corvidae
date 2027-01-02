@@ -8,9 +8,9 @@ The `<label>` element is given an id of `${id}-label` so that grouped-control pa
 
 ## Required marker
 
-When `required` is set, FormField renders an asterisk after the label text, in the label's own color rather than the error color. The asterisk is `aria-hidden`; the word "required" follows it as visually hidden text, so a screen reader hears "required" (not "star") as part of the field's name. Opted-in controls receive `required: true` through context and set the native `required` attribute as the machine-readable signal.
+When `required` is set, FormField renders a dot after the label text, in the label's own color rather than the error color. The dot is `aria-hidden`; opted-in controls receive `required: true` through context and set the native `required` attribute as the machine-readable signal.
 
-Convention: place a "fields marked with an asterisk are required" legend near the form so sighted users understand the convention. FormField and FormSection do not auto-render this legend.
+Convention: place a "fields marked with a dot are required" legend near the form so sighted users understand the convention. FormField and FormSection do not auto-render this legend.
 
 ## Label association
 

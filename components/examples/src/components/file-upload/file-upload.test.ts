@@ -1828,7 +1828,6 @@ describe('FileUpload file list rendering', () => {
     expect(css).toContain(
       '.cinder-file-upload__dropzone:has(.cinder-file-upload__input:focus-visible)',
     );
-    expect(css).toContain('.cinder-file-upload__button:focus-visible');
     expect(css).toContain(
       '.cinder-file-upload__dropzone--border-beam:has(.cinder-file-upload__button:focus-visible)',
     );

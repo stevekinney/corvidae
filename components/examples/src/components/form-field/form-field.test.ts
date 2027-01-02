@@ -132,7 +132,7 @@ describe('FormField rendering', () => {
     expect(container.querySelector('[id$="-error"]')).toBeNull();
   });
 
-  test('renders an asterisk, hidden from assistive technology, when required is set', () => {
+  test('renders a dot, hidden from assistive technology, when required is set', () => {
     const { container } = render(FormField, {
       props: { id: 'name', label: 'Name', required: true, children: emptySnippet },
     });

@@ -4,9 +4,9 @@
      indicator can never drift between surfaces. The markup is the internal
      `required-marker.svelte`.
 
-     An asterisk in the label's own color, never the error color: red already
+     A dot in the label's own color, never the error color: red already
      means "this value is wrong", and a form full of untouched required fields
-     must not read as a form full of errors. The asterisk is generated content
+     must not read as a form full of errors. The dot is generated content
      with empty alternative text, inside an `aria-hidden` marker: it is no part
      of the label's text or the field's accessible name, because the control's
      own `required` or `aria-required` is what a screen reader announces. A
@@ -24,14 +24,10 @@
     flex-shrink: 0;
   }
 
-  /* A bare regular-weight asterisk reads as a dot, so the glyph is semibold, still in the label's
-     own color (Loupe audit round two, 2026-12-16). Round two also set it 1.25em; reviewers then
-     read it as larger than the label (16px beside a 12px label), so round three sets it to the
-     label's own size (1em) and keeps the weight to carry it. It sits on the label's baseline and
-     adds no line height. */
+  /* The marker has no accessible text; the control announces required itself. */
   .cinder-_required-marker__glyph::before {
-    content: '*';
-    content: '*' / '';
+    content: '•';
+    content: '•' / '';
   }
 
   .cinder-_required-marker__glyph {

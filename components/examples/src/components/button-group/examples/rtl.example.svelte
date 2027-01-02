@@ -19,7 +19,7 @@
   <ButtonGroup label="خيارات الحفظ">
     <Button>حفظ</Button>
     <Dropdown id="save-options-rtl">
-      <DropdownTrigger aria-label="المزيد من خيارات الحفظ" />
+      <DropdownTrigger iconOnly aria-label="المزيد من خيارات الحفظ" />
       <DropdownMenu>
         <DropdownItem>حفظ كمسودة</DropdownItem>
         <DropdownItem>حفظ ونشر</DropdownItem>

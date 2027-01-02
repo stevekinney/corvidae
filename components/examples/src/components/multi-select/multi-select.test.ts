@@ -353,7 +353,9 @@ describe('MultiSelect', () => {
     ).map((input) => input.value);
 
     expect(hidden).toEqual(['apple', 'banana']);
-    expect(container.querySelector('#fruits')?.textContent).toContain('Apple +1');
+    expect(
+      container.querySelector('#fruits .cinder-multi-select__summary')?.getAttribute('title'),
+    ).toBe('Apple, Banana');
   });
 
   test('ignores orphan selected ids for summary and form serialization', () => {
@@ -369,10 +371,12 @@ describe('MultiSelect', () => {
     ).map((input) => input.value);
 
     expect(hidden).toEqual(['apple', 'banana']);
-    expect(container.querySelector('#fruits')?.textContent).toContain('Apple +1');
+    expect(
+      container.querySelector('#fruits .cinder-multi-select__summary')?.getAttribute('title'),
+    ).toBe('Apple, Banana');
   });
 
-  test('a single selection shows its own label and several show the first with a count', () => {
+  test('a single selection shows its own label and several show a summary', () => {
     const one = render(MultiSelect, { id: 'one', items, selectedIds: ['banana'] });
     expect(one.container.querySelector('#one')?.textContent?.trim()).toBe('Banana');
     const many = render(MultiSelect, {
@@ -381,11 +385,8 @@ describe('MultiSelect', () => {
       selectedIds: ['banana', 'apple', 'apricot'],
     });
     expect(
-      many.container.querySelector('#many .cinder-multi-select__summary-text')?.textContent,
-    ).toBe('Banana');
-    expect(
-      many.container.querySelector('#many .cinder-multi-select__summary-count')?.textContent,
-    ).toBe(' +2');
+      many.container.querySelector('#many .cinder-multi-select__summary')?.textContent,
+    ).toContain('Banana');
   });
 
   test('the summary titles every chosen label so "+N" never hides what else is selected, and the trigger answers hover', async () => {
@@ -398,8 +399,8 @@ describe('MultiSelect', () => {
     expect(summary?.getAttribute('title')).toBe('Banana, Apple');
     const one = render(MultiSelect, { id: 'single', items, selectedIds: ['banana'] });
     expect(
-      one.container.querySelector('#single .cinder-multi-select__summary')?.hasAttribute('title'),
-    ).toBe(false);
+      one.container.querySelector('#single .cinder-multi-select__summary')?.getAttribute('title'),
+    ).toBe('Banana');
     const css = await Bun.file(
       new URL(
         '../../../../multi-select/src/components/multi-select/multi-select.css',

@@ -56,6 +56,14 @@
   {/each}
 
   <section class="multi-select-trailing__states">
+    <div data-testid="summary-fit">
+      <MultiSelect
+        id="summary-fit"
+        label="Summary fit"
+        items={[...items, { id: 'long', label: 'An exceptionally long selected team name' }]}
+        selectedIds={['design', 'engineering', 'research', 'long']}
+      />
+    </div>
     <div class="multi-select-trailing__narrow" data-testid="long">
       <MultiSelect id="trailing-long" label="Long" {items} placeholder={longPlaceholder} />
     </div>

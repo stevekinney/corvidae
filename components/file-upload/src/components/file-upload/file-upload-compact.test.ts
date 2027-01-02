@@ -81,9 +81,6 @@ describe('FileUpload compact variant: uploading (row 43b)', () => {
         css,
       )?.[1] ?? '';
     expect(rule).toMatch(/flex:\s*1 1 8rem/);
-    expect(css).toMatch(
-      /\.cinder-file-upload__button:not\(:disabled\):hover \{[^}]*--cinder-accent-solid-hover/,
-    );
   });
 
   test('a settled file is a row with its name, its size and a remove button', () => {

@@ -4,7 +4,7 @@
 </script>
 
 <!--
-  The one required-field marker every label draws: a visible asterisk, drawn as
+  The one required-field marker every label draws: a visible dot, drawn as
   generated content (see styles/components/_field-label.css) so it is no part of
   the label's text or the field's accessible name. Every field that draws it also
   sets `required` or `aria-required` on its control or group, which is what a

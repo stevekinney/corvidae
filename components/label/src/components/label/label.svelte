@@ -28,7 +28,7 @@
 >
   {@render children()}
   {#if required}
-    <!-- An asterisk with the word "required" for assistive technology
+    <!-- A dot, with required conveyed by the control for assistive technology
          (_field-label.css). -->
     <RequiredMarker />
   {:else if optional}

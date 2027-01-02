@@ -1,6 +1,7 @@
 <script lang="ts" module>
   export const title = 'Basic file upload';
-  export const description = 'Drag-and-drop file picker with acceptance and rejection feedback.';
+  export const description =
+    'A file picker with validation and a managed file list. Use DropZone for a page-wide drop and paste surface without a file-list workflow.';
 </script>
 
 <script lang="ts">

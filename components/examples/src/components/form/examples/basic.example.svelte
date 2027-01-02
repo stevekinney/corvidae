@@ -13,7 +13,7 @@
 
 <Form onSubmit={() => undefined}>
   {#snippet children({ submitting })}
-    <Input id={nameId} label="Name" value="" disabled={submitting}>
+    <Input id={nameId} label="Name" value="" required disabled={submitting}>
       {#snippet leading()}{/snippet}
       {#snippet trailing()}{/snippet}
     </Input>
