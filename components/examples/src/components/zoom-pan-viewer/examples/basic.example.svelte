@@ -8,7 +8,7 @@
   import { ZoomPanViewer } from '@lostgradient/cinder';
 </script>
 
-<ZoomPanViewer ariaLabel="Architecture diagram" fit>
+<ZoomPanViewer ariaLabel="Architecture diagram" fit style="min-block-size: 20rem;">
   {#snippet children()}
     <svg
       width="640"

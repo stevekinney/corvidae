@@ -80,5 +80,6 @@
     justify-content: flex-end;
     gap: var(--cinder-space-2);
     padding: var(--cinder-space-2);
+    background: var(--cinder-surface-inset);
   }
 }

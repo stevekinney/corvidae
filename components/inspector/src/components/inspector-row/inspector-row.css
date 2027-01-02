@@ -13,7 +13,7 @@
   .cinder-inspector-row {
     position: relative;
     display: grid;
-    grid-template-columns: 8.75rem minmax(0, 1fr);
+    grid-template-columns: minmax(6rem, 8.75rem) minmax(0, 1fr);
     align-items: stretch;
     min-block-size: 2.75rem;
     margin: 0;
@@ -275,14 +275,12 @@
   }
 
   /* ----------------------------------------
- * A narrow row: below 23rem (368px) of the Inspector's width, which is its rows' width, too narrow
- * for the 140px label and a readable value beside it, the label stacks above the value, as a
- * DescriptionList's term does at the same width. A phone-width inspector and a 20rem rail stack; a
- * 28rem one keeps each value on its label's line. The container is the Inspector (`inspector.css`);
+ * A narrow row: below 16rem of the Inspector's width, the label stacks above the value. A phone
+ * or a 20rem rail keeps each value beside its label. The container is the Inspector (`inspector.css`);
  * a row outside one keeps its side-by-side layout.
  * ---------------------------------------- */
 
-  @container cinder-inspector (width < 23rem) {
+  @container cinder-inspector (width < 16rem) {
     .cinder-inspector-row {
       grid-template-columns: minmax(0, 1fr);
     }

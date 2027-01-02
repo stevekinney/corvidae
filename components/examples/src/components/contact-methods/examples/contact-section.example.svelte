@@ -20,6 +20,7 @@
     Link,
     PhoneInput,
     Section,
+    Stack,
     Textarea,
   } from '@lostgradient/cinder';
 
@@ -95,24 +96,29 @@
     {:else}
       <Form onSubmit={handleSubmit}>
         {#snippet children({ submitting })}
-          <Input
-            id="{prefix}-first-name"
-            name="firstName"
-            bind:value={firstName}
-            label="First name"
-            required
-            leading={none}
-            trailing={none}
-          />
-          <Input
-            id="{prefix}-last-name"
-            name="lastName"
-            bind:value={lastName}
-            label="Last name"
-            required
-            leading={none}
-            trailing={none}
-          />
+          <Grid
+            columns="repeat(auto-fit, minmax(min(11rem, 100%), 1fr))"
+            gap="var(--cinder-space-4)"
+          >
+            <Input
+              id="{prefix}-first-name"
+              name="firstName"
+              bind:value={firstName}
+              label="First name"
+              required
+              leading={none}
+              trailing={none}
+            />
+            <Input
+              id="{prefix}-last-name"
+              name="lastName"
+              bind:value={lastName}
+              label="Last name"
+              required
+              leading={none}
+              trailing={none}
+            />
+          </Grid>
           <Input
             id="{prefix}-email"
             name="email"
@@ -131,12 +137,14 @@
             rows={5}
             required
           />
-          <Checkbox
-            id="{prefix}-consent"
-            name="consent"
-            label="I agree to be contacted about my enquiry"
-          />
-          <p>Read our <Link href="/privacy">privacy policy</Link>.</p>
+          <Stack gap="var(--cinder-space-1)">
+            <Checkbox
+              id="{prefix}-consent"
+              name="consent"
+              label="I agree to be contacted about my enquiry"
+            />
+            <p style="margin: 0;">Read our <Link href="/privacy">privacy policy</Link>.</p>
+          </Stack>
           <Button type="submit" variant="primary" disabled={submitting}>Send message</Button>
         {/snippet}
       </Form>

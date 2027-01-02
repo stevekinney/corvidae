@@ -27,7 +27,19 @@
   .cinder-person-card__body {
     flex: 1;
     min-inline-size: 0;
-    overflow-wrap: break-word;
+    overflow-wrap: anywhere;
+  }
+
+  .cinder-person-card[data-cinder-layout='horizontal'][data-cinder-media='avatar']
+    .cinder-person-card__layout {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+
+  .cinder-person-card[data-cinder-layout='horizontal'][data-cinder-media='avatar']
+    .cinder-person-card__avatar[data-cinder-size] {
+    inline-size: var(--cinder-space-20);
+    block-size: var(--cinder-space-20);
   }
 
   /* Alignment: centred text, picture and link row, or flush to the inline start. */

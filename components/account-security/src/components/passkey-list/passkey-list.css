@@ -63,6 +63,10 @@
     color: var(--cinder-text-muted);
   }
 
+  .cinder-passkey-list__facts > span:not(.cinder-badge) {
+    white-space: nowrap;
+  }
+
   /* Drawn at Button's own size; its hit target reaches further under a coarse pointer. Three
      classes, so Button's `position: relative` for that target never wins. */
   .cinder-passkey-list__row .cinder-button.cinder-passkey-list__remove {

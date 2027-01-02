@@ -12,8 +12,8 @@ export type PasskeySummary = {
   authenticatorId: string;
   /** When it was added, as an ISO 8601 time. */
   createdAt: string;
-  /** When it was last used, as an ISO 8601 time. */
-  lastUsedAt: string;
+  /** When it was last used, as an ISO 8601 time, if it has been used. */
+  lastUsedAt?: string | null;
 };
 
 /** One way a person can sign in. */

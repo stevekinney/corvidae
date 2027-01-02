@@ -62,6 +62,16 @@ test('shows each passkey: name, whether it is synced, when added and last used (
   }
 });
 
+test('shows a passkey with no last use as never used', () => {
+  const { container } = render(PasskeyList, {
+    ...BASE,
+    passkeys: [{ ...LAPTOP, lastUsedAt: null }],
+  });
+  const row = rows(container)[0]!;
+  expect(row.textContent).toMatch(/Last used\s+never/u);
+  expect(row.querySelectorAll('time')).toHaveLength(1);
+});
+
 test('the add button calls onAdd once a press (AC10)', async () => {
   const onAdd = mock();
   render(PasskeyList, { ...BASE, onAdd });

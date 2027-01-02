@@ -876,6 +876,25 @@
     align-self: stretch;
   }
 
+  .cinder-approval-card__input-list
+    > .cinder-approval-card__input-rows[data-cinder-variant='grid'] {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .cinder-approval-card__input-rows[data-cinder-variant='grid'] .cinder-description-list__row {
+    display: grid;
+    grid-template-columns: minmax(5rem, 8rem) minmax(0, 1fr);
+    gap: var(--cinder-space-2);
+  }
+
+  @container (inline-size < 16rem) {
+    .cinder-approval-card__input-rows[data-cinder-variant='grid'] .cinder-description-list__row {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0;
+    }
+  }
+
   .cinder-approval-card__input-list > .cinder-approval-card__input-rows[hidden] {
     display: none;
   }

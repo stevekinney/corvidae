@@ -130,7 +130,11 @@
               </span>
               <span>
                 {lastUsedLabel}
-                <RelativeTime date={passkey.lastUsedAt} inSentence />
+                {#if passkey.lastUsedAt}
+                  <RelativeTime date={passkey.lastUsedAt} inSentence />
+                {:else}
+                  never
+                {/if}
               </span>
             </span>
           </div>
