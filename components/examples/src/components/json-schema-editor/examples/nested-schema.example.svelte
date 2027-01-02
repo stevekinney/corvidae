@@ -5,7 +5,7 @@
 </script>
 
 <script lang="ts">
-  import { SchemaView } from '@lostgradient/cinder';
+  import { JsonSchemaEditor } from '@lostgradient/cinder';
 
   const refundInput = {
     $schema: 'https://json-schema.org/draft/2020-12/schema',
@@ -26,4 +26,4 @@
   };
 </script>
 
-<SchemaView schema={refundInput} label="Refund input" />
+<JsonSchemaEditor readonly schema={refundInput} label="Refund input" />

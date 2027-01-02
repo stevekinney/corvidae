@@ -30,9 +30,10 @@
   import Plus from '@lucide/svelte/icons/plus';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import { ArrowDown, ArrowUp } from '@lostgradient/foundation/components/icons/index.ts';
-  import { onDestroy, tick } from 'svelte';
+  import { getContext, onDestroy, tick } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
+  import RequiredMarker from '@lostgradient/foundation/_internal/required-marker.svelte';
   import Alert from '@lostgradient/alert/components/alert/alert.svelte';
   import Button from '@lostgradient/button/components/button/button.svelte';
   import Checkbox from '@lostgradient/checkbox/components/checkbox/checkbox.svelte';
@@ -40,6 +41,7 @@
   import { default as Badge } from '@lostgradient/badge/components/badge/index.ts';
   import { default as Collapsible } from '@lostgradient/collapsible/components/collapsible/index.ts';
   import { default as Dropdown } from '@lostgradient/dropdown/components/dropdown/index.ts';
+  import EmptyState from '@lostgradient/empty-state/components/empty-state/empty-state.svelte';
   import { default as Table } from '@lostgradient/table/components/table/index.ts';
   import Input from '@lostgradient/input/components/input/input.svelte';
   import PropertyEditor from './property-editor.svelte';
@@ -76,6 +78,17 @@
   let draftNames = $state<Record<string, string>>({});
   let renameError = $state<string | null>(null);
   let expanded = $state<Record<string, boolean>>({});
+  const selection = getContext<
+    | {
+        get: () => string | undefined;
+        set: (path: string | undefined) => void;
+        fieldsFirst: () => boolean;
+      }
+    | undefined
+  >('json-schema-editor-selection');
+  const readDefinitions = getContext<(() => { label: string; value: string }[]) | undefined>(
+    'json-schema-editor-definitions',
+  );
   let childValidationCounts = $state<Record<string, number>>({});
 
   const validationErrorCount = $derived(
@@ -152,6 +165,11 @@
     }
     renameError = null;
     rebaseEnumDrafts(oldKey, draft);
+    const oldPath = `${path}/${pointerSegment(oldKey)}`;
+    const selectedPath = selection?.get();
+    if (selectedPath === oldPath || selectedPath?.startsWith(`${oldPath}/`)) {
+      selection?.set(`${path}/${pointerSegment(draft)}${selectedPath.slice(oldPath.length)}`);
+    }
 
     // Object.fromEntries uses CreateDataPropertyOrThrow, which — unlike a plain
     // assignment loop — defines an own data property even when a key is
@@ -207,6 +225,10 @@
     delete draftNames[key];
     delete expanded[key];
     const propertyPrefix = `${path}/${pointerSegment(key)}`;
+    const selectedPath = selection?.get();
+    if (selectedPath === propertyPrefix || selectedPath?.startsWith(`${propertyPrefix}/`)) {
+      selection?.set(undefined);
+    }
     onEnumDraftsChange?.(
       Object.fromEntries(
         Object.entries(enumDrafts).filter(
@@ -237,7 +259,12 @@
   }
 
   function toggleExpanded(key: string, isOpen: boolean): void {
-    expanded[key] = !isOpen;
+    if (selection) {
+      const rowPath = `${path}/${pointerSegment(key)}`;
+      selection.set(selection.get() === rowPath ? undefined : rowPath);
+      return;
+    }
+    expanded = isOpen ? {} : { [key]: true };
     if (isOpen) setChildValidationErrorCount(key, 0);
   }
 
@@ -286,7 +313,8 @@
     if (readonly) return;
     const key = uniqueNewKey();
     onValueChange({ ...properties, [key]: { type: 'string' } }, required);
-    expanded[key] = true;
+    if (selection) selection.set(`${path}/${pointerSegment(key)}`);
+    else expanded = { [key]: true };
   }
 
   /** A JSON Schema type in the words a person reads in the Type column: "Text", "Date", "Number". */
@@ -315,6 +343,10 @@
 
   function summariseType(schema: JsonSchemaValue): string {
     if (typeof schema === 'boolean') return schema ? 'Any value' : 'No value';
+    if (schema.$ref !== undefined) {
+      const definition = readDefinitions?.().find((option) => option.value === schema.$ref);
+      return definition ? `→ ${definition.label}` : 'Reference';
+    }
     const t = schema.type;
     if (t === undefined && Array.isArray(schema.enum)) return 'Choice';
     const format = typeof schema.format === 'string' ? schema.format : undefined;
@@ -371,7 +403,7 @@
 
 <div class="cinder-jse-property-list">
   {#if propertyNames.length === 0}
-    <p class="cinder-jse-property-list__empty">No properties yet.</p>
+    <EmptyState title="No properties yet." />
   {:else}
     <Table
       frameless
@@ -402,7 +434,12 @@
       <Table.Body>
         {#each propertyNames as key, index (key)}
           {const isRequired = $derived(required.includes(key))}
-          {const isOpen = $derived(expanded[key] === true)}
+          {const rowPath = $derived(`${path}/${pointerSegment(key)}`)}
+          {const selected = $derived(selection?.get())}
+          {const isSelected = $derived(selection ? selected === rowPath : expanded[key] === true)}
+          {const isOpen = $derived(
+            isSelected || (selected?.startsWith(`${rowPath}/properties/`) ?? false),
+          )}
           {const childValidationErrorCount = $derived(
             Math.max(childValidationCounts[key] ?? 0, retainedDraftCount(key)),
           )}
@@ -425,7 +462,7 @@
                 {@attach propertyTrigger(key)}
                 type="button"
                 class="cinder-jse-property-row__trigger"
-                aria-label={`${isOpen ? 'Collapse' : 'Expand'} ${key} property${childValidationErrorCount > 0 ? `, ${childValidationErrorCount} validation ${childValidationErrorCount === 1 ? 'error' : 'errors'}` : ''}`}
+                aria-label={`${isSelected ? 'Collapse' : isOpen ? 'Edit' : 'Expand'} ${key} property${childValidationErrorCount > 0 ? `, ${childValidationErrorCount} validation ${childValidationErrorCount === 1 ? 'error' : 'errors'}` : ''}`}
                 aria-expanded={isOpen}
                 aria-controls={isOpen ? panelId : undefined}
                 onclick={() => toggleExpanded(key, isOpen)}
@@ -466,82 +503,89 @@
             </Table.Cell>
             <!-- Whether the field is required is its own column, under its own heading (row 65s). -->
             <Table.Cell class="cinder-jse-property-row__required">
-              <Checkbox
-                checked={isRequired}
-                disabled={readonly}
-                aria-label={key}
-                onCheckedChange={(next) => setRequired(key, next)}
-              />
+              {#if selection?.fieldsFirst()}
+                {#if isRequired}<span role="img" aria-label="Required"><RequiredMarker /></span
+                  >{/if}
+              {:else}
+                <Checkbox
+                  checked={isRequired}
+                  disabled={readonly}
+                  aria-label={key}
+                  onCheckedChange={(next) => setRequired(key, next)}
+                />
+              {/if}
             </Table.Cell>
             <Table.Cell class="cinder-jse-property-row__actions">
-              <!-- A row keeps its own actions inside its box: wide, the icon buttons a sortable
+              {#if !selection?.fieldsFirst() || isSelected}
+                <!-- A row keeps its own actions inside its box: wide, the icon buttons a sortable
                    list's rows use (arrows to move, a trash can to delete); in a narrow container
                    one icon menu that holds them (row 65s). The table never scrolls sideways to
                    reach them. -->
-              <span class="cinder-jse-property-row__inline-actions">
-                <Button
-                  iconOnly
-                  variant="secondary"
-                  size="sm"
-                  disabled={readonly || !canMoveProperty(index, -1)}
-                  aria-label={`Move ${key} up`}
-                  onclick={() => moveProperty(key, -1, index)}
-                >
-                  <ArrowUp aria-hidden="true" />
-                </Button>
-                <Button
-                  iconOnly
-                  variant="secondary"
-                  size="sm"
-                  disabled={readonly || !canMoveProperty(index, 1)}
-                  aria-label={`Move ${key} down`}
-                  onclick={() => moveProperty(key, 1, index)}
-                >
-                  <ArrowDown aria-hidden="true" />
-                </Button>
-                <Button
-                  iconOnly
-                  variant="ghost-danger"
-                  size="sm"
-                  disabled={readonly}
-                  aria-label={`Delete ${key}`}
-                  onclick={() => deleteProperty(key, index)}
-                >
-                  <Trash2 aria-hidden="true" />
-                </Button>
-              </span>
-              <span class="cinder-jse-property-row__menu">
-                <Dropdown id={`${idPrefix}-${key}-actions`} placement="bottom-end">
-                  <Dropdown.Trigger caretVisible={false} variant="ghost" size="sm">
-                    <Ellipsis aria-hidden="true" size={16} />
-                    <span class="cinder-sr-only">{`Actions for ${key}`}</span>
-                  </Dropdown.Trigger>
-                  <Dropdown.Menu>
-                    <Dropdown.Item
-                      disabled={readonly || !canMoveProperty(index, -1)}
-                      onclick={() => moveProperty(key, -1, index)}
-                    >
-                      <ArrowUp aria-hidden="true" size={14} />
-                      Move up
-                    </Dropdown.Item>
-                    <Dropdown.Item
-                      disabled={readonly || !canMoveProperty(index, 1)}
-                      onclick={() => moveProperty(key, 1, index)}
-                    >
-                      <ArrowDown aria-hidden="true" size={14} />
-                      Move down
-                    </Dropdown.Item>
-                    <Dropdown.Item
-                      variant="danger"
-                      disabled={readonly}
-                      onclick={() => deleteProperty(key, index)}
-                    >
-                      <Trash2 aria-hidden="true" size={14} />
-                      Delete
-                    </Dropdown.Item>
-                  </Dropdown.Menu>
-                </Dropdown>
-              </span>
+                <span class="cinder-jse-property-row__inline-actions">
+                  <Button
+                    iconOnly
+                    variant="secondary"
+                    size="sm"
+                    disabled={readonly || !canMoveProperty(index, -1)}
+                    aria-label={`Move ${key} up`}
+                    onclick={() => moveProperty(key, -1, index)}
+                  >
+                    <ArrowUp aria-hidden="true" />
+                  </Button>
+                  <Button
+                    iconOnly
+                    variant="secondary"
+                    size="sm"
+                    disabled={readonly || !canMoveProperty(index, 1)}
+                    aria-label={`Move ${key} down`}
+                    onclick={() => moveProperty(key, 1, index)}
+                  >
+                    <ArrowDown aria-hidden="true" />
+                  </Button>
+                  <Button
+                    iconOnly
+                    variant="ghost-danger"
+                    size="sm"
+                    disabled={readonly}
+                    aria-label={`Delete ${key}`}
+                    onclick={() => deleteProperty(key, index)}
+                  >
+                    <Trash2 aria-hidden="true" />
+                  </Button>
+                </span>
+                <span class="cinder-jse-property-row__menu">
+                  <Dropdown id={`${idPrefix}-${key}-actions`} placement="bottom-end">
+                    <Dropdown.Trigger caretVisible={false} variant="ghost" size="sm">
+                      <Ellipsis aria-hidden="true" size={16} />
+                      <span class="cinder-sr-only">{`Actions for ${key}`}</span>
+                    </Dropdown.Trigger>
+                    <Dropdown.Menu>
+                      <Dropdown.Item
+                        disabled={readonly || !canMoveProperty(index, -1)}
+                        onclick={() => moveProperty(key, -1, index)}
+                      >
+                        <ArrowUp aria-hidden="true" size={14} />
+                        Move up
+                      </Dropdown.Item>
+                      <Dropdown.Item
+                        disabled={readonly || !canMoveProperty(index, 1)}
+                        onclick={() => moveProperty(key, 1, index)}
+                      >
+                        <ArrowDown aria-hidden="true" size={14} />
+                        Move down
+                      </Dropdown.Item>
+                      <Dropdown.Item
+                        variant="danger"
+                        disabled={readonly}
+                        onclick={() => deleteProperty(key, index)}
+                      >
+                        <Trash2 aria-hidden="true" size={14} />
+                        Delete
+                      </Dropdown.Item>
+                    </Dropdown.Menu>
+                  </Dropdown>
+                </span>
+              {/if}
             </Table.Cell>
           </Table.Row>
 
@@ -553,21 +597,31 @@
                 class="cinder-jse-property-row__detail-cell"
                 style={`--cinder-jse-property-depth: ${depth}`}
               >
-                <Input
-                  id={`${idPrefix}-${key}-name`}
-                  label="Name"
-                  value={getDraftName(key)}
-                  disabled={readonly}
-                  variant="code"
-                  oninput={(event: Event) =>
-                    (draftNames[key] = (event.target as HTMLInputElement).value)}
-                  onblur={() => commitRename(key)}
-                />
+                {#if isSelected}<Input
+                    id={`${idPrefix}-${key}-name`}
+                    label="Name"
+                    value={getDraftName(key)}
+                    disabled={readonly}
+                    variant="code"
+                    oninput={(event: Event) =>
+                      (draftNames[key] = (event.target as HTMLInputElement).value)}
+                    onblur={() => commitRename(key)}
+                  />
+                  {#if selection?.fieldsFirst()}
+                    <Checkbox
+                      checked={isRequired}
+                      label="Required"
+                      onCheckedChange={(next) => setRequired(key, next)}
+                    />
+                  {/if}
+                {/if}
                 <PropertyEditor
                   idPrefix={`${idPrefix}-${key}-schema`}
                   path={`${path}/${pointerSegment(key)}`}
                   depth={depth + 1}
                   propertyKey={key}
+                  childrenOnly={!isSelected}
+                  forceExpanded
                   {readonly}
                   {enumDrafts}
                   {historyRevision}

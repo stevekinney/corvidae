@@ -5,7 +5,11 @@
 </script>
 
 <script lang="ts">
-  import { SchemaView } from '@lostgradient/cinder';
+  import { JsonSchemaEditor } from '@lostgradient/cinder';
 </script>
 
-<SchemaView schema={{ type: 'object', properties: {} }} label="Workflow without input" />
+<JsonSchemaEditor
+  readonly
+  schema={{ type: 'object', properties: {} }}
+  label="Workflow without input"
+/>

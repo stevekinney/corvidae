@@ -46,7 +46,7 @@
     PersonCard,
     PricingComparison,
     RingChart,
-    SchemaView,
+    JsonSchemaEditor,
     Section,
     SettingRow,
     StackedListItem,
@@ -212,7 +212,7 @@
 {/snippet}
 {#snippet reviewEditor()}<ReviewEditor id="sizes-review" value="Words" />{/snippet}
 {#snippet ringChart()}<RingChart label="Progress" series={chart} />{/snippet}
-{#snippet schemaView()}<SchemaView schema={{ type: 'string' }} />{/snippet}
+{#snippet schemaView()}<JsonSchemaEditor readonly schema={{ type: 'string' }} />{/snippet}
 {#snippet sectionDisplay()}<Section title="Title" size="display">Body</Section>{/snippet}
 {#snippet settingRow()}
   <SettingRow id="sizes-setting" label="Sync">

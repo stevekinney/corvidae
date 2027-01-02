@@ -1,3 +1,4 @@
+import type { HTMLAttributes } from 'svelte/elements';
 import type {
   JsonSchemaEditorChangeEvent,
   JsonSchemaEditorRevertEvent,
@@ -94,9 +95,30 @@ type UncontrolledJsonSchemaEditorProps = {
 };
 
 /** Props for the JsonSchemaEditor component. */
-export type JsonSchemaEditorProps = JsonSchemaEditorCommonProps &
+export type JsonSchemaEditorEditableProps = JsonSchemaEditorCommonProps &
   (
     | ControlledJsonSchemaEditorProps
     | SchemaSeededJsonSchemaEditorProps
     | UncontrolledJsonSchemaEditorProps
   );
+
+/** Read-only projection of a schema without editing controls or validation. */
+export type JsonSchemaEditorReadonlyProps = Omit<
+  HTMLAttributes<HTMLElement>,
+  'class' | 'children'
+> & {
+  readonly: true;
+  schema: unknown;
+  id?: string;
+  label?: string;
+  maxDepth?: number;
+  rawLabel?: string;
+  layout?: 'table' | 'rows';
+  raw?: 'collapsed' | 'beside' | 'none';
+  emptyLabel?: string;
+  caption?: string;
+  class?: string;
+  view?: never;
+};
+
+export type JsonSchemaEditorProps = JsonSchemaEditorEditableProps | JsonSchemaEditorReadonlyProps;

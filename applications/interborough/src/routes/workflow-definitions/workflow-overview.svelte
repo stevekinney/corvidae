@@ -14,7 +14,7 @@
     CodeBlock,
     DisclosureTrigger,
     EmptyState,
-    SchemaView,
+    JsonSchemaEditor,
     SectionHeading,
   } from '@lostgradient/cinder';
 
@@ -116,7 +116,8 @@
           >
         {/snippet}
       </SectionHeading>
-      <SchemaView
+      <JsonSchemaEditor
+        readonly
         {schema}
         {label}
         raw="none"

@@ -5,7 +5,7 @@
 </script>
 
 <script lang="ts">
-  import { SchemaView } from '@lostgradient/cinder';
+  import { JsonSchemaEditor } from '@lostgradient/cinder';
 
   const longValuesSchema = {
     type: 'object',
@@ -24,7 +24,7 @@
 </script>
 
 <div class="schema-view-long-values">
-  <SchemaView schema={longValuesSchema} label="Order notes" />
+  <JsonSchemaEditor readonly schema={longValuesSchema} label="Order notes" />
 </div>
 
 <style>

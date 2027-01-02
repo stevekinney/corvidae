@@ -226,7 +226,6 @@
     "@lostgradient/run-step-timeline": "workspace:*",
     "@lostgradient/schedule-builder": "workspace:*",
     "@lostgradient/schema-form": "workspace:*",
-    "@lostgradient/schema-view": "workspace:*",
     "@lostgradient/scroll-area": "workspace:*",
     "@lostgradient/search-field": "workspace:*",
     "@lostgradient/secret-value-field": "workspace:*",

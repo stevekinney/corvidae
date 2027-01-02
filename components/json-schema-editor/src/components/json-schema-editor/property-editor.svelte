@@ -10,6 +10,9 @@
     depth?: number;
     /** The property key this editor renders, when nested under a PropertyList row. Threaded to a nested PropertyList so it can label its table. */
     propertyKey?: string | undefined;
+    hideProperties?: boolean;
+    childrenOnly?: boolean;
+    forceExpanded?: boolean;
     readonly?: boolean;
     enumDrafts?: Record<string, Record<number, EnumDraft>>;
     historyRevision?: number;
@@ -30,12 +33,13 @@
 
 <script lang="ts">
   import Plus from '@lucide/svelte/icons/plus';
-  import { onDestroy } from 'svelte';
+  import { getContext, onDestroy } from 'svelte';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import Alert from '@lostgradient/alert/components/alert/alert.svelte';
   import Badge from '@lostgradient/badge/components/badge/badge.svelte';
   import Button from '@lostgradient/button/components/button/button.svelte';
   import Checkbox from '@lostgradient/checkbox/components/checkbox/checkbox.svelte';
+  import Combobox from '@lostgradient/combobox/components/combobox/combobox.svelte';
   import { default as Collapsible } from '@lostgradient/collapsible/components/collapsible/index.ts';
   import { default as Select } from '@lostgradient/select/components/select/index.ts';
   import Input from '@lostgradient/input/components/input/input.svelte';
@@ -66,6 +70,9 @@
     path,
     depth = 0,
     propertyKey,
+    hideProperties = false,
+    childrenOnly = false,
+    forceExpanded = false,
     readonly = false,
     enumDrafts = {},
     historyRevision = 0,
@@ -83,6 +90,10 @@
     if (typeof value === 'boolean') return {};
     return value;
   });
+  const readDefinitions = getContext<(() => { label: string; value: string }[]) | undefined>(
+    'json-schema-editor-definitions',
+  );
+  const referenceOptions = $derived(readDefinitions?.() ?? []);
 
   // Preserve original `type` representation: scalar vs single-element array.
   const originalTypeRepresentation = $derived<'scalar' | 'array' | 'absent'>(
@@ -170,7 +181,10 @@
   const showNumberConstraints = $derived(
     selectedTypes.includes('number') || selectedTypes.includes('integer'),
   );
-  const showObjectConstraints = $derived(selectedTypes.includes('object'));
+  const showObjectConstraints = $derived(
+    selectedTypes.includes('object') ||
+      (selectedTypes.length === 0 && objectValue.properties !== undefined),
+  );
   const showArrayConstraints = $derived(selectedTypes.includes('array'));
 
   // ===== Recursion guard =====
@@ -178,7 +192,7 @@
   // Keep the root expanded; child nodes start collapsed at depth >= DEFAULT_COLLAPSE_DEPTH.
   let userExpanded = $state(false);
   const collapsedByDefault = $derived(depth >= DEFAULT_COLLAPSE_DEPTH);
-  const collapsed = $derived(collapsedByDefault && !userExpanded);
+  const collapsed = $derived(collapsedByDefault && !userExpanded && !forceExpanded);
 
   function summaryLine(): string {
     if (typeof value === 'boolean')
@@ -291,6 +305,7 @@
   // single-select value — those states, and the deliberate opt-in to edit
   // them, fall back to the existing PRIMITIVE_TYPES checkbox row below.
   const typeSelectValue = $derived.by<string>(() => {
+    if (objectValue.$ref !== undefined) return 'reference';
     if (hasEnum) return 'enum';
     if (selectedTypes.length > 1 || selectedTypes.includes('null')) return 'multiple';
     return isAnyType ? 'any' : selectedTypes[0]!;
@@ -307,6 +322,7 @@
     { value: 'enum', label: 'enum' },
     { value: 'object', label: 'object' },
     { value: 'array', label: 'array' },
+    { value: 'reference', label: 'Reference' },
     { value: 'multiple', label: 'Multiple types' },
   ];
 
@@ -324,6 +340,33 @@
 
   function setTypeFromSelect(next: string) {
     if (readonly || next === typeSelectValue) return;
+    if (next === 'reference') {
+      patch({ $ref: '' }, { label: 'add reference' });
+      return;
+    }
+    if (objectValue.$ref !== undefined) {
+      const type =
+        next === 'any' || next === 'enum'
+          ? objectValue.type
+          : next === 'multiple'
+            ? selectedTypes.length > 1 || selectedTypes.includes('null')
+              ? objectValue.type
+              : ([selectedTypes[0] ?? 'string', 'null'] as JsonSchemaTypeName[])
+            : (next as JsonSchemaTypeName);
+      const edits: Partial<JsonSchemaObject> = {
+        $ref: undefined,
+        type: next === 'any' ? undefined : type,
+      };
+      if (next === 'enum' && !hasEnum) edits.enum = [''];
+      if (next !== 'enum' && hasEnum) {
+        edits.enum = undefined;
+        if (enumSource === 'oneOf') edits.oneOf = undefined;
+        const { [`${path}/enum`]: _removedDraft, ...remainingDrafts } = enumDrafts;
+        onEnumDraftsChange?.(remainingDrafts);
+      }
+      patch(edits, { label: 'change type' });
+      return;
+    }
     if (next === 'multiple') {
       if (hasEnum) setEnum(false);
       // `type` is already multi-type or `null` (it just wasn't visible behind
@@ -451,98 +494,101 @@
         Convert to object schema
       </Button>
     </div>
-  {:else if collapsed}
+  {:else if collapsed && !childrenOnly}
     <button type="button" class="cinder-jse-collapsed" onclick={() => (userExpanded = true)}>
       <span class="cinder-jse-collapsed__summary">{summaryLine()}</span>
       <span class="cinder-jse-collapsed__hint">Expand</span>
     </button>
   {:else}
-    {#if depth > 0 && collapsedByDefault}
-      <div class="cinder-jse-section-header">
-        <Button variant="ghost" size="sm" onclick={() => (userExpanded = false)}>Collapse</Button>
-      </div>
-    {/if}
-
-    <!-- Common (Title + Description) leads at the top of every node — no section header. -->
-    <div class="cinder-jse-section cinder-jse-section--lead">
-      <Input
-        id={`${idPrefix}-title`}
-        label="Title"
-        value={objectValue.title ?? ''}
-        disabled={readonly}
-        oninput={(event: Event) =>
-          patch(
-            { title: (event.target as HTMLInputElement).value || undefined },
-            { coalesceKey: `title:${path}`, label: 'edit title' },
-          )}
-      />
-      <Input
-        id={`${idPrefix}-description`}
-        label="Description"
-        value={objectValue.description ?? ''}
-        disabled={readonly}
-        oninput={(event: Event) =>
-          patch(
-            { description: (event.target as HTMLInputElement).value || undefined },
-            { coalesceKey: `description:${path}`, label: 'edit description' },
-          )}
-      />
-    </div>
-
-    <!-- Type section -->
-    <div class="cinder-jse-section">
-      <h4 class="cinder-jse-section__title">Type</h4>
-      <Select
-        id={`${idPrefix}-type-select`}
-        label={`${propertyKey ?? 'Value'} type`}
-        labelVisible={false}
-        value={typeSelectValue}
-        options={typeSelectOptionsWithCurrent}
-        disabled={readonly}
-        onchange={(event: Event) => setTypeFromSelect((event.target as HTMLSelectElement).value)}
-      />
-      {#if showTypeCheckboxes}
-        <div class="cinder-jse-type-row">
-          <Checkbox
-            id={`${idPrefix}-type-any`}
-            checked={isAnyType}
-            label="Any"
-            disabled={readonly}
-            onchange={(event: Event) => setAny((event.target as HTMLInputElement).checked)}
-          />
-          {#each PRIMITIVE_TYPES as primitive (primitive)}
-            <Checkbox
-              id={`${idPrefix}-type-${primitive}`}
-              checked={selectedTypes.includes(primitive)}
-              label={primitive}
-              disabled={readonly}
-              onchange={(event: Event) =>
-                toggleType(primitive, (event.target as HTMLInputElement).checked)}
-            />
-          {/each}
+    {#if !childrenOnly}
+      {#if depth > 0 && collapsedByDefault && !forceExpanded}
+        <div class="cinder-jse-section-header">
+          <Button variant="ghost" size="sm" onclick={() => (userExpanded = false)}>Collapse</Button>
         </div>
       {/if}
-    </div>
 
-    {#if hasEnum}
-      <div class="cinder-jse-section">
-        <EnumEditor
-          idPrefix={`${idPrefix}-enum`}
-          path={`${path}/enum`}
-          values={enumValues}
-          descriptions={enumDescriptions}
-          drafts={enumDrafts[`${path}/enum`] ?? {}}
-          {historyRevision}
-          {readonly}
-          onvalidationErrorcount={(count) => setChildValidationErrorCount('enum', count)}
-          onDraftsChange={(next) => onEnumDraftsChange?.({ ...enumDrafts, [`${path}/enum`]: next })}
-          onValuesChange={setEnumEntries}
+      <!-- Common (Title + Description) leads at the top of every node — no section header. -->
+      <div class="cinder-jse-section cinder-jse-section--lead">
+        <Input
+          id={`${idPrefix}-title`}
+          label="Title"
+          value={objectValue.title ?? ''}
+          disabled={readonly}
+          oninput={(event: Event) =>
+            patch(
+              { title: (event.target as HTMLInputElement).value || undefined },
+              { coalesceKey: `title:${path}`, label: 'edit title' },
+            )}
+        />
+        <Input
+          id={`${idPrefix}-description`}
+          label="Description"
+          value={objectValue.description ?? ''}
+          disabled={readonly}
+          oninput={(event: Event) =>
+            patch(
+              { description: (event.target as HTMLInputElement).value || undefined },
+              { coalesceKey: `description:${path}`, label: 'edit description' },
+            )}
         />
       </div>
+
+      <!-- Type section -->
+      <div class="cinder-jse-section">
+        <h4 class="cinder-jse-section__title">Type</h4>
+        <Select
+          id={`${idPrefix}-type-select`}
+          label={`${propertyKey ?? 'Value'} type`}
+          labelVisible={false}
+          value={typeSelectValue}
+          options={typeSelectOptionsWithCurrent}
+          disabled={readonly}
+          onchange={(event: Event) => setTypeFromSelect((event.target as HTMLSelectElement).value)}
+        />
+        {#if showTypeCheckboxes}
+          <div class="cinder-jse-type-row">
+            <Checkbox
+              id={`${idPrefix}-type-any`}
+              checked={isAnyType}
+              label="Any"
+              disabled={readonly}
+              onchange={(event: Event) => setAny((event.target as HTMLInputElement).checked)}
+            />
+            {#each PRIMITIVE_TYPES as primitive (primitive)}
+              <Checkbox
+                id={`${idPrefix}-type-${primitive}`}
+                checked={selectedTypes.includes(primitive)}
+                label={primitive}
+                disabled={readonly}
+                onchange={(event: Event) =>
+                  toggleType(primitive, (event.target as HTMLInputElement).checked)}
+              />
+            {/each}
+          </div>
+        {/if}
+      </div>
+
+      {#if hasEnum}
+        <div class="cinder-jse-section">
+          <EnumEditor
+            idPrefix={`${idPrefix}-enum`}
+            path={`${path}/enum`}
+            values={enumValues}
+            descriptions={enumDescriptions}
+            drafts={enumDrafts[`${path}/enum`] ?? {}}
+            {historyRevision}
+            {readonly}
+            onvalidationErrorcount={(count) => setChildValidationErrorCount('enum', count)}
+            onDraftsChange={(next) =>
+              onEnumDraftsChange?.({ ...enumDrafts, [`${path}/enum`]: next })}
+            onValuesChange={setEnumEntries}
+          />
+        </div>
+      {/if}
     {/if}
 
     <!-- Object constraints (properties + required) — comes early because it's the heaviest. -->
-    {#if showObjectConstraints}
+    {#if showObjectConstraints && !hideProperties}
       <div class="cinder-jse-section">
         <h4 class="cinder-jse-section__title">Properties</h4>
         <PropertyList
@@ -562,135 +608,138 @@
       </div>
     {/if}
 
-    <!-- Array items -->
-    {#if showArrayConstraints}
-      <div class="cinder-jse-section">
-        <h4 class="cinder-jse-section__title">Array items</h4>
-        <PropertyEditor
-          idPrefix={`${idPrefix}-items`}
-          path={`${path}/items`}
-          depth={depth + 1}
-          propertyKey="items"
-          {readonly}
-          {enumDrafts}
-          {historyRevision}
-          value={objectValue.items ?? {}}
-          onvalidationErrorcount={(count) => setChildValidationErrorCount('items', count)}
-          {onEnumDraftsChange}
-          onValueChange={(next) => setItems(next)}
-        />
-      </div>
-    {/if}
+    {#if !childrenOnly}
+      <!-- Array items -->
+      {#if showArrayConstraints}
+        <div class="cinder-jse-section">
+          <h4 class="cinder-jse-section__title">Array items</h4>
+          <PropertyEditor
+            idPrefix={`${idPrefix}-items`}
+            path={`${path}/items`}
+            depth={depth + 1}
+            propertyKey="items"
+            {readonly}
+            {enumDrafts}
+            {historyRevision}
+            value={objectValue.items ?? {}}
+            onvalidationErrorcount={(count) => setChildValidationErrorCount('items', count)}
+            {onEnumDraftsChange}
+            onValueChange={(next) => setItems(next)}
+          />
+        </div>
+      {/if}
 
-    <PropertyEditorConstraints
-      {idPrefix}
-      value={objectValue}
-      {path}
-      {readonly}
-      showString={showStringConstraints}
-      showNumber={showNumberConstraints}
-      onPatch={patch}
-    />
+      <PropertyEditorConstraints
+        {idPrefix}
+        value={objectValue}
+        {path}
+        {readonly}
+        showString={showStringConstraints}
+        showNumber={showNumberConstraints}
+        onPatch={patch}
+      />
 
-    <!-- Composition (only when present). A oneOf standing in for a described
+      <!-- Composition (only when present). A oneOf standing in for a described
          enum (enumSource === 'oneOf') is rendered by the enum table above
          instead — showing it here too would double-render every value as
          both an enum row and a full recursive branch editor. -->
-    {#each ['allOf', 'anyOf', 'oneOf'] as const as keyword (keyword)}
-      {#if Array.isArray(objectValue[keyword]) && !(keyword === 'oneOf' && enumSource === 'oneOf')}
-        <Collapsible
-          lazy
-          class="cinder-jse-section cinder-jse-section--collapsible"
-          variant="flat"
-          trigger={keyword}
-          open
-        >
-          <div class="cinder-jse-section__body">
-            {#each objectValue[keyword] as branch, branchIndex (compositionBranchKeys[keyword][branchIndex])}
-              {const branchKey = $derived(compositionBranchKeys[keyword][branchIndex])}
-              <PropertyEditor
-                idPrefix={`${idPrefix}-${keyword}-${branchIndex}`}
-                path={`${path}/${keyword}/${branchIndex}`}
-                depth={depth + 1}
-                {readonly}
-                {enumDrafts}
-                {historyRevision}
-                value={branch}
-                onvalidationErrorcount={(count) =>
-                  setChildValidationErrorCount(`${keyword}:${branchKey}`, count)}
-                {onEnumDraftsChange}
-                onValueChange={(next) => {
-                  const list = [...objectValue[keyword]!];
-                  list[branchIndex] = next;
-                  patchComposition(keyword, list);
-                }}
-              />
+      {#each ['allOf', 'anyOf', 'oneOf'] as const as keyword (keyword)}
+        {#if Array.isArray(objectValue[keyword]) && !(keyword === 'oneOf' && enumSource === 'oneOf')}
+          <Collapsible
+            lazy
+            class="cinder-jse-section cinder-jse-section--collapsible"
+            variant="flat"
+            trigger={keyword}
+            open
+          >
+            <div class="cinder-jse-section__body">
+              {#each objectValue[keyword] as branch, branchIndex (compositionBranchKeys[keyword][branchIndex])}
+                {const branchKey = $derived(compositionBranchKeys[keyword][branchIndex])}
+                <PropertyEditor
+                  idPrefix={`${idPrefix}-${keyword}-${branchIndex}`}
+                  path={`${path}/${keyword}/${branchIndex}`}
+                  depth={depth + 1}
+                  {readonly}
+                  {enumDrafts}
+                  {historyRevision}
+                  value={branch}
+                  onvalidationErrorcount={(count) =>
+                    setChildValidationErrorCount(`${keyword}:${branchKey}`, count)}
+                  {onEnumDraftsChange}
+                  onValueChange={(next) => {
+                    const list = [...objectValue[keyword]!];
+                    list[branchIndex] = next;
+                    patchComposition(keyword, list);
+                  }}
+                />
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  disabled={readonly}
+                  onclick={() => removeCompositionBranch(keyword, branchIndex)}
+                >
+                  Remove branch
+                </Button>
+              {/each}
               <Button
-                variant="ghost"
-                size="xs"
+                variant="secondary"
+                size="sm"
                 disabled={readonly}
-                onclick={() => removeCompositionBranch(keyword, branchIndex)}
+                onclick={() => addCompositionBranch(keyword)}
               >
-                Remove branch
+                Add {keyword} branch
               </Button>
-            {/each}
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={readonly}
-              onclick={() => addCompositionBranch(keyword)}
-            >
-              Add {keyword} branch
-            </Button>
-          </div>
-        </Collapsible>
+            </div>
+          </Collapsible>
+        {/if}
+      {/each}
+
+      <!-- $ref — visible only when set; otherwise an inline trigger to add one. -->
+      {#if objectValue.$ref !== undefined}
+        <div class="cinder-jse-section">
+          <h4 class="cinder-jse-section__title">$ref</h4>
+          <Combobox
+            id={`${idPrefix}-ref`}
+            label="Reference"
+            value={objectValue.$ref}
+            options={referenceOptions}
+            customValueAllowed
+            filter={(option, query) =>
+              `${option.label} ${option.value}`
+                .toLocaleLowerCase()
+                .includes(query.toLocaleLowerCase())}
+            disabled={readonly}
+            onValueChange={(next) => patch({ $ref: next }, { label: 'edit reference' })}
+          />
+          <Button
+            variant="ghost"
+            size="xs"
+            disabled={readonly}
+            onclick={() => patch({ $ref: undefined }, { label: 'remove $ref' })}
+          >
+            Remove $ref
+          </Button>
+        </div>
+      {:else if !readonly}
+        <div class="cinder-jse-advanced-row">
+          <!-- The same size and shape as every other "Add a …" button on the page. -->
+          <Button
+            variant="secondary"
+            size="sm"
+            onclick={() => patch({ $ref: '' }, { label: 'add $ref' })}
+          >
+            {#snippet leadingIcon()}<Plus aria-hidden="true" />{/snippet}
+            Add $ref
+          </Button>
+        </div>
       {/if}
-    {/each}
 
-    <!-- $ref — visible only when set; otherwise an inline trigger to add one. -->
-    {#if objectValue.$ref !== undefined}
-      <div class="cinder-jse-section">
-        <h4 class="cinder-jse-section__title">$ref</h4>
-        <Input
-          id={`${idPrefix}-ref`}
-          label="$ref URI"
-          value={objectValue.$ref}
-          disabled={readonly}
-          variant="code"
-          oninput={(event: Event) =>
-            patch(
-              { $ref: (event.target as HTMLInputElement).value || undefined },
-              { coalesceKey: `$ref:${path}`, label: 'edit $ref' },
-            )}
-        />
-        <Button
-          variant="ghost"
-          size="xs"
-          disabled={readonly}
-          onclick={() => patch({ $ref: undefined }, { label: 'remove $ref' })}
-        >
-          Remove $ref
-        </Button>
-      </div>
-    {:else if !readonly}
-      <div class="cinder-jse-advanced-row">
-        <!-- The same size and shape as every other "Add a …" button on the page. -->
-        <Button
-          variant="secondary"
-          size="sm"
-          onclick={() => patch({ $ref: '' }, { label: 'add $ref' })}
-        >
-          {#snippet leadingIcon()}<Plus aria-hidden="true" />{/snippet}
-          Add $ref
-        </Button>
-      </div>
-    {/if}
-
-    {#if preservedKeys.length > 0}
-      <div class="cinder-jse-advanced-row">
-        <Badge variant="info">+{preservedKeys.length} preserved</Badge>
-        <span>Preserved keywords: {preservedKeys.join(', ')}</span>
-      </div>
+      {#if preservedKeys.length > 0}
+        <div class="cinder-jse-advanced-row">
+          <Badge variant="info">+{preservedKeys.length} preserved</Badge>
+          <span>Preserved keywords: {preservedKeys.join(', ')}</span>
+        </div>
+      {/if}
     {/if}
   {/if}
 </div>

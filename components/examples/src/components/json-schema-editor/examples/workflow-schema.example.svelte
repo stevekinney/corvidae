@@ -5,7 +5,7 @@
 </script>
 
 <script lang="ts">
-  import { SchemaView } from '@lostgradient/cinder';
+  import { JsonSchemaEditor } from '@lostgradient/cinder';
 
   const workflowSchema = {
     $schema: 'https://json-schema.org/draft/2020-12/schema',
@@ -91,4 +91,4 @@
   };
 </script>
 
-<SchemaView schema={workflowSchema} label="Workflow file" />
+<JsonSchemaEditor readonly schema={workflowSchema} label="Workflow file" />

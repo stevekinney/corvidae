@@ -208,7 +208,6 @@
       "plan-summary",
       "restart-state",
       "run-step-timeline",
-      "schema-view",
       "segmented-control",
       "table",
       "tabs"
@@ -903,7 +902,6 @@
         "run-step-timeline",
         "schedule-builder",
         "schema-form",
-        "schema-view",
         "scroll-area",
         "search-field",
         "secret-value-field",
@@ -1805,12 +1803,14 @@
         "checkbox",
         "chip",
         "code-block",
+        "combobox",
         "collapsible",
         "copy-button",
         "dropdown",
         "empty-state",
         "foundation",
         "input",
+        "json-viewer",
         "select",
         "table",
         "tabs",
@@ -2277,13 +2277,6 @@
         "toggle",
         "tokens"
       ],
-      "modules": []
-    },
-    "schema-view": {
-      "kind": "family",
-      "layer": 5,
-      "components": ["schema-view"],
-      "dependencies": ["code-block", "collapsible", "foundation", "json-viewer"],
       "modules": []
     },
     "scroll-area": {

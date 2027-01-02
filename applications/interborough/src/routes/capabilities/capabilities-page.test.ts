@@ -1093,7 +1093,7 @@ describe('a skill’s page', () => {
     expect(section.hasAttribute('data-clamped')).toBe(false);
     // The raw file is a disclosure, last in the section.
     expect(detail.querySelector('[data-testid="skill-instructions-raw"]')).not.toBeNull();
-    // A flat disclosure, as SchemaView's is, not a bordered box inside the detail.
+    // A flat disclosure, like the schema's, not a bordered box inside the detail.
     expect(
       detail
         .querySelector('[data-testid="skill-instructions-raw"]')

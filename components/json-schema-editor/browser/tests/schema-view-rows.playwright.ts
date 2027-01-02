@@ -28,7 +28,9 @@ async function openAnatomy(
     theme,
   ] as const);
   const page = await context.newPage();
-  await page.goto(fixtureRoute('schema-view', { fixtureName: 'anatomy' }), { waitUntil: 'load' });
+  await page.goto(fixtureRoute('json-schema-editor', { fixtureName: 'anatomy' }), {
+    waitUntil: 'load',
+  });
   // The header row is hidden at phone width, where the columns restack; wait for a field row.
   await page
     .locator('.cinder-schema-view__row:not(.cinder-schema-view__row--header)')

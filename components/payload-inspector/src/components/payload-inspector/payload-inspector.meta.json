@@ -18,7 +18,7 @@
       "reason": "Needing search, filtering, or virtualization over large collections — compose a custom viewer."
     }
   ],
-  "related": ["json-viewer", "code-block", "copy-button", "schema-view"],
+  "related": ["json-viewer", "code-block", "copy-button", "json-schema-editor"],
   "exampleOrder": [
     "basic",
     "one-line-summary",

@@ -51,7 +51,7 @@
   "components/run-step-timeline/src/components/run-step-timeline/run-step-timeline-connectors.fixture.svelte": [
     "grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr))"
   ],
-  "components/schema-view/src/components/schema-view/schema-view-anatomy.fixture.svelte": [
+  "components/json-schema-editor/src/components/json-schema-editor/json-schema-editor-anatomy.fixture.svelte": [
     "max-inline-size: 56rem"
   ],
   "components/segmented-control/src/components/segmented-control/segmented-control.fixture.svelte": [

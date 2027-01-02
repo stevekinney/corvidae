@@ -231,7 +231,7 @@
 @import '@lostgradient/toggle/components/toggle/toggle.css';
 @import '@lostgradient/key-value-editor/components/key-value-editor/key-value-editor.css';
 @import '@lostgradient/schema-form/components/schema-form/schema-form.css';
-@import '@lostgradient/schema-view/components/schema-view/schema-view.css';
+@import '@lostgradient/json-schema-editor/components/json-schema-editor/schema-view.css';
 @import '@lostgradient/scroll-area/components/scroll-area/scroll-area.css';
 @import '@lostgradient/secret-value-field/components/secret-value-field/secret-value-field.css';
 @import '@lostgradient/section/components/section/section.css';

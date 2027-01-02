@@ -1263,9 +1263,6 @@ export type {
   SchemaFormVariant,
 } from '@lostgradient/schema-form/components/schema-form/index.ts';
 
-export { default as SchemaView } from '@lostgradient/schema-view/components/schema-view/index.ts';
-export type { SchemaViewProps } from '@lostgradient/schema-view/components/schema-view/index.ts';
-
 export { default as ScrollArea } from '@lostgradient/scroll-area/components/scroll-area/index.ts';
 export type {
   ScrollAreaDirection,

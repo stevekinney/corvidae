@@ -100,7 +100,7 @@
         {copy.truncated}
       </p>
     {/if}
-    <!-- Flat, as SchemaView's own disclosure is: not a box inside the detail's box. -->
+    <!-- Flat, as the schema's own disclosure is: not a box inside the detail's box. -->
     <Collapsible lazy variant="flat" trigger={copy.raw} data-testid="skill-instructions-raw">
       <pre
         class="ib-skill-instructions__raw"

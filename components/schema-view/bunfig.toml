@@ -1,8 +1,0 @@
-[loader]
-".md" = "text"
-
-[run]
-bun = true
-
-[test]
-preload = ["../../packages/component-tooling/scripts/preload.ts"]

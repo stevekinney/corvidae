@@ -205,7 +205,7 @@
   "../components/toggle/toggle.css",
   "../components/key-value-editor/key-value-editor.css",
   "../components/schema-form/schema-form.css",
-  "../components/schema-view/schema-view.css",
+  "../components/json-schema-editor/schema-view.css",
   "../components/scroll-area/scroll-area.css",
   "../components/secret-value-field/secret-value-field.css",
   "../components/section/section.css",

@@ -5,7 +5,7 @@
 </script>
 
 <script lang="ts">
-  import { SchemaView } from '@lostgradient/cinder';
+  import { JsonSchemaEditor } from '@lostgradient/cinder';
 
   const notifySchema = {
     type: 'object',
@@ -45,7 +45,8 @@
   };
 </script>
 
-<SchemaView
+<JsonSchemaEditor
+  readonly
   schema={notifySchema}
   label="Summary delivery"
   caption={'A branch\u2019s fields indent under their choice and read \u201cIf <choice>: <field>\u201d. Only the chosen branch\u2019s required dots apply.'}

@@ -33,10 +33,11 @@
 </script>
 
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { setContext, untrack } from 'svelte';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import { useAnnouncer } from '@lostgradient/foundation/utilities/use-announcer.svelte.ts';
   import Badge from '@lostgradient/badge/components/badge/badge.svelte';
+  import Collapsible from '@lostgradient/collapsible/components/collapsible/collapsible.svelte';
   import Tab from '@lostgradient/tabs/components/tab/tab.svelte';
   import TabList from '@lostgradient/tabs/components/tab-list/tab-list.svelte';
   import TabPanel from '@lostgradient/tabs/components/tab-panel/tab-panel.svelte';
@@ -47,7 +48,7 @@
   import FormView from './form-view.svelte';
   import { createEditorState } from './json-schema-editor-state.svelte.ts';
   import JsonSchemaToolbar from './json-schema-toolbar.svelte';
-  import type { JsonSchemaEditorProps } from './json-schema-editor.types.ts';
+  import type { JsonSchemaEditorEditableProps } from './json-schema-editor.types.ts';
   import { normaliseSchemaInput } from './json-schema-validator.ts';
   import JsonView from './json-view.svelte';
   import PropertyList from './property-list.svelte';
@@ -69,7 +70,7 @@
     onRevert,
     onValidate,
     class: className,
-  }: JsonSchemaEditorProps = $props();
+  }: JsonSchemaEditorEditableProps = $props();
 
   const announcer = useAnnouncer();
 
@@ -98,10 +99,33 @@
     return options;
   });
 
-  let localValidationErrorCount = $state(0);
+  let fieldsValidationErrorCount = $state(0);
+  let detailsValidationErrorCount = $state(0);
+  const localValidationErrorCount = $derived(
+    fieldsValidationErrorCount + detailsValidationErrorCount,
+  );
   let enumDrafts = $state<Record<string, Record<number, EnumDraft>>>({});
   let enumDraftHistoryRevision = $state(0);
   const editorState = createEditorState(stateOptions);
+  const definitions = $derived.by(() => {
+    const schema = editorState.committedSchema;
+    if (typeof schema !== 'object' || schema === null) return [];
+    return (['$defs', 'definitions'] as const).flatMap((keyword) => {
+      const entries = schema[keyword];
+      if (typeof entries !== 'object' || entries === null || Array.isArray(entries)) return [];
+      return Object.keys(entries).map((name) => ({
+        label: name,
+        value: `#/${keyword}/${encodeURIComponent(name.replaceAll('~', '~0').replaceAll('/', '~1'))}`,
+      }));
+    });
+  });
+  setContext('json-schema-editor-definitions', () => definitions);
+  let selectedField = $state<string | undefined>();
+  setContext('json-schema-editor-selection', {
+    get: () => selectedField,
+    set: (path: string | undefined) => (selectedField = path),
+    fieldsFirst: () => variant === 'document',
+  });
   const fieldsWithJson = $derived(variant === 'fields-with-json');
   const activeView = $derived(fieldsWithJson && view === 'diff' ? 'form' : view);
   const toolbarValidationErrorCount = $derived(view === 'form' ? localValidationErrorCount : 0);
@@ -115,7 +139,8 @@
     return typeof committed === 'object' &&
       committed !== null &&
       !Array.isArray(committed) &&
-      committed.type === 'object'
+      (committed.type === 'object' ||
+        (committed.type === undefined && committed.properties !== undefined))
       ? committed
       : undefined;
   });
@@ -441,7 +466,7 @@
     {enumDrafts}
     historyRevision={enumDraftHistoryRevision}
     requiredOnlyVisible={false}
-    onvalidationErrorcount={(count) => (localValidationErrorCount = count)}
+    onvalidationErrorcount={(count) => (fieldsValidationErrorCount = count)}
     onEnumDraftsChange={(next) => (enumDrafts = next)}
     onValueChange={(properties, required) => {
       const { required: _required, ...rest } = fieldsSchema;
@@ -456,6 +481,15 @@
 {#snippet renderFieldsTable()}
   {#if fieldsSchema !== undefined}
     {@render fieldsTable(fieldsSchema, editorState.readonly || editorState.jsonDraftIsDirty)}
+    {#if !fieldsWithJson}
+      <Collapsible lazy variant="flat" trigger={`Definitions (${definitions.length})`}>
+        <ul>
+          {#each definitions as definition (definition.value)}
+            <li>{definition.label} <code>{definition.value}</code></li>
+          {/each}
+        </ul>
+      </Collapsible>
+    {/if}
   {/if}
 {/snippet}
 
@@ -493,7 +527,7 @@
 
     <Tabs bind:value={() => activeView, (next) => (view = next as JsonSchemaEditorView)}>
       <TabList label={editorLabel === undefined ? 'Editor view' : `${editorLabel} view`}>
-        <Tab value="form">Form</Tab>
+        <Tab value="form">{fieldsWithJson ? 'Form' : 'Fields'}</Tab>
         <Tab value="json">{fieldsWithJson ? 'JSON schema' : 'JSON'}</Tab>
         {#if !fieldsWithJson}
           <Tab value="diff">
@@ -514,12 +548,13 @@
           idPrefix={`${id}-form`}
           {enumDrafts}
           historyRevision={enumDraftHistoryRevision}
-          onvalidationErrorcount={(count) => (localValidationErrorCount = count)}
+          onvalidationErrorcount={(count) => (detailsValidationErrorCount = count)}
           onEnumDraftsChange={(next) => (enumDrafts = next)}
           onApplyJsonDraft={async () => {
             if (await editorState.applyJsonDraft()) enumDrafts = {};
           }}
-          children={fieldsWithJson && fieldsSchema !== undefined ? renderFieldsTable : undefined}
+          children={fieldsSchema !== undefined ? renderFieldsTable : undefined}
+          detailsVisible={!fieldsWithJson}
         />
       </TabPanel>
       <TabPanel lazy value="json">

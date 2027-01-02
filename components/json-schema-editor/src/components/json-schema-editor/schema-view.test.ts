@@ -7,7 +7,7 @@ import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
 setupHappyDom();
 
 const { cleanup, fireEvent, render } = await import('@testing-library/svelte');
-const { default: SchemaView } = await import('./schema-view.svelte');
+const { default: SchemaView } = await import('./json-schema-editor.svelte');
 const { longValuesSchema, notifySchema, searchToolSchema, workflowSchema } =
   await import('./schema-view-test-support.ts');
 
@@ -48,6 +48,7 @@ function readRows(container: HTMLElement) {
 describe('SchemaView', () => {
   test('renders Field, Type and Description as one table with a header row', () => {
     const { container, getByRole, getAllByRole } = render(SchemaView, {
+      readonly: true,
       schema: refundSchema,
       label: 'Refund input',
     });
@@ -71,7 +72,7 @@ describe('SchemaView', () => {
   });
 
   test('lists required fields first, marks them with a dot, and indents nested fields', () => {
-    const { container } = render(SchemaView, { schema: refundSchema });
+    const { container } = render(SchemaView, { readonly: true, schema: refundSchema });
     expect(readRows(container)).toEqual([
       {
         label: 'Order ID',
@@ -117,7 +118,7 @@ describe('SchemaView', () => {
   });
 
   test('a parent folds its nested fields away and back with its fold control', async () => {
-    const { container, getByRole } = render(SchemaView, { schema: refundSchema });
+    const { container, getByRole } = render(SchemaView, { readonly: true, schema: refundSchema });
     const fold = getByRole('button', { name: 'Hide the fields of Customer' });
     expect(fold.getAttribute('aria-expanded')).toBe('true');
     await fireEvent.click(fold);
@@ -135,7 +136,7 @@ describe('SchemaView', () => {
   });
 
   test('each row leads with its label and a type mark of its kind', () => {
-    const { container } = render(SchemaView, { schema: refundSchema });
+    const { container } = render(SchemaView, { readonly: true, schema: refundSchema });
     const label = requiredInstance(
       container.querySelector('.cinder-schema-view__label'),
       HTMLElement,
@@ -149,6 +150,7 @@ describe('SchemaView', () => {
 
   test('uses the known date format as a scalar text field’s type mark', () => {
     const { container } = render(SchemaView, {
+      readonly: true,
       schema: { type: 'object', properties: { since: { type: 'string', format: 'date' } } },
     });
     const type = container.querySelector('.cinder-schema-view__type');
@@ -161,6 +163,7 @@ describe('SchemaView', () => {
 
   test('shows allowed values, the default, the format and the limits as quiet facts', () => {
     const { container } = render(SchemaView, {
+      readonly: true,
       schema: {
         type: 'object',
         properties: {
@@ -183,7 +186,7 @@ describe('SchemaView', () => {
   });
 
   test('never writes the word required in a row: the dot is the mark', () => {
-    const { container } = render(SchemaView, { schema: workflowSchema });
+    const { container } = render(SchemaView, { readonly: true, schema: workflowSchema });
     const dots = container.querySelectorAll('[role="img"]');
     for (const dot of Array.from(dots)) expect(dot.textContent).toBe('');
     const visible = Array.from(container.querySelectorAll('[role="row"]'))
@@ -194,7 +197,7 @@ describe('SchemaView', () => {
   });
 
   test('puts a single hairline between the required rows and the rest, with nested rows carrying dots', () => {
-    const { container } = render(SchemaView, { schema: workflowSchema });
+    const { container } = render(SchemaView, { readonly: true, schema: workflowSchema });
     const rows = readRows(container);
     expect(rows.map((row) => row.label)).toEqual([
       'Steps',
@@ -245,16 +248,17 @@ describe('SchemaView', () => {
   });
 
   test('has no hairline when every field is required or none is, and no group headers', () => {
-    const { container } = render(SchemaView, { schema: notifySchema });
+    const { container } = render(SchemaView, { readonly: true, schema: notifySchema });
     expect(readRows(container).some((row) => row.startsOptional)).toBe(false);
     const optionalOnly = render(SchemaView, {
+      readonly: true,
       schema: { properties: { a: { type: 'string' }, b: { type: 'string' } } },
     });
     expect(readRows(optionalOnly.container).some((row) => row.startsOptional)).toBe(false);
   });
 
   test('says where a nested row sits for a screen reader without changing its label', () => {
-    const { container } = render(SchemaView, { schema: workflowSchema });
+    const { container } = render(SchemaView, { readonly: true, schema: workflowSchema });
     const nested = container.querySelectorAll('[data-cinder-depth="1"]');
     const first = requiredInstance(nested[0], HTMLElement);
     expect(first.querySelector('.cinder-sr-only')?.textContent).toBe('Steps › ');
@@ -267,7 +271,7 @@ describe('SchemaView', () => {
   });
 
   test('shows the first paragraph with a More link only where there is more to say', () => {
-    const { container } = render(SchemaView, { schema: workflowSchema });
+    const { container } = render(SchemaView, { readonly: true, schema: workflowSchema });
     const rows = Array.from(
       container.querySelectorAll('[role="row"]:not(.cinder-schema-view__row--header)'),
     );
@@ -284,7 +288,7 @@ describe('SchemaView', () => {
   });
 
   test('More expands the model-facing text in place and turns into Less', async () => {
-    const { container, getByRole } = render(SchemaView, { schema: workflowSchema });
+    const { container, getByRole } = render(SchemaView, { readonly: true, schema: workflowSchema });
     const more = getByRole('button', { name: 'More about Steps' });
     expect(more.textContent).toBe('More');
     expect(more.getAttribute('aria-expanded')).toBe('false');
@@ -317,12 +321,13 @@ describe('SchemaView', () => {
   });
 
   test('a field with no model-facing text has no More link', () => {
-    const { queryByRole } = render(SchemaView, { schema: searchToolSchema });
+    const { queryByRole } = render(SchemaView, { readonly: true, schema: searchToolSchema });
     expect(queryByRole('button', { name: /more about/i })).toBeNull();
   });
 
   test('lists a choice by its branches, labelled "If <choice>: <field>"', () => {
     const { container } = render(SchemaView, {
+      readonly: true,
       schema: notifySchema,
       caption:
         'A branch’s fields indent under their choice and read “If <choice>: <field>”. Only the chosen branch’s required dots apply.',
@@ -346,7 +351,7 @@ describe('SchemaView', () => {
   });
 
   test('a long label wraps rather than truncating, keeps the full label as its tooltip, and the dot stays after it', () => {
-    const { container } = render(SchemaView, { schema: longValuesSchema });
+    const { container } = render(SchemaView, { readonly: true, schema: longValuesSchema });
     const field = requiredInstance(
       container.querySelector('.cinder-schema-view__field'),
       HTMLElement,
@@ -363,19 +368,20 @@ describe('SchemaView', () => {
   });
 
   test('the table carries a key to the required asterisk, and a table with no required field has none', () => {
-    const { container } = render(SchemaView, { schema: longValuesSchema });
+    const { container } = render(SchemaView, { readonly: true, schema: longValuesSchema });
     expect(container.querySelector('.cinder-schema-view__legend')?.textContent?.trim()).toBe(
       'Required',
     );
     cleanup();
     const optional = render(SchemaView, {
+      readonly: true,
       schema: { type: 'object', properties: { note: { type: 'string' } } },
     });
     expect(optional.container.querySelector('.cinder-schema-view__legend')).toBeNull();
   });
 
   test('a value with no spaces is the cell’s text, which the stylesheet lets break anywhere', async () => {
-    const { container } = render(SchemaView, { schema: longValuesSchema });
+    const { container } = render(SchemaView, { readonly: true, schema: longValuesSchema });
     const values = Array.from(container.querySelectorAll('.cinder-schema-view__value')).map(
       (value) => value.textContent,
     );
@@ -408,13 +414,13 @@ describe('SchemaView', () => {
   });
 
   test('never dumps the raw schema while the disclosure is closed', () => {
-    const { container } = render(SchemaView, { schema: refundSchema });
+    const { container } = render(SchemaView, { readonly: true, schema: refundSchema });
     expect(container.textContent).not.toContain('$schema');
     expect(container.textContent).not.toContain('"type"');
   });
 
   test('links the raw schema document, named JSON schema, to its disclosure', async () => {
-    const { container } = render(SchemaView, { schema: refundSchema });
+    const { container } = render(SchemaView, { readonly: true, schema: refundSchema });
     const toggle = container.querySelector('summary')!;
     expect(toggle.textContent?.trim()).toBe('JSON schema');
     expect(toggle.closest('details')?.open).toBe(false);
@@ -433,7 +439,7 @@ describe('SchemaView', () => {
   });
 
   test('the JSON schema toggle is the footer of its table frame, not a line under it', () => {
-    const { container } = render(SchemaView, { schema: refundSchema });
+    const { container } = render(SchemaView, { readonly: true, schema: refundSchema });
     const frame = container.querySelector('.cinder-schema-view__frame');
     expect(frame?.querySelector(':scope > .cinder-schema-view__raw')).not.toBeNull();
     expect(container.querySelector('.cinder-schema-view > .cinder-schema-view__raw')).toBeNull();
@@ -441,7 +447,7 @@ describe('SchemaView', () => {
 
   test('the raw schema keeps the file order although the rows put required fields first', async () => {
     const before = Object.keys(workflowSchema.properties);
-    const { container } = render(SchemaView, { schema: workflowSchema });
+    const { container } = render(SchemaView, { readonly: true, schema: workflowSchema });
     // Reading the schema for the grid never reorders the document the viewer shows.
     expect(Object.keys(workflowSchema.properties)).toEqual(before);
     expect(before.indexOf('title')).toBeLessThan(before.indexOf('steps'));
@@ -454,7 +460,10 @@ describe('SchemaView', () => {
   });
 
   test('a required field draws the marker every form label draws, never a red dot', async () => {
-    const { container, getByRole } = render(SchemaView, { schema: longValuesSchema });
+    const { container, getByRole } = render(SchemaView, {
+      readonly: true,
+      schema: longValuesSchema,
+    });
     const required = getByRole('img', { name: 'Required' });
     expect(required.querySelector('.cinder-_required-marker')).not.toBeNull();
     expect(
@@ -464,23 +473,33 @@ describe('SchemaView', () => {
     expect(css).not.toContain('status-danger');
   });
 
-  test('a schema with no fields is one line in a bordered box, with the raw document still offered', () => {
-    const { container, getByText, queryByRole } = render(SchemaView, { schema: {} });
+  test('a schema with no fields shows an empty state and still offers the raw document', () => {
+    const { container, getByText, queryByRole } = render(SchemaView, {
+      readonly: true,
+      schema: {},
+    });
     expect(
-      getByText('This schema takes no fields, so there is nothing to fill in.').className,
-    ).toBe('cinder-schema-view__empty');
+      getByText('This schema takes no fields, so there is nothing to fill in.').closest(
+        '.cinder-empty-state',
+      ),
+    ).not.toBeNull();
     expect(queryByRole('table')).toBeNull();
     expect(container.querySelector('[role="row"]')).toBeNull();
     expect(container.querySelector('summary')?.textContent?.trim()).toBe('JSON schema');
   });
 
   test('a custom empty label replaces the default', () => {
-    const { getByText } = render(SchemaView, { schema: null, emptyLabel: 'No input.' });
+    const { getByText } = render(SchemaView, {
+      readonly: true,
+      schema: null,
+      emptyLabel: 'No input.',
+    });
     expect(getByText('No input.')).not.toBeNull();
   });
 
   test('says when nested fields are cut at maxDepth', () => {
     const { container } = render(SchemaView, {
+      readonly: true,
       schema: {
         properties: {
           outer: { properties: { inner: { properties: { deep: { type: 'string' } } } } },
@@ -494,6 +513,7 @@ describe('SchemaView', () => {
 
   test('forwards attributes and merges the class onto the root', () => {
     const { container } = render(SchemaView, {
+      readonly: true,
       schema: refundSchema,
       class: 'custom',
       'data-testid': 'schema',
@@ -507,6 +527,7 @@ describe('SchemaView', () => {
 describe('SchemaView with layout="rows"', () => {
   test('draws each field as an unframed row: its name, the word Required, its type in words, and its rule below', () => {
     const { container, queryByRole } = render(SchemaView, {
+      readonly: true,
       schema: {
         type: 'object',
         required: ['assetId'],
@@ -539,6 +560,7 @@ describe('SchemaView with layout="rows"', () => {
 
   test('keeps nested fields folding under their parent', async () => {
     const { container, getByRole } = render(SchemaView, {
+      readonly: true,
       schema: refundSchema,
       label: 'Refund input',
       layout: 'rows',
@@ -556,6 +578,7 @@ describe('SchemaView with layout="rows"', () => {
 describe('SchemaView raw placement', () => {
   test('raw="beside" shows the document open in a JSON code block, with no disclosure', () => {
     const { container, getByText } = render(SchemaView, {
+      readonly: true,
       schema: searchToolSchema,
       label: 'Inputs',
       layout: 'rows',
@@ -585,15 +608,44 @@ describe('SchemaView raw placement', () => {
   });
 
   test('raw="none" leaves the document out', () => {
-    const { container } = render(SchemaView, { schema: searchToolSchema, raw: 'none' });
+    const { container } = render(SchemaView, {
+      readonly: true,
+      schema: searchToolSchema,
+      raw: 'none',
+    });
     expect(container.querySelector('.cinder-schema-view__raw')).toBeNull();
     expect(container.querySelector('.cinder-schema-view__source')).toBeNull();
   });
 });
 
 describe('SchemaView on a tool page', () => {
+  test('readonly rendering has no editing controls or mutation callbacks', () => {
+    let changes = 0;
+    const { container } = render(SchemaView, {
+      id: 'readonly-schema',
+      readonly: true,
+      schema: { type: 'object', properties: { name: { type: 'string' } } },
+      onSchemaChange: () => changes++,
+      onValidate: () => changes++,
+    });
+    expect(container.querySelector('input, textarea, select, [role="tab"]')).toBeNull();
+    expect(changes).toBe(0);
+  });
+
+  test('readonly rendering projects a JSON string as a schema', () => {
+    const { getByText } = render(SchemaView, {
+      id: 'readonly-json',
+      readonly: true,
+      schema: '{"type":"object","properties":{"city":{"type":"string"}}}',
+    });
+    expect(getByText('city')).not.toBeNull();
+  });
   test('the tool input is the shared grid: a required Search text and an optional Limit', () => {
-    const { container } = render(SchemaView, { schema: searchToolSchema, label: 'Inputs' });
+    const { container } = render(SchemaView, {
+      readonly: true,
+      schema: searchToolSchema,
+      label: 'Inputs',
+    });
     expect(readRows(container)).toEqual([
       {
         label: 'Search text',
@@ -618,6 +670,7 @@ describe('SchemaView on a tool page', () => {
 describe('SchemaView required marker flow', () => {
   test('the asterisk sits inside the label, so a wrapped name keeps it after the last word', () => {
     const { container } = render(SchemaView, {
+      readonly: true,
       schema: {
         type: 'object',
         required: ['name'],

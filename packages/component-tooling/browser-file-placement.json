@@ -499,7 +499,7 @@
     "testing/browser-fixtures/tests/rtl-logical-insets.playwright.ts": "components/core/browser/tests/rtl-logical-insets.playwright.ts",
     "testing/browser-fixtures/tests/run-step-timeline-connectors.playwright.ts": "components/run-step-timeline/browser/tests/run-step-timeline-connectors.playwright.ts",
     "testing/browser-fixtures/tests/schema-form.playwright.ts": "components/schema-form/browser/tests/schema-form.playwright.ts",
-    "testing/browser-fixtures/tests/schema-view-rows.playwright.ts": "components/schema-view/browser/tests/schema-view-rows.playwright.ts",
+    "testing/browser-fixtures/tests/schema-view-rows.playwright.ts": "components/json-schema-editor/browser/tests/schema-view-rows.playwright.ts",
     "testing/browser-fixtures/tests/scroll-fade-recipe.playwright.ts": "components/core/browser/tests/scroll-fade-recipe.playwright.ts",
     "testing/browser-fixtures/tests/search-field-clear-reach.playwright.ts": "components/search-field/browser/tests/search-field-clear-reach.playwright.ts",
     "testing/browser-fixtures/tests/section-empty-and-scale.playwright.ts": "components/core/browser/tests/section-empty-and-scale.playwright.ts",

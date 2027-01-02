@@ -37,6 +37,14 @@ Pass `defaultSchema` when the editor should own changes after initialization. Om
 <JsonSchemaEditor id="local-schema-editor" defaultSchema={{ type: 'object', properties: {} }} />
 ```
 
+## Read-only schemas
+
+Pass `readonly` to show the schema's fields without editor controls or validation. The projection follows local references and preserves nested fields and conditional branches. `layout="rows"` presents unframed rows; the default is a table. `raw` selects a collapsed disclosure, an open document beside the fields, or no raw document with `"collapsed"`, `"beside"`, or `"none"`. Set `label`, `rawLabel`, `emptyLabel`, `caption`, and `maxDepth` to suit the context.
+
+```svelte
+<JsonSchemaEditor readonly {schema} label="Workflow input" layout="rows" raw="none" />
+```
+
 ## Guidance
 
 ### Use When

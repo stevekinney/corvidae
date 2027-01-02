@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { SchemaView } from './index.ts';
+  import JsonSchemaEditor from './json-schema-editor.svelte';
 
   const schema = {
     type: 'object',
@@ -64,7 +64,7 @@
      the items of a list, defaults, formats and constraints, a one-line, a three-line and a very
      long description, and a long unbroken field name. -->
 <div class="schema-view-anatomy">
-  <SchemaView {schema} label="Review input" />
+  <JsonSchemaEditor readonly {schema} label="Review input" />
 </div>
 
 <style>

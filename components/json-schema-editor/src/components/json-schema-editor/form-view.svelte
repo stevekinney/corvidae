@@ -13,6 +13,7 @@
     onEnumDraftsChange: (next: Record<string, Record<number, EnumDraft>>) => void;
     onApplyJsonDraft: () => Promise<void>;
     children?: Snippet | undefined;
+    detailsVisible?: boolean;
     class?: string;
   };
 </script>
@@ -21,6 +22,7 @@
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import Alert from '@lostgradient/alert/components/alert/alert.svelte';
   import Button from '@lostgradient/button/components/button/button.svelte';
+  import Collapsible from '@lostgradient/collapsible/components/collapsible/collapsible.svelte';
   import EmptyState from '@lostgradient/empty-state/components/empty-state/empty-state.svelte';
   import PropertyEditor from './property-editor.svelte';
 
@@ -33,6 +35,7 @@
     onEnumDraftsChange,
     onApplyJsonDraft,
     children,
+    detailsVisible = false,
     class: className,
   }: FormViewProps = $props();
 
@@ -65,6 +68,21 @@
     />
   {:else if children}
     {@render children()}
+    {#if detailsVisible}<Collapsible lazy variant="flat" trigger="Schema details">
+        <PropertyEditor
+          {idPrefix}
+          path=""
+          depth={0}
+          hideProperties
+          readonly={state.readonly || state.jsonDraftIsDirty}
+          value={rootSchema}
+          {enumDrafts}
+          {historyRevision}
+          {onvalidationErrorcount}
+          {onEnumDraftsChange}
+          onValueChange={(next, options) => state.commitFromForm(next, options)}
+        />
+      </Collapsible>{/if}
   {:else}
     <PropertyEditor
       {idPrefix}

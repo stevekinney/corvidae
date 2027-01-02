@@ -225,7 +225,6 @@ SIDEBAR_MOBILE_BREAKPOINT
 SIDEBAR_MOBILE_MEDIA_QUERY
 ScheduleBuilder
 SchemaForm
-SchemaView
 ScrollArea
 Search
 SearchField
@@ -972,7 +971,6 @@ SchemaFormSecretKey
 SchemaFormSecrets
 SchemaFormSubmitHandler
 SchemaFormVariant
-SchemaViewProps
 ScrollAreaDirection
 ScrollAreaElement
 ScrollAreaProps

@@ -19,7 +19,7 @@ test.describe('JSON schema editor state contracts', () => {
     );
     await editor.getByRole('button', { name: 'Apply' }).click();
 
-    await editor.getByRole('tab', { name: /^Form/ }).click();
+    await editor.getByRole('tab', { name: /^Fields/ }).click();
     await editor.getByRole('button', { name: 'Expand status property' }).click();
     await editor.getByRole('textbox', { name: 'Enum value 1 description' }).fill('Not yet visible');
 
@@ -28,7 +28,7 @@ test.describe('JSON schema editor state contracts', () => {
       /"oneOf":\s*\[\s*\{\s*"const":\s*"draft",\s*"description":\s*"Not yet visible"\s*\},\s*\{\s*"const":\s*"published"\s*\}\s*\]/,
     );
 
-    await editor.getByRole('tab', { name: /^Form/ }).click();
+    await editor.getByRole('tab', { name: /^Fields/ }).click();
     // Switching views remounts the form tree, collapsing the row again.
     await editor.getByRole('button', { name: 'Expand status property' }).click();
     await editor.getByRole('textbox', { name: 'Enum value 1 description' }).fill('');
@@ -52,7 +52,7 @@ test.describe('JSON schema editor state contracts', () => {
     );
     await editor.getByRole('button', { name: 'Apply' }).click();
 
-    await editor.getByRole('tab', { name: /^Form/ }).click();
+    await editor.getByRole('tab', { name: /^Fields/ }).click();
     await editor.getByRole('button', { name: 'Expand identifier property' }).click();
 
     // A real composition renders its branch editors, not the enum table.
@@ -75,7 +75,7 @@ test.describe('JSON schema editor state contracts', () => {
     );
     await editor.getByRole('button', { name: 'Apply' }).click();
 
-    await editor.getByRole('tab', { name: /^Form/ }).click();
+    await editor.getByRole('tab', { name: /^Fields/ }).click();
     await editor.getByRole('button', { name: 'Expand status property' }).click();
 
     // Switch away from enum — this disables it via setEnum(false).
@@ -103,7 +103,7 @@ test.describe('JSON schema editor state contracts', () => {
     );
     await editor.getByRole('button', { name: 'Apply' }).click();
 
-    await editor.getByRole('tab', { name: /^Form/ }).click();
+    await editor.getByRole('tab', { name: /^Fields/ }).click();
     await editor.getByRole('button', { name: 'Expand status property' }).click();
     await editor.getByRole('textbox', { name: 'Enum value 1 description' }).fill('Not yet visible');
 
@@ -128,7 +128,7 @@ test.describe('JSON schema editor state contracts', () => {
       '{"type":"object","properties":{"tags":{"type":"array","items":{"type":"string"}},"addresses":{"type":"array","items":{"type":"object","properties":{"street":{"type":"string"}}}}}}',
     );
     await editor.getByRole('button', { name: 'Apply' }).click();
-    await editor.getByRole('tab', { name: /^Form/ }).click();
+    await editor.getByRole('tab', { name: /^Fields/ }).click();
 
     // Resting state: the outer table summarises item type inline.
     await expect(editor.getByRole('row', { name: /tags/ })).toContainText('List of text');
@@ -231,7 +231,7 @@ test.describe('JSON schema editor state contracts', () => {
       '{"type":"object","properties":{"address":{"type":"object","properties":{"street":{"type":"string"},"city":{"type":"string"}}}}}',
     );
     await editor.getByRole('button', { name: 'Apply' }).click();
-    await editor.getByRole('tab', { name: /^Form/ }).click();
+    await editor.getByRole('tab', { name: /^Fields/ }).click();
 
     await expect(editor.getByRole('table')).toHaveCount(1);
     await editor.getByRole('button', { name: 'Expand address property' }).click();
@@ -251,7 +251,7 @@ test.describe('JSON schema editor state contracts', () => {
       '{"type":"object","properties":{"email":{"type":"string"},"age":{"type":"integer"}}}',
     );
     await editor.getByRole('button', { name: 'Apply' }).click();
-    await editor.getByRole('tab', { name: /^Form/ }).click();
+    await editor.getByRole('tab', { name: /^Fields/ }).click();
 
     await editor.getByRole('button', { name: 'Expand age property' }).click();
     const nameInput = editor.getByRole('textbox', { name: 'Name', exact: true });
@@ -270,7 +270,7 @@ test.describe('JSON schema editor state contracts', () => {
       '{"type":"object","properties":{"age":{"type":"integer"},"email":{"type":"string"}}}',
     );
     await editor.getByRole('button', { name: 'Apply' }).click();
-    await editor.getByRole('tab', { name: /^Form/ }).click();
+    await editor.getByRole('tab', { name: /^Fields/ }).click();
 
     // Reorder in the form...
     const moveButton = editor.getByRole('button', { name: 'Move email up' });

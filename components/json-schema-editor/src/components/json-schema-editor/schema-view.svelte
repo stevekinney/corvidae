@@ -11,6 +11,7 @@
 
   import CodeBlock from '@lostgradient/code-block/components/code-block/code-block.svelte';
   import Collapsible from '@lostgradient/collapsible/components/collapsible/collapsible.svelte';
+  import EmptyState from '@lostgradient/empty-state/components/empty-state/empty-state.svelte';
   import JsonViewer from '@lostgradient/json-viewer/components/json-viewer/json-viewer.svelte';
   import { classNames } from '@lostgradient/foundation/utilities/class-names.ts';
   import RequiredMarker from '@lostgradient/foundation/_internal/required-marker.svelte';
@@ -266,7 +267,7 @@
       {/if}
     </div>
   {:else}
-    <p class="cinder-schema-view__empty">{emptyLabel}</p>
+    <EmptyState title={emptyLabel} />
   {/if}
 {/snippet}
 

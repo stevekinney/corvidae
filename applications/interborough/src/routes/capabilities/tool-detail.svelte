@@ -7,7 +7,7 @@
    * thing on the page and said the same fields twice). The identifier is not printed by the name: Copy tool ID copies it,
    * and the schema holds it. The page's own breadcrumb entry is followed by the tool's name.
    */
-  import { Button, CopyButton, SchemaView, SectionHeading } from '@lostgradient/cinder';
+  import { Button, CopyButton, JsonSchemaEditor, SectionHeading } from '@lostgradient/cinder';
 
   import { createQuery } from '@tanstack/svelte-query';
 
@@ -127,7 +127,8 @@
 
   <section class="ib-capability__section">
     <SectionHeading level={4} title={copy.inputs} />
-    <SchemaView
+    <JsonSchemaEditor
+      readonly
       schema={tool.inputSchema}
       label={copy.inputsLabel(heading)}
       layout="rows"

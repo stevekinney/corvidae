@@ -6,6 +6,86 @@ import {
 } from '../../../../testing/testing/src/playwright/editors-json-schema-support.ts';
 
 test.describe('JSON schema editor form and view contracts', () => {
+  test('fields first with one selected nested editor and local references', async ({ page }) => {
+    const editor = await openFirstEditor(page);
+    const properties = Object.fromEntries(
+      Array.from({ length: 25 }, (_, index) => [
+        `field${index}`,
+        index === 0
+          ? {
+              type: 'object',
+              properties: { child: { type: 'object', properties: { leaf: { type: 'string' } } } },
+            }
+          : { type: 'string', description: `Field ${index}` },
+      ]),
+    );
+    const definitions = Object.fromEntries(
+      Array.from({ length: 8 }, (_, index) => [
+        index === 0 ? 'a/b~c' : `Definition${index}`,
+        { type: 'string' },
+      ]),
+    );
+    await editor.getByRole('tab', { name: 'JSON', exact: true }).click();
+    await fillJson(
+      editor,
+      JSON.stringify({ type: 'object', properties, required: ['field0'], $defs: definitions }),
+    );
+    await editor.getByRole('button', { name: 'Apply' }).click();
+    await editor.getByRole('tab', { name: 'Fields' }).click();
+    await expect(
+      editor.getByRole('table', { name: 'Schema properties' }).getByRole('row'),
+    ).toHaveCount(26);
+    await expect(editor.getByText('Definitions (8)')).toBeVisible();
+    await editor.getByRole('button', { name: 'Expand field0 property' }).click();
+    await editor.getByRole('button', { name: 'Expand child property' }).click();
+    await expect(editor.getByLabel('Name', { exact: true })).toHaveCount(1);
+    await editor.getByRole('button', { name: 'Expand leaf property' }).click();
+    await expect(editor.getByLabel('Name', { exact: true })).toHaveCount(1);
+    await editor.getByLabel('leaf type').selectOption('reference');
+    const reference = editor.getByRole('combobox', { name: 'Reference' });
+    await reference.fill('a/b~c');
+    await reference.press('ArrowDown');
+    await reference.press('Enter');
+    await editor.getByRole('tab', { name: 'JSON', exact: true }).click();
+    await expect(editor).toContainText('#/$defs/a~1b~0c');
+    await editor.getByRole('button', { name: 'Undo' }).click();
+    await editor.getByRole('button', { name: 'Redo' }).click();
+    await expect(editor).toContainText('#/$defs/a~1b~0c');
+  });
+
+  for (const [draft, keyword] of [
+    ['http://json-schema.org/draft-07/schema#', 'definitions'],
+    ['https://json-schema.org/draft/2019-09/schema', '$defs'],
+    ['https://json-schema.org/draft/2020-12/schema', '$defs'],
+  ] as const) {
+    test(`reference search preserves local and external values for ${draft}`, async ({ page }) => {
+      const editor = await openFirstEditor(page);
+      await editor.getByRole('tab', { name: 'JSON', exact: true }).click();
+      await fillJson(
+        editor,
+        JSON.stringify({
+          $schema: draft,
+          type: 'object',
+          properties: { region: { type: 'string' } },
+          [keyword]: { Region: { type: 'string' } },
+        }),
+      );
+      await editor.getByRole('button', { name: 'Apply' }).click();
+      await editor.getByRole('tab', { name: 'Fields' }).click();
+      await editor.getByRole('button', { name: 'Expand region property' }).click();
+      await editor.getByLabel('region type').selectOption('reference');
+      const reference = editor.getByRole('combobox', { name: 'Reference' });
+      await reference.fill('no such definition');
+      await expect(editor.getByRole('option')).toHaveCount(0);
+      await reference.fill(`#/${keyword}/Region`);
+      await reference.press('ArrowDown');
+      await reference.press('Enter');
+      await reference.fill('https://example.test/schema#fragment');
+      await reference.press('Enter');
+      await editor.getByRole('tab', { name: 'JSON', exact: true }).click();
+      await expect(editor).toContainText('https://example.test/schema#fragment');
+    });
+  }
   test('Diff tab shows "Diff" without a raw bullet and carries accessible change markup', async ({
     page,
   }) => {
@@ -43,7 +123,7 @@ test.describe('JSON schema editor form and view contracts', () => {
     await textarea.fill('{"type":"string","enum":["draft","published"]}');
     await editor.getByRole('button', { name: 'Apply' }).click();
 
-    await editor.getByRole('tab', { name: /^Form/ }).click();
+    await editor.getByRole('tab', { name: /^Fields/ }).click();
     const enumTable = editor.getByRole('table', { name: 'Enum values' });
     await expect(enumTable).toBeVisible();
     await expect(editor.getByRole('textbox', { name: 'Enum value 1', exact: true })).toHaveValue(
@@ -87,13 +167,13 @@ test.describe('JSON schema editor form and view contracts', () => {
     await fillJson(editor, '{"type":"string","enum":["draft","published"]}');
     await editor.getByRole('button', { name: 'Apply' }).click();
 
-    await editor.getByRole('tab', { name: /^Form/ }).click();
+    await editor.getByRole('tab', { name: /^Fields/ }).click();
     const enumValue = editor.getByRole('textbox', { name: 'Enum value 2', exact: true });
     await enumValue.fill('{');
     await expect(editor.getByText('Enter a valid JSON value.')).toBeVisible();
 
     await jsonTab.click();
-    await editor.getByRole('tab', { name: /^Form/ }).click();
+    await editor.getByRole('tab', { name: /^Fields/ }).click();
     await expect(editor.getByRole('textbox', { name: 'Enum value 2', exact: true })).toHaveValue(
       '{',
     );
@@ -151,7 +231,7 @@ test.describe('JSON schema editor form and view contracts', () => {
     );
     await editor.getByRole('button', { name: 'Apply' }).click();
 
-    await editor.getByRole('tab', { name: /^Form/ }).click();
+    await editor.getByRole('tab', { name: /^Fields/ }).click();
     await editor.getByRole('button', { name: 'Expand code property' }).click();
 
     const typeSelect = editor.getByRole('combobox', { name: 'code type' });

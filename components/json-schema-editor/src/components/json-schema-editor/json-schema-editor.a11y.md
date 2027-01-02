@@ -1,5 +1,7 @@
 # JsonSchemaEditor accessibility
 
+Read-only mode presents a labelled region containing a table or a list of schema fields. Nested fields include their ancestors in screen-reader text. Fold buttons expose `aria-expanded`, descriptions may be expanded with More and Less, and the optional raw document is a disclosure. Read-only mode has no editing controls or mutation callbacks.
+
 ## Pattern
 
 JsonSchemaEditor is a multi-view editor for authoring JSON Schema documents with form, raw JSON, and diff modes, undo history, and validation. The form view presents schema properties as a semantic `table` whose rows expand into nested tables — one nesting level per object depth.
