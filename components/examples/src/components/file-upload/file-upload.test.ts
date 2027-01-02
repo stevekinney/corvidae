@@ -123,8 +123,8 @@ describe('FileUpload rendering', () => {
     const input = container.querySelector('input[type="file"]');
     expect(input).not.toBeNull();
     expect(input?.classList.contains('cinder-file-upload__input')).toBe(true);
-    expect(container.querySelector('.cinder-file-upload__button')?.textContent).toBe(
-      'Browse files',
+    expect(screen.getByRole('button', { name: 'Browse files' })).toBe(
+      container.querySelector('.cinder-file-upload__button'),
     );
     // One call to action each: the title says where to drop, the button is how to browse.
     expect(container.querySelector('.cinder-file-upload__title')?.textContent).toBe(
@@ -157,8 +157,8 @@ describe('FileUpload rendering', () => {
     const { container } = render(FileUpload, {
       props: { id: 'history-import', browseLabel: 'Import history JSON' },
     });
-    expect(container.querySelector('.cinder-file-upload__button')?.textContent).toBe(
-      'Import history JSON',
+    expect(screen.getByRole('button', { name: 'Import history JSON' })).toBe(
+      container.querySelector('.cinder-file-upload__button'),
     );
     const input = requiredInstance(container.querySelector('#history-import'), HTMLInputElement);
     expect(input.getAttribute('aria-label')).toBe('Import history JSON');
@@ -1482,7 +1482,7 @@ describe('FileUpload drag state and accessibility', () => {
     });
     input.click = click;
     await fireEvent.click(button);
-    expect(button.textContent).toBe('Choose directory');
+    expect(screen.getByRole('button', { name: 'Choose directory' })).toBe(button);
     expect(input.value).toBe('');
     expect(click).toHaveBeenCalledTimes(1);
   });
