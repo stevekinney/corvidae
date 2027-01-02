@@ -347,6 +347,11 @@
     text-align: start;
   }
 
+  /* Explicit actions have no selection indicator, so their content fills the card or row. */
+  button.cinder-choice-grid-item:is([data-cinder-variant='card'], [data-cinder-variant='row']) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .cinder-choice-grid-item[data-cinder-variant='row'] {
     position: relative;
   }

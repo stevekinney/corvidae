@@ -15,7 +15,11 @@
 
   // Every mark the grid draws, opt-in by query so the default fixture and its baselines stay as
   // they are (COR-3349).
-  const showMarks = new URLSearchParams(globalThis.location.search).has('marks');
+  const params = new URLSearchParams(globalThis.location.search);
+  const showMarks = params.has('marks');
+  const showActions = params.has('actions');
+  const actionVariants = ['card', 'row'] as const;
+  let activated = $state('');
   const markGrids = [
     { key: 'tile', variant: 'tile', multiple: false },
     { key: 'tile-multiple', variant: 'tile', multiple: true },
@@ -57,7 +61,23 @@
   </div>
 {/if}
 
-<div class="example-layout gap-8" hidden={showMarks}>
+{#if showActions}
+  <div class="example-layout gap-8">
+    {#each actionVariants as variant (variant)}
+      <ChoiceGrid
+        {variant}
+        ariaLabel={variant}
+        columns={1}
+        onActivate={(value) => (activated = value)}
+      >
+        <ChoiceGrid.Item value={variant} description="Description">Action</ChoiceGrid.Item>
+      </ChoiceGrid>
+    {/each}
+    <output>{activated}</output>
+  </div>
+{/if}
+
+<div class="example-layout gap-8" hidden={showMarks || showActions}>
   <ChoiceGrid ariaLabel="What is the capital of France?" bind:value={selected}>
     <ChoiceGrid.Item value="london">London</ChoiceGrid.Item>
     <ChoiceGrid.Item value="berlin">Berlin</ChoiceGrid.Item>
