@@ -182,6 +182,14 @@ describe('JsonSchemaEditor — Diff tab source contract', () => {
 describe('JsonSchemaEditor — Diff tab Badge indicator', () => {
   afterEach(() => cleanup());
 
+  test('the document fields view accepts properties without inventing an object type', () => {
+    const schema = { properties: { name: { type: 'string' as const } } };
+    render(JsonSchemaEditorImplementation, { props: { id: 'typeless-document', schema } });
+    expect(screen.getByRole('table', { name: 'Schema properties' })).not.toBeNull();
+    expect(screen.getByRole('rowheader', { name: /name/ })).not.toBeNull();
+    expect(schema).toEqual({ properties: { name: { type: 'string' } } });
+  });
+
   test('opens on the fields table and keeps only the nested selected editor open', async () => {
     render(JsonSchemaEditorImplementation, {
       props: {
@@ -189,7 +197,7 @@ describe('JsonSchemaEditor — Diff tab Badge indicator', () => {
         schema: {
           type: 'object',
           properties: {
-            account: { type: 'object', properties: { name: { type: 'string' } } },
+            account: { properties: { name: { type: 'string' } } },
             active: { type: 'boolean' },
           },
         },

@@ -95,6 +95,9 @@
     'json-schema-editor-definitions',
   );
   const referenceOptions = $derived(readDefinitions?.() ?? []);
+  const selection = getContext<{ fieldsFirst: () => boolean } | undefined>(
+    'json-schema-editor-selection',
+  );
 
   // Preserve original `type` representation: scalar vs single-element array.
   const originalTypeRepresentation = $derived<'scalar' | 'array' | 'absent'>(
@@ -184,7 +187,9 @@
   );
   const showObjectConstraints = $derived(
     selectedTypes.includes('object') ||
-      (selectedTypes.length === 0 && objectValue.properties !== undefined),
+      (selection?.fieldsFirst() === true &&
+        selectedTypes.length === 0 &&
+        objectValue.properties !== undefined),
   );
   const showArrayConstraints = $derived(selectedTypes.includes('array'));
 
