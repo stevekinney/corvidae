@@ -105,8 +105,8 @@ describe('AppBar (COR-2321)', () => {
     expect(getByText('Saved reservation')).toBeDefined();
     await fireEvent.click(getByRole('button', { name: 'Back' }));
     expect(getByRole('heading', { name: 'Reservations' })).toBeDefined();
-    await fireEvent.click(getByRole('button', { name: 'Table for two, Friday at 7:00 p.m.' }));
-    expect(getByRole('button', { name: 'Remove saved reservation' })).toBeDefined();
+    await fireEvent.click(getByRole('button', { name: 'Table for two at 7:00 p.m. Friday' }));
+    expect(getByRole('button', { name: 'Unsave reservation' })).toBeDefined();
   });
   test('titleWrap marks the bar, and leaving it unset adds nothing', () => {
     const wrapped = render(AppBar, { props: { title: 'Larimer Lantern', titleWrap: true } });

@@ -500,6 +500,54 @@ describe('components a bare mount cannot show', () => {
   );
 });
 
+describe('display feedback live stages', () => {
+  test('the AppBar stage uses its interactive authored example', () => {
+    expect(
+      buildPlaygroundModel({ ...manifest([]), kebabName: 'app-bar' }).requiresExamplePlayground,
+    ).toBe(true);
+  });
+
+  test('the live mount receives the written CodeBlock, DonutChart, CodeLocation and Knob values', () => {
+    const propsFor = (kebabName: string, props: PropManifest[]) => {
+      const model = buildPlaygroundModel({ ...manifest(props), kebabName });
+      const recipe = previewRecipeFor(kebabName);
+      const values = Object.fromEntries(
+        model.controls.map((control) => {
+          const written = recipe?.props?.[control.name];
+          return [
+            control.name,
+            typeof written === 'string' ||
+            typeof written === 'number' ||
+            typeof written === 'boolean'
+              ? written
+              : control.value,
+          ];
+        }),
+      );
+      return toMountProps(model.controls, values, model.seeds, recipe);
+    };
+    const prop = (name: string, kind: 'boolean' | 'number' | 'text'): PropManifest => ({
+      name,
+      control: { kind },
+      bindable: false,
+      optional: true,
+    });
+    const code = propsFor('code-block', [
+      { ...prop('copyable', 'boolean'), defaultValue: false },
+      prop('copyFloating', 'boolean'),
+      prop('language', 'text'),
+    ]);
+    expect(code).toMatchObject({ copyable: true, copyFloating: true, language: 'typescript' });
+    expect(propsFor('donut-chart', [prop('centerLabel', 'text')])).toMatchObject({
+      centerLabel: 'Total',
+    });
+    expect(
+      propsFor('code-location', [prop('line', 'number'), prop('lineEnd', 'number')]),
+    ).toMatchObject({ line: 3, lineEnd: 8 });
+    expect(propsFor('knob', [prop('value', 'number')])).toMatchObject({ value: 43 });
+  });
+});
+
 describe('image seeds', () => {
   test('image-compare is seeded with images that load, not placeholder words', () => {
     const imageProp = (name: string) => ({

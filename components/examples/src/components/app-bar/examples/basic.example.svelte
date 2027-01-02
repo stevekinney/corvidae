@@ -5,7 +5,7 @@
 </script>
 
 <script lang="ts">
-  import { AppBar } from '@lostgradient/cinder';
+  import { AppBar, Button } from '@lostgradient/cinder';
   import Star from '@lucide/svelte/icons/star';
   let showingReservation = $state(true);
   let saved = $state(false);
@@ -23,13 +23,13 @@
       back={{ onclick: () => (showingReservation = false) }}
       actions={[
         {
-          label: saved ? 'Remove saved reservation' : 'Save reservation',
+          label: saved ? 'Unsave reservation' : 'Save reservation',
           icon: saveIcon,
           onclick: () => (saved = !saved),
         },
       ]}
     />
-    <section style="padding: 1rem; min-block-size: 30rem;">
+    <section style="padding: var(--cinder-space-4); min-block-size: 30rem;">
       <h3>Table for two</h3>
       <p>Friday at 7:00 p.m.</p>
       <p>{saved ? 'Saved reservation' : 'Reservation details'}</p>
@@ -37,9 +37,9 @@
     </section>
   {:else}
     <AppBar title="Reservations" headingLevel={2} />
-    <div style="padding: 1rem;">
-      <button type="button" onclick={() => (showingReservation = true)}
-        >Table for two, Friday at 7:00 p.m.</button
+    <div style="padding: var(--cinder-space-4);">
+      <Button variant="secondary" onclick={() => (showingReservation = true)}
+        >Table for two at 7:00 p.m. Friday</Button
       >
     </div>
   {/if}
