@@ -524,7 +524,7 @@ describe('DataGrid selection', () => {
     );
   });
 
-  test('copies non-contiguous selected cells without filling the bounding box', async () => {
+  test('copies non-contiguous selected cells with empty fields for gaps', async () => {
     const writeText = mock(() => Promise.resolve());
     Object.defineProperty(navigator, 'clipboard', {
       configurable: true,
@@ -545,9 +545,51 @@ describe('DataGrid selection', () => {
       ctrlKey: true,
     });
 
-    expect(writeText).toHaveBeenCalledWith('Ada Lovelace\n512');
+    expect(writeText).toHaveBeenCalledWith('Ada Lovelace\t\t\n\t\t\n\t\t512');
     await waitFor(() =>
       expect(container.querySelector('[role="status"]')?.textContent).toBe('Copied 2 cells'),
+    );
+  });
+
+  test('quotes delimiters, quotes and line breaks in copied values', async () => {
+    const writeText = mock(() => Promise.resolve());
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    const { container } = render(OrderDataGrid, {
+      rows: [{ id: 'one', customer: 'A\t"B"', status: 'line\r\nnext', total: 0 }],
+      columns,
+      getRowId: getOrderId,
+      'aria-label': 'Orders',
+    });
+    const grid = container.querySelector<HTMLElement>('[role="grid"]')!;
+    await fireEvent.keyDown(grid, { key: 'a', metaKey: true });
+    await fireEvent.keyDown(grid, { key: 'c', metaKey: true });
+    expect(writeText).toHaveBeenCalledWith('"A\t""B"""\t"line\r\nnext"\t0');
+    await waitFor(() =>
+      expect(container.querySelector('[role="status"]')?.textContent).toBe('Copied 3 cells'),
+    );
+  });
+
+  test('copies a reversed range in sorted row and pinned column order', async () => {
+    const writeText = mock(() => Promise.resolve());
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    const { container } = render(OrderDataGrid, {
+      rows,
+      columns: [columns[0]!, { ...columns[2]!, pin: 'left' }, columns[1]!],
+      sortModel: [{ key: 'total', direction: 'descending' }],
+      getRowId: getOrderId,
+      'aria-label': 'Orders',
+    });
+    await fireEvent.click(getDataCell(container, 2, 2));
+    await fireEvent.click(getDataCell(container, 0, 0), { shiftKey: true });
+    await fireEvent.keyDown(container.querySelector<HTMLElement>('[role="grid"]')!, {
+      key: 'c',
+      metaKey: true,
+    });
+    expect(writeText).toHaveBeenCalledWith(
+      '512\tKatherine Johnson\tQueued\n256\tGrace Hopper\tShipped\n124\tAda Lovelace\tPacked',
+    );
+    await waitFor(() =>
+      expect(container.querySelector('[role="status"]')?.textContent).toBe('Copied 9 cells'),
     );
   });
 
