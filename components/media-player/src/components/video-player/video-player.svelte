@@ -97,17 +97,29 @@
   let playbackRate = $state(1);
   const availableTracks = $derived(tracks.filter((track) => isPlayableMediaSource(track.src)));
   const defaultTrack = $derived(availableTracks.findIndex((track) => track.default));
-  let selectedTrack = $derived(defaultTrack);
+  const trackIdentity = (track: (typeof availableTracks)[number]) =>
+    JSON.stringify([track.src, track.kind, track.srclang, track.label]);
+  let selection = $state<string | undefined>();
+  const selectedTrack = $derived(
+    selection === undefined
+      ? defaultTrack
+      : availableTracks.findIndex((track) => trackIdentity(track) === selection),
+  );
 
   function selectTrack(index: number): void {
-    selectedTrack = index;
-    const textTracks = player.element?.textTracks;
-    if (!textTracks) return;
-    for (let i = 0; i < textTracks.length; i++) {
-      const track = textTracks[i];
-      if (track) track.mode = i === index ? 'showing' : 'disabled';
-    }
+    selection = index < 0 ? '' : trackIdentity(availableTracks[index]!);
   }
+
+  $effect(() => {
+    const selected = selectedTrack;
+    void availableTracks;
+    const elements = player.element?.querySelectorAll('track');
+    if (!elements) return;
+    for (let i = 0; i < elements.length; i++) {
+      const track = elements[i]?.track;
+      if (track) track.mode = i === selected ? 'showing' : 'disabled';
+    }
+  });
 
   let pictureInPictureSupported = $state(false);
   let pictureInPicture = $state(false);

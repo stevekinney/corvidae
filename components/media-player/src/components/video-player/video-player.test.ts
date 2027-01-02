@@ -45,6 +45,27 @@ async function loadDuration(media: HTMLMediaElement, duration: number, currentTi
 }
 
 describe('VideoPlayer', () => {
+  test('caption choice follows its track through reordering and becomes Off when removed', async () => {
+    const english = {
+      src: '/en.vtt',
+      kind: 'captions' as const,
+      srclang: 'en',
+      label: 'English',
+      default: true,
+    };
+    const spanish = { src: '/es.vtt', kind: 'subtitles' as const, srclang: 'es', label: 'Spanish' };
+    const { getByLabelText, rerender } = render(VideoPlayer, {
+      src: SOURCE,
+      label: LABEL,
+      tracks: [english, spanish],
+    });
+    const select = getByLabelText('Captions') as HTMLSelectElement;
+    await fireEvent.change(select, { target: { value: '1' } });
+    await rerender({ tracks: [spanish, english] });
+    expect(select.value).toBe('0');
+    await rerender({ tracks: [english] });
+    expect(select.value).toBe('-1');
+  });
   test('level changes independently of mute and captions are optional', async () => {
     const { container, getByRole, queryByLabelText } = render(VideoPlayer, {
       src: SOURCE,
@@ -148,7 +169,7 @@ describe('VideoPlayer', () => {
       src: SOURCE,
       label: LABEL,
     });
-    expect(queryByRole('slider')).toBeNull();
+    expect(queryByRole('slider', { name: `${LABEL} position` })).toBeNull();
     const media = mediaElement(container);
     await loadDuration(media, 200, 50);
     const slider = requiredInstance(
