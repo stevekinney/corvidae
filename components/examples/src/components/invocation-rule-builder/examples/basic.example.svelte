@@ -1,7 +1,7 @@
 <script lang="ts" module>
   export const title = 'Pull request rules';
   export const description =
-    'Configure which code review agents run based on pull request conditions such as changed paths, labels, and author membership.';
+    'Review compact rules, then choose Edit to change the conditions and agents for one rule.';
 </script>
 
 <script lang="ts">

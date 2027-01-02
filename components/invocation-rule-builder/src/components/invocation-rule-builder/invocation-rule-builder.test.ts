@@ -129,8 +129,14 @@ function sentence(container: HTMLElement): string {
 
 /** Presses a condition or an action and returns the editor it opens. */
 async function openPart(container: HTMLElement, id: string): Promise<HTMLElement> {
+  await openRule(container);
   await fireEvent.click(container.querySelector<HTMLElement>(`[data-irb-part="${id}"]`)!);
   return document.querySelector<HTMLElement>('.cinder-invocation-rule-builder__editor')!;
+}
+
+async function openRule(container: HTMLElement): Promise<void> {
+  const edit = container.querySelector<HTMLElement>('[data-irb-rule-edit]');
+  if (edit?.getAttribute('aria-expanded') === 'false') await fireEvent.click(edit);
 }
 
 /** The controls in the first condition's editor. */
@@ -167,8 +173,17 @@ const editorIsOpen = (container: HTMLElement) =>
 
 /** Presses the pencil and returns the name's field. */
 async function startRename(container: HTMLElement): Promise<HTMLTextAreaElement> {
-  await fireEvent.click(container.querySelector<HTMLElement>('[data-irb-rule-rename]')!);
+  await chooseRuleMenuItem(container, 'Rename');
+  await waitFor(() => expect(container.querySelector('textarea')).not.toBeNull());
   return container.querySelector('textarea')!;
+}
+
+async function chooseRuleMenuItem(container: HTMLElement, name: string): Promise<void> {
+  await fireEvent.click(container.querySelector<HTMLElement>('[data-irb-rule-menu]')!);
+  const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((element) =>
+    element.textContent?.includes(name),
+  )!;
+  await fireEvent.click(item);
 }
 
 async function commitField(container: HTMLElement, value: string): Promise<void> {
@@ -543,6 +558,7 @@ describe('InvocationRuleBuilder', () => {
 
     test('add-condition button calls onValueChange with add-condition change', async () => {
       const { container, onValueChange } = renderBuilder([makeRule()]);
+      await openRule(container);
       const addCondBtn = container.querySelector<HTMLElement>('[data-irb-add="condition"]')!;
 
       await fireEvent.click(addCondBtn);
@@ -570,6 +586,7 @@ describe('InvocationRuleBuilder', () => {
 
     test('add-action button calls onValueChange with add-action change', async () => {
       const { container, onValueChange } = renderBuilder([makeRule()]);
+      await openRule(container);
       const addActionBtn = container.querySelector<HTMLElement>('[data-irb-add="action"]')!;
 
       await fireEvent.click(addActionBtn);
@@ -650,6 +667,7 @@ describe('InvocationRuleBuilder', () => {
       const originalConditionsRef = originalRules[0]!.conditions;
       const { container, onValueChange } = renderBuilder(originalRules);
 
+      await openRule(container);
       const addCondBtn = container.querySelector<HTMLElement>('[data-irb-add="condition"]')!;
       await fireEvent.click(addCondBtn);
 
@@ -688,8 +706,9 @@ describe('InvocationRuleBuilder', () => {
   });
 
   describe('conditions-only mode', () => {
-    test('defaults to full mode (conditions + actions) when the mode prop is omitted', () => {
+    test('defaults to full mode (conditions + actions) when the mode prop is omitted', async () => {
       const { container } = renderBuilder([makeRule()]);
+      await openRule(container);
       expect(container.querySelector('[data-irb-add="action"]')).not.toBeNull();
       expect(sentence(container)).toContain('Run Security Review');
     });
@@ -772,6 +791,7 @@ describe('InvocationRuleBuilder', () => {
     test('add-condition seeds the new condition with the fixed operator set default (eq)', async () => {
       const rule = makeRule({ conditions: [] });
       const { container, onValueChange } = renderConditionsOnlyBuilder([rule]);
+      await openRule(container);
       const addCondBtn = container.querySelector<HTMLElement>('[data-irb-add="condition"]')!;
 
       await fireEvent.click(addCondBtn);
@@ -934,6 +954,7 @@ describe('InvocationRuleBuilder', () => {
         const { container, onValueChange } = renderConditionsOnlyBuilder([rule], {
           fieldOptions: [{ value: 'enabled', label: 'Enabled', type: 'boolean' }],
         });
+        await openRule(container);
         const addCondBtn = container.querySelector<HTMLElement>('[data-irb-add="condition"]')!;
 
         await fireEvent.click(addCondBtn);
@@ -957,6 +978,7 @@ describe('InvocationRuleBuilder', () => {
             },
           ],
         });
+        await openRule(container);
         const addCondBtn = container.querySelector<HTMLElement>('[data-irb-add="condition"]')!;
 
         await fireEvent.click(addCondBtn);
@@ -970,6 +992,7 @@ describe('InvocationRuleBuilder', () => {
         const { container, onValueChange } = renderConditionsOnlyBuilder([rule], {
           fieldOptions: [{ value: 'retries', label: 'Retries', type: 'number' }],
         });
+        await openRule(container);
         const addCondBtn = container.querySelector<HTMLElement>('[data-irb-add="condition"]')!;
 
         await fireEvent.click(addCondBtn);
@@ -983,6 +1006,7 @@ describe('InvocationRuleBuilder', () => {
         const { container, onValueChange } = renderConditionsOnlyBuilder([rule], {
           fieldOptions: [{ value: 'label', label: 'Label' }],
         });
+        await openRule(container);
         const addCondBtn = container.querySelector<HTMLElement>('[data-irb-add="condition"]')!;
 
         await fireEvent.click(addCondBtn);
@@ -1072,6 +1096,7 @@ describe('InvocationRuleBuilder', () => {
           actions: [makeAction()],
         });
         const { container, onValueChange } = renderConditionsOnlyBuilder([ruleWithActions]);
+        await openRule(container);
         const addCondBtn = container.querySelector<HTMLElement>('[data-irb-add="condition"]')!;
 
         await fireEvent.click(addCondBtn);
@@ -1097,6 +1122,7 @@ describe('InvocationRuleBuilder', () => {
           editedRule,
           untouchedRule,
         ]);
+        await openRule(container);
         const addCondBtn = container.querySelectorAll<HTMLElement>(
           '[data-irb-add="condition"]',
         )[0]!;
@@ -1111,6 +1137,7 @@ describe('InvocationRuleBuilder', () => {
       test('full mode still preserves actions on edit (does not strip them)', async () => {
         const rule = makeRule({ actions: [makeAction()] });
         const { container, onValueChange } = renderBuilder([rule]);
+        await openRule(container);
         const addCondBtn = container.querySelector<HTMLElement>('[data-irb-add="condition"]')!;
 
         await fireEvent.click(addCondBtn);
@@ -1127,6 +1154,7 @@ describe('InvocationRuleBuilder', () => {
           actions: [makeAction()],
         });
         const { container, onValueChange } = renderConditionsOnlyBuilder([ruleWithLegacyOperator]);
+        await openRule(container);
         const addCondBtn = container.querySelector<HTMLElement>('[data-irb-add="condition"]')!;
 
         await fireEvent.click(addCondBtn);
@@ -1142,6 +1170,7 @@ describe('InvocationRuleBuilder', () => {
           conditions: [makeCondition({ field: 'label', operator: 'gte', value: 'foo' })],
         });
         const { container, onValueChange } = renderConditionsOnlyBuilder([rule]);
+        await openRule(container);
         const addCondBtn = container.querySelector<HTMLElement>('[data-irb-add="condition"]')!;
 
         await fireEvent.click(addCondBtn);
@@ -1155,6 +1184,7 @@ describe('InvocationRuleBuilder', () => {
           conditions: [makeCondition({ field: 'path', operator: 'matches', value: 'src/**' })],
         });
         const { container, onValueChange } = renderBuilder([rule]);
+        await openRule(container);
         const addCondBtn = container.querySelector<HTMLElement>('[data-irb-add="condition"]')!;
 
         await fireEvent.click(addCondBtn);
@@ -1501,8 +1531,9 @@ describe('InvocationRuleBuilder', () => {
       expect(container.querySelector('.cinder-invocation-rule-builder__code') !== null).toBe(code);
     });
 
-    test('an empty rule says in words what it can hold and that it always runs', () => {
+    test('an empty rule says in words what it can hold and that it always runs', async () => {
       const { container } = renderBuilder([makeRule({ conditions: [], actions: [] })]);
+      await openRule(container);
       expect(sentence(container)).toContain(
         'When Add condition Without one, this rule always runs. Run Add action',
       );
@@ -1523,8 +1554,45 @@ describe('InvocationRuleBuilder', () => {
   });
 
   describe('the editor', () => {
+    test('editing one rule keeps committed changes and returns focus on close', async () => {
+      const { container, rules } = renderKept([makeRule(), makeRule({ id: 'r2', label: 'Other' })]);
+      expect(container.querySelector('[data-irb-part]')).toBeNull();
+      await openRule(container);
+      expect(container.querySelector('[data-irb-rule="r2"] [data-irb-part]')).toBeNull();
+      const { value } = await openCondition(container);
+      await fireEvent.input(value, { target: { value: 'docs/**' } });
+      await fireEvent.click(
+        editorButton(document.querySelector('.cinder-invocation-rule-builder__editor')!, 'Done'),
+      );
+      const edit = container.querySelector<HTMLElement>('[data-irb-rule-edit]')!;
+      await fireEvent.click(edit);
+      await waitFor(() => expect(document.activeElement).toBe(edit));
+      expect(rules()[0]?.conditions[0]?.value).toBe('docs/**');
+      expect(container.querySelector('[data-irb-part]')).toBeNull();
+      expect(sentence(container)).toContain('docs/**');
+    });
+
+    test('closing a rule removes an untouched provisional condition', async () => {
+      const { container, rules } = renderKept([makeRule()]);
+      await openRule(container);
+      await fireEvent.click(container.querySelector('[data-irb-add="condition"]')!);
+      await waitFor(() => expect(editorIsOpen(container)).toBe(true));
+      await fireEvent.click(container.querySelector('[data-irb-rule-edit]')!);
+      await waitFor(() => expect(rules()[0]?.conditions).toHaveLength(1));
+    });
+
+    test('closing a rule removes an untouched provisional action', async () => {
+      const { container, rules } = renderKept([makeRule()]);
+      await openRule(container);
+      await fireEvent.click(container.querySelector('[data-irb-add="action"]')!);
+      await waitFor(() => expect(editorIsOpen(container)).toBe(true));
+      await fireEvent.click(container.querySelector('[data-irb-rule-edit]')!);
+      await waitFor(() => expect(rules()[0]?.actions).toHaveLength(1));
+    });
+
     test('pressing a condition opens its editor, and pressing it again closes it', async () => {
       const { container } = renderBuilder([makeRule()]);
+      await openRule(container);
       const part = container.querySelector<HTMLElement>('[data-irb-part="c1"]')!;
       expect(part.getAttribute('aria-haspopup')).toBe('dialog');
 
@@ -1540,6 +1608,7 @@ describe('InvocationRuleBuilder', () => {
 
     test('backing out of a condition just added takes it away again', async () => {
       const { container, rules } = renderKept([makeRule()]);
+      await openRule(container);
       await fireEvent.click(container.querySelector('[data-irb-add="condition"]')!);
       await waitFor(() => expect(editorIsOpen(container)).toBe(true));
       expect(rules()[0]?.conditions).toHaveLength(2);
@@ -1552,6 +1621,7 @@ describe('InvocationRuleBuilder', () => {
 
     test('pressing a condition just added backs out of it too', async () => {
       const { container, rules } = renderKept([makeRule()]);
+      await openRule(container);
       await fireEvent.click(container.querySelector('[data-irb-add="condition"]')!);
       await waitFor(() => expect(editorIsOpen(container)).toBe(true));
 
@@ -1563,6 +1633,7 @@ describe('InvocationRuleBuilder', () => {
 
     test('a condition just added stays once it is changed, or when Done is pressed', async () => {
       const { container, rules } = renderKept([makeRule()]);
+      await openRule(container);
       for (const [index, keep] of ['change', 'done'].entries()) {
         await fireEvent.click(container.querySelector('[data-irb-add="condition"]')!);
         await waitFor(() => expect(editorIsOpen(container)).toBe(true));
@@ -1634,7 +1705,7 @@ describe('InvocationRuleBuilder', () => {
         expect(container.querySelector('textarea')).toBeNull();
         expect(rules()[0]?.label).toBe(name);
         await waitFor(() =>
-          expect(document.activeElement?.getAttribute('aria-label')).toBe(`Rename ${name}`),
+          expect(document.activeElement?.getAttribute('aria-label')).toBe(`Edit ${name}`),
         );
       }
     });
@@ -1684,23 +1755,24 @@ describe('InvocationRuleBuilder', () => {
         }),
       ];
       const { container, onValueChange } = renderBuilder(shared);
-      const [first, action, other] = [
-        ...container.querySelectorAll<HTMLElement>('[data-irb-part="x"]'),
-      ];
-      const open = () =>
-        [first, action, other].map((part) => part?.getAttribute('aria-expanded') === 'true');
+      await openRule(container);
+      const [first, action] = [...container.querySelectorAll<HTMLElement>('[data-irb-part="x"]')];
       const editor = () =>
         document.querySelector<HTMLElement>('.cinder-invocation-rule-builder__editor')!;
 
       await fireEvent.click(first!);
-      expect(open()).toEqual([true, false, false]);
+      expect(first?.getAttribute('aria-expanded')).toBe('true');
 
       await fireEvent.click(action!);
-      expect(open()).toEqual([false, true, false]);
+      expect(action?.getAttribute('aria-expanded')).toBe('true');
       expect(editor().querySelector('[id$="-editor-action"]')).not.toBeNull();
 
+      await fireEvent.click(container.querySelectorAll<HTMLElement>('[data-irb-rule-edit]')[1]!);
+      const other = container.querySelector<HTMLElement>(
+        '[data-irb-rule="r2"] [data-irb-part="x"]',
+      )!;
       await fireEvent.click(other!);
-      expect(open()).toEqual([false, false, true]);
+      expect(other.getAttribute('aria-expanded')).toBe('true');
       expect(editor().querySelector<HTMLInputElement>('[id$="-editor-value"]')!.value).toBe('two');
 
       await fireEvent.click(editorButton(editor(), 'Remove'));
@@ -1715,7 +1787,7 @@ describe('InvocationRuleBuilder', () => {
 
     test('removing a rule that holds something asks first', async () => {
       const { container, onValueChange } = renderBuilder([makeRule(), second()]);
-      await fireEvent.click(container.querySelector('[aria-label="Remove PR Review Rule"]')!);
+      await chooseRuleMenuItem(container, 'Remove');
       expect(onValueChange).not.toHaveBeenCalled();
       const dialog = document.querySelector<HTMLElement>('[role="alertdialog"], dialog')!;
       expect(dialog.textContent).toContain('Remove “PR Review Rule”?');
@@ -1732,7 +1804,7 @@ describe('InvocationRuleBuilder', () => {
       const { container, onValueChange } = renderBuilder([
         makeRule({ conditions: [], actions: [] }),
       ]);
-      await fireEvent.click(container.querySelector('[data-irb-rule-remove]')!);
+      await chooseRuleMenuItem(container, 'Remove');
       expect(onValueChange).toHaveBeenCalledTimes(1);
     });
   });

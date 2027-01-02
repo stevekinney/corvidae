@@ -180,7 +180,7 @@ None.
 
 ## Accessibility
 
-Each condition and action is a button named by its own words, such as "Path matches src/auth/**", and opens a dialog labeled "Condition" or "Action". The add buttons name their rule ("Add condition to Dependency changes"), as do Rename, Remove and the grip ("Move Dependency changes"). A live region announces what was added, removed or moved.
+Edit reveals one rule's condition and action buttons, named by their own words, such as "Path matches src/auth/**". Each opens a dialog labeled "Condition" or "Action". The add buttons name their rule ("Add condition to Dependency changes"), and the rule menu offers Rename, Move up, Move down and Remove. The grip is named for its rule ("Move Dependency changes"). A live region announces what was added, removed or moved.
 
 The `label` is the heading of the region, and each rule's name is a heading below it. Conditions and actions are lists named after their rule.
 

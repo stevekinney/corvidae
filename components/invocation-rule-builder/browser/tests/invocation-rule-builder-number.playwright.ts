@@ -10,6 +10,10 @@ import { expect, test } from '@playwright/test';
 
 test('Enter keeps a number typed over an empty one', async ({ page }) => {
   await page.goto(fixtureRoute('invocation-rule-builder'), { waitUntil: 'load' });
+  await page
+    .getByTestId('number-conditions')
+    .getByRole('button', { name: /^Edit / })
+    .click();
   const part = page.getByTestId('number-conditions').locator('[data-irb-part]');
   await expect(part).toContainText('Retry count is at least 3');
 

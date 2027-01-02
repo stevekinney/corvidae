@@ -131,23 +131,8 @@
     box-shadow: var(--_cinder-focus-ring-shadow);
   }
 
-  .cinder-invocation-rule-builder__rule-controls {
-    display: flex;
-    flex-shrink: 0;
-    align-items: center;
-    gap: var(--cinder-space-2);
-    margin-inline-start: auto;
-  }
-
-  /* The three are one quiet set: Remove is red in its glyph, and its face answers under the pointer. */
-  .cinder-invocation-rule-builder__rule-controls
-    > .cinder-button[data-irb-rule-remove]:not(:hover, :active, :focus-visible) {
-    border-color: var(--cinder-border-muted);
-    background: color-mix(in oklch, var(--cinder-surface), var(--cinder-text-default) 4%);
-  }
-
   .cinder-invocation-rule-builder__rule-menu {
-    display: none;
+    display: block;
     flex-shrink: 0;
     margin-inline-start: auto;
   }
@@ -275,16 +260,31 @@
     .cinder-invocation-rule-builder__parts {
       row-gap: calc(var(--cinder-touch-target-min) - var(--_cinder-painted-height-md));
     }
-
-    .cinder-invocation-rule-builder__rule-controls {
-      gap: calc(var(--cinder-touch-target-min) - var(--_cinder-painted-height-md));
-    }
   }
 
   /* A condition reads in the direction of its own words, on a page of either direction. */
   .cinder-invocation-rule-builder__part,
   .cinder-invocation-rule-builder__words {
     unicode-bidi: plaintext;
+    overflow-wrap: anywhere;
+  }
+
+  .cinder-invocation-rule-builder__rule[data-irb-editing] .cinder-invocation-rule-builder__parts {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .cinder-invocation-rule-builder__rule[data-irb-editing]
+    .cinder-invocation-rule-builder__item-body {
+    flex: 1 1 auto;
+  }
+
+  .cinder-invocation-rule-builder__rule[data-irb-editing] [data-irb-kind='condition'] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr);
+    gap: var(--cinder-space-2);
+    flex: 1 1 auto;
+    border-radius: var(--cinder-control-radius);
   }
 
   @media (hover: hover) {
@@ -352,17 +352,8 @@
     margin: 0;
   }
 
-  /* On a narrow card each part takes its own line, with "When" and each "and" in one column, and
-     one menu holds what the wide card spreads over three buttons. */
+  /* On a narrow card each part takes its own line, with "When" and each "and" in one column. */
   @container cinder-invocation-rule-builder-rule (max-inline-size: 32rem) {
-    .cinder-invocation-rule-builder__rule-controls {
-      display: none;
-    }
-
-    .cinder-invocation-rule-builder__rule-menu {
-      display: block;
-    }
-
     .cinder-invocation-rule-builder__clause {
       --_cinder-irb-keyword-column: 2.5rem;
       grid-template-columns: var(--_cinder-irb-keyword-column) minmax(0, 1fr);
