@@ -39,6 +39,7 @@ export const appFixtureDeclarations = {
   'modal-body-spacing': ['assertion'],
   'modal-region': ['assertion'],
   navigation: ['assertion'],
+  'newsletter-signup': ['assertion'],
   'own-forms': ['assertion'],
   'page-header': ['assertion'],
   'page-header-wide-actions': ['assertion'],
