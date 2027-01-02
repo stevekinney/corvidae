@@ -446,8 +446,7 @@
             {/if}
             <span class="cinder-kanban-board__card-count">
               {column.cards.length}<span class="cinder-sr-only"
-                >{' '}
-                {column.cards.length === 1 ? 'card' : 'cards'}</span
+                >{column.cards.length === 1 ? ' card' : ' cards'}</span
               >
             </span>
           </div>
