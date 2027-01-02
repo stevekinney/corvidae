@@ -29,6 +29,42 @@ async function renderedCells(page: Page) {
 }
 
 test.describe('DataGrid row virtualization', () => {
+  test('copies a selected row after it leaves the rendered window', async ({ componentPage }) => {
+    const page = await componentPage.open({
+      entry: getEntry('data-grid'),
+      theme: lightTheme,
+      viewport: desktopViewport,
+      fixtureName: 'assertion',
+    });
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: {
+          writeText: (text: string) => {
+            Reflect.set(window, '__cinderDataGridCopiedText', text);
+            return Promise.resolve();
+          },
+        },
+      });
+    });
+    const grid = page.locator(`${virtualizedExample} [role="grid"]`);
+    const first = page.locator(
+      `${virtualizedExample} [role="row"][aria-rowindex="2"] [data-cinder-column-key="timestamp"]`,
+    );
+    await first.click();
+    await page.keyboard.press('Shift+ArrowDown');
+    await grid.evaluate((element) => {
+      element.scrollTop = 25_000 * 32;
+    });
+    await expect(first).toHaveCount(0);
+    await page.keyboard.press('Control+C');
+    await expect
+      .poll(() => page.evaluate(() => Reflect.get(window, '__cinderDataGridCopiedText')))
+      .toBe('2026-06-17T00:00:00Z\n2026-06-17T01:00:00Z');
+    await expect(page.locator(`${virtualizedExample} [role="status"]`)).toHaveText(
+      'Copied 2 cells',
+    );
+  });
   test('real scroll keeps a 50k-row grid windowed with full ARIA metadata', async ({
     componentPage,
   }) => {

@@ -524,7 +524,58 @@ describe('DataGrid selection', () => {
     );
   });
 
-  test('copies non-contiguous selected cells without filling the bounding box', async () => {
+  test('copies a vertical range including an empty selected value', async () => {
+    const writeText = mock(() => Promise.resolve());
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    const { container } = render(OrderDataGrid, {
+      rows: [rows[0]!, { ...rows[1]!, customer: '' }, rows[2]!],
+      columns,
+      getRowId: getOrderId,
+      'aria-label': 'Orders',
+    });
+    const grid = container.querySelector<HTMLElement>('[role="grid"]')!;
+    await fireEvent.keyDown(grid, { key: 'ArrowDown', shiftKey: true });
+    await fireEvent.keyDown(grid, { key: 'ArrowDown', shiftKey: true });
+    await fireEvent.keyDown(grid, { key: 'c', ctrlKey: true });
+    expect(writeText).toHaveBeenCalledWith('Ada Lovelace\n\nKatherine Johnson');
+    await waitFor(() =>
+      expect(container.querySelector('[role="status"]')?.textContent).toBe('Copied 3 cells'),
+    );
+  });
+
+  test('copies the committed value supplied after editing', async () => {
+    const writeText = mock(() => Promise.resolve());
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    const editable = [{ ...columns[0]!, editable: true }];
+    const onCellEdit = mock();
+    const { container, rerender } = render(OrderDataGrid, {
+      rows,
+      columns: editable,
+      getRowId: getOrderId,
+      onCellEdit,
+      'aria-label': 'Orders',
+    });
+    const grid = container.querySelector<HTMLElement>('[role="grid"]')!;
+    await fireEvent.keyDown(grid, { key: 'Enter' });
+    const input = getDataCell(container, 0, 0).querySelector('input')!;
+    await fireEvent.input(input, { target: { value: 'Ada Byron' } });
+    await fireEvent.blur(input);
+    expect(onCellEdit).toHaveBeenCalledWith(rows[0], 'customer', 'Ada Byron');
+    await rerender({
+      rows: [{ ...rows[0]!, customer: 'Ada Byron' }, ...rows.slice(1)],
+      columns: editable,
+      getRowId: getOrderId,
+      onCellEdit,
+      'aria-label': 'Orders',
+    });
+    await fireEvent.keyDown(grid, { key: 'c', ctrlKey: true });
+    expect(writeText).toHaveBeenCalledWith('Ada Byron');
+    await waitFor(() =>
+      expect(container.querySelector('[role="status"]')?.textContent).toBe('Copied 1 cell'),
+    );
+  });
+
+  test('copies non-contiguous selected cells with empty fields for gaps', async () => {
     const writeText = mock(() => Promise.resolve());
     Object.defineProperty(navigator, 'clipboard', {
       configurable: true,
@@ -545,9 +596,85 @@ describe('DataGrid selection', () => {
       ctrlKey: true,
     });
 
-    expect(writeText).toHaveBeenCalledWith('Ada Lovelace\n512');
+    expect(writeText).toHaveBeenCalledWith('Ada Lovelace\t\t\n\t\t\n\t\t512');
     await waitFor(() =>
       expect(container.querySelector('[role="status"]')?.textContent).toBe('Copied 2 cells'),
+    );
+  });
+
+  test('quotes delimiters, quotes and line breaks in copied values', async () => {
+    const writeText = mock(() => Promise.resolve());
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    const { container } = render(OrderDataGrid, {
+      rows: [{ id: 'one', customer: 'A\t"B"', status: 'line\r\nnext', total: 0 }],
+      columns,
+      getRowId: getOrderId,
+      'aria-label': 'Orders',
+    });
+    const grid = container.querySelector<HTMLElement>('[role="grid"]')!;
+    await fireEvent.keyDown(grid, { key: 'a', metaKey: true });
+    await fireEvent.keyDown(grid, { key: 'c', metaKey: true });
+    expect(writeText).toHaveBeenCalledWith('"A\t""B"""\t"line\r\nnext"\t0');
+    await waitFor(() =>
+      expect(container.querySelector('[role="status"]')?.textContent).toBe('Copied 3 cells'),
+    );
+  });
+
+  test('copies a reversed range in sorted row and pinned column order', async () => {
+    const writeText = mock(() => Promise.resolve());
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    const { container } = render(OrderDataGrid, {
+      rows,
+      columns: [columns[0]!, { ...columns[2]!, pin: 'left', sortable: true }, columns[1]!],
+      sortModel: [{ key: 'total', direction: 'descending' }],
+      getRowId: getOrderId,
+      'aria-label': 'Orders',
+    });
+    expect(
+      container.querySelector('[role="columnheader"][aria-sort="descending"]')?.textContent,
+    ).toContain('Total');
+    expect([0, 1, 2].map((index) => getDataCell(container, index, 0).textContent)).toEqual([
+      '512',
+      '256',
+      '124',
+    ]);
+    await fireEvent.click(getDataCell(container, 2, 2));
+    await fireEvent.click(getDataCell(container, 0, 0), { shiftKey: true });
+    await fireEvent.keyDown(container.querySelector<HTMLElement>('[role="grid"]')!, {
+      key: 'c',
+      metaKey: true,
+    });
+    expect(writeText).toHaveBeenCalledWith(
+      '512\tKatherine Johnson\tQueued\n256\tGrace Hopper\tShipped\n124\tAda Lovelace\tPacked',
+    );
+    await waitFor(() =>
+      expect(container.querySelector('[role="status"]')?.textContent).toBe('Copied 9 cells'),
+    );
+  });
+
+  test('excludes a column removed from the visible columns before copying', async () => {
+    const writeText = mock(() => Promise.resolve());
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    const { container, rerender } = render(OrderDataGrid, {
+      rows,
+      columns,
+      getRowId: getOrderId,
+      'aria-label': 'Orders',
+    });
+    await rerender({
+      rows,
+      columns: [columns[0]!, columns[2]!],
+      getRowId: getOrderId,
+      'aria-label': 'Orders',
+    });
+    const grid = container.querySelector<HTMLElement>('[role="grid"]')!;
+    await fireEvent.keyDown(grid, { key: 'a', ctrlKey: true });
+    await fireEvent.keyDown(grid, { key: 'c', ctrlKey: true });
+    expect(writeText).toHaveBeenCalledWith(
+      'Ada Lovelace\t124\nGrace Hopper\t256\nKatherine Johnson\t512',
+    );
+    await waitFor(() =>
+      expect(container.querySelector('[role="status"]')?.textContent).toBe('Copied 6 cells'),
     );
   });
 
