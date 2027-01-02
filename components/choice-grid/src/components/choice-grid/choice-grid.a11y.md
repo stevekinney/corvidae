@@ -20,6 +20,8 @@ Purpose: Responsive grid of large selectable choices with roving keyboard focus,
 
 Keyboard behavior should follow the native control or documented ARIA pattern. Do not add extra key handlers that conflict with text entry, selection, or assistive-technology shortcuts.
 
+An explicit activation grid is a labelled group of buttons. Arrow keys move focus without running an action. Enter, Space and clicks activate the focused or clicked button.
+
 Keep focus indicators visible. If you wrap or restyle ChoiceGrid, verify the focused element remains visually apparent in default and forced-colors modes.
 
 ## Names, roles, and state

@@ -30,6 +30,17 @@ Responsive grid of large selectable choices with roving keyboard focus, selectio
 - Selecting from a long dynamic list — use combobox or select instead.
 - Choosing one of two to five short values in a compact inline context — use segmented-control instead.
 
+## Explicit activation
+
+Pass `onActivate` when each tile runs an action, such as submitting an answer immediately. The grid renders a labelled group of buttons. Arrow keys move focus, and Enter, Space or a click invokes the callback with the tile value. An enabled tile can be activated repeatedly. Selection props are ignored in this mode.
+
+```svelte
+<ChoiceGrid ariaLabel="Submit an answer" onActivate={submitAnswer}>
+  <ChoiceGrid.Item value="a">Option A</ChoiceGrid.Item>
+  <ChoiceGrid.Item value="b">Option B</ChoiceGrid.Item>
+</ChoiceGrid>
+```
+
 ## Card variant
 
 `variant="card"` on `<ChoiceGrid>` draws each item as a left-aligned card instead of a centered quiz tile: a radio indicator (a checkbox indicator when `multiple`), an optional icon before the title, and an optional one-sentence description under it. Use it when each choice needs a sentence of explanation, such as the type of source being connected. The item's children are the title; `description` is a string and `icon` is a snippet. The selected card takes the accent border and tint, and the indicator carries the selection too, so it never rests on color alone. The grid still owns selection, roving focus and the radiogroup or group roles, and `description` is linked to the item with `aria-describedby`.
@@ -90,6 +101,7 @@ Responsive grid of large selectable choices with roving keyboard focus, selectio
 | `values` | `string`[] | no | — | Currently selected values (multi-select mode). Bindable. Only used when `multiple` is `true` — set `multiple` explicitly to switch modes; binding `values` alone does NOT enable multi-select. |
 | `variant` | `"tile"` \| `"card"` \| `"row"` | no | `"tile"` | How items are drawn. `'tile'` (the default) keeps the centered quiz tile; `'card'` draws a left-aligned card with a radio (or checkbox when `multiple`) indicator, so each choice can carry an icon and a one-sentence description. `'row'` draws the card's content as flat rows with no border or fill of their own and a hairline between them, for choices inside a panel that already has an edge. Selection, roving focus and ARIA roles are identical in all three. `size` applies to tiles only. |
 | `children` | `(opaque)` | yes | — | `ChoiceGridItem` children. Not expressible in JSON Schema; see the component types for the signature. |
+| `onActivate` | `(opaque)` | no | — | Render items as buttons that run an action without changing selection. Arrow keys move focus; Enter, Space and clicks activate the item. Selection props are ignored while this callback is provided. Not expressible in JSON Schema; see the component types for the signature. |
 | `onValueChange` | `(opaque)` | no | — | Called with the new value when a person changes a single-select grid. Not called when the parent sets `value`. Not expressible in JSON Schema; see the component types for the signature. |
 | `onValuesChange` | `(opaque)` | no | — | Called with the new values when a person changes a `multiple` grid. Not called when the parent sets `values`. Not expressible in JSON Schema; see the component types for the signature. |
 

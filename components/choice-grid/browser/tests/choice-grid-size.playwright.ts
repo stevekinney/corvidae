@@ -107,3 +107,30 @@ test.describe('ChoiceGrid compact size', () => {
     await expect(second).toHaveAttribute('data-cinder-selected', '');
   });
 });
+
+test('explicit activation cards and rows use the full width for their content', async ({
+  page,
+}) => {
+  await page.goto(`${CHOICE_GRID_ROUTE}&actions`, { waitUntil: 'load' });
+
+  for (const variant of ['card', 'row']) {
+    const action = page
+      .getByRole('group', { name: variant })
+      .getByRole('button', { name: 'Action' });
+    await expect(action).toBeVisible();
+    const unusedWidth = await action.evaluate((element) => {
+      const content = element.firstElementChild;
+      if (!content) throw new Error('The action has no content');
+      const styles = getComputedStyle(element);
+      return (
+        element.clientWidth -
+        Number.parseFloat(styles.paddingInlineStart) -
+        Number.parseFloat(styles.paddingInlineEnd) -
+        content.getBoundingClientRect().width
+      );
+    });
+    expect(unusedWidth).toBeCloseTo(0, 0);
+    await action.click();
+    await expect(page.getByRole('status')).toHaveText(variant);
+  }
+});

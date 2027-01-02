@@ -39,6 +39,7 @@
     disabled = false,
     onValueChange,
     onValuesChange,
+    onActivate,
     class: className,
     children,
     ...rest
@@ -50,6 +51,8 @@
   type RegisteredItem = { element: HTMLElement; disabled: boolean };
   const items: Map<string, RegisteredItem> = new Map();
   let version = $state(0);
+  let focusedAction = $state<string | null>(null);
+  const explicitActivation = $derived(onActivate !== undefined);
 
   const singleSelection = $derived(
     createSingleSelection(
@@ -73,6 +76,7 @@
   );
 
   function isSelected(candidate: string): boolean {
+    if (explicitActivation) return false;
     if (multiple) {
       return multiSelection.isSelected(candidate);
     }
@@ -84,6 +88,11 @@
     // disabled — items forward keydown unconditionally (so navigation isn't
     // trapped), which means Space/Enter can reach here for a disabled item.
     if (isItemDisabled(candidate)) return;
+    if (onActivate) {
+      focusedAction = candidate;
+      onActivate(candidate);
+      return;
+    }
     if (multiple) {
       multiSelection.toggle(candidate);
     } else {
@@ -120,6 +129,13 @@
     void values;
     const ordered = orderedKeys();
     if (ordered.length === 0) return null;
+
+    if (explicitActivation) {
+      if (focusedAction !== null && items.has(focusedAction) && !isItemDisabled(focusedAction)) {
+        return focusedAction;
+      }
+      return ordered.find((key) => !isItemDisabled(key)) ?? null;
+    }
 
     if (!multiple && value !== null && value !== undefined) {
       if (items.has(value) && !isItemDisabled(value)) return value;
@@ -176,7 +192,7 @@
     if (event.key === ' ' || event.key === 'Enter') {
       event.preventDefault();
       const focusedValue = keys[currentIndex];
-      if (focusedValue !== undefined) {
+      if (focusedValue !== undefined && !(explicitActivation && event.repeat)) {
         select(focusedValue);
       }
       return;
@@ -204,7 +220,9 @@
     // WAI-ARIA radiogroup pattern: arrow navigation also moves the selection in
     // single-select mode. Multi-select (checkbox semantics) only moves focus —
     // selection toggles on Space/Enter/click.
-    if (!multiple) {
+    if (explicitActivation) {
+      focusedAction = nextValue;
+    } else if (!multiple) {
       select(nextValue);
     }
   }
@@ -215,6 +233,9 @@
     },
     get multiple() {
       return multiple;
+    },
+    get explicitActivation() {
+      return explicitActivation;
     },
     get disabled() {
       return disabled;
@@ -241,7 +262,7 @@
 
   // Dev-time guardrails for the two easy-to-miss API contracts.
   $effect(() => {
-    if (values.length > 0 && !multiple) {
+    if (!explicitActivation && values.length > 0 && !multiple) {
       devWarn(
         'ChoiceGrid: `values` was provided without `multiple`. Binding `values` does not enable multi-select — set `multiple` explicitly. The grid is operating in single-select mode and ignoring `values`.',
       );
@@ -256,7 +277,7 @@
   });
 
   // ARIA role: radiogroup for single-select, group for multi-select.
-  const role = $derived(multiple ? 'group' : 'radiogroup');
+  const role = $derived(explicitActivation || multiple ? 'group' : 'radiogroup');
 
   // Grid renders a configurable HTMLElement tag, while ChoiceGrid preserves
   // the div-specific attributes from its public API. The forwarded attributes
@@ -276,7 +297,7 @@
   aria-label={resolvedAriaLabel}
   aria-labelledby={resolvedAriaLabelledby}
   aria-disabled={disabled || undefined}
-  data-cinder-multiple={multiple || undefined}
+  data-cinder-multiple={(!explicitActivation && multiple) || undefined}
   data-cinder-disabled={disabled || undefined}
   data-cinder-size={size}
   data-cinder-variant={variant === 'tile' ? undefined : variant}
