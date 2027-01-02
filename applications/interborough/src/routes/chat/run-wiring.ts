@@ -113,6 +113,26 @@ const AFTER_RUN_FORWARDED_PROP = 'bureau.afterRunId';
 /** The Bureau's refusal of such a start when the thread has a later run. */
 export const THREAD_ADVANCED = 'THREAD_ADVANCED';
 
+/**
+ * What came of a cancellation: whether the Bureau took it, or the run that was `over` before it,
+ * which the mount accepts too and which stopped nothing.
+ */
+type CancelAnswer = boolean | { readonly over: string };
+
+/** The mount says `aborting` of a run it stops, and of a run that had ended how it did. */
+async function cancelAnswerOf(runId: string, response: Response): Promise<CancelAnswer> {
+  if (!response.ok) return false;
+  let answer: unknown;
+  try {
+    answer = await response.json();
+  } catch {
+    // An answer that cannot be read still says that the cancellation was taken.
+    return true;
+  }
+  const status = isRecord(answer) ? answer['status'] : undefined;
+  return typeof status !== 'string' || status === 'aborting' ? true : { over: runId };
+}
+
 /** A request the mount turned away at the door, as its `RUN_ERROR` says it. */
 export type Refusal = {
   /** The mount's code (`THREAD_BUSY`, `RUN_FAILED`, ...), when it sent one. */
@@ -383,14 +403,14 @@ export type ChatRunWiring = {
   /**
    * Cancels the run whose stream dropped before it showed the run's end, which goes on on the
    * server while the page reconnects: a Stop while reconnecting, through the same route a Stop on
-   * the live stream takes. Resolves once the run has ended, with whether the Bureau accepted the
-   * cancellation, or `undefined` when no stream left a run going.
+   * the live stream takes. Resolves once the run has ended, with what came of the cancellation, or
+   * `undefined` when no stream left a run going.
    *
    * `unread` names a run the page knows was started and has not read, which is then the one to
    * cancel. A cancellation the Bureau did not take, or whose answer was lost, resolves at once: the
    * run may go on for long, and the person is to hear of it while Stop can still be pressed again.
    */
-  cancelDroppedRun(unread?: string): Promise<boolean | undefined>;
+  cancelDroppedRun(unread?: string): Promise<CancelAnswer | undefined>;
   /**
    * Leaves the run it is reading going when the page's own signal ends, as it does when the person
    * leaves the chat. Without it the end of the signal is a Stop, which cancels the Bureau's run.
@@ -1326,7 +1346,7 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
   async function cancelRun(
     nativeRunId: string,
     { tellsAtOnce = false }: { readonly tellsAtOnce?: boolean } = {},
-  ): Promise<boolean> {
+  ): Promise<CancelAnswer> {
     const encoded = encodeURIComponent(nativeRunId);
     const announcements = unstamped;
     const replay = assetRun?.id === nativeRunId ? assetRun.announcements : [];
@@ -1338,7 +1358,7 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
     const accepted = await send(`${AG_UI_PATH}/runs/${encoded}/cancel`, {
       method: 'POST',
     }).then(
-      (response) => response.ok,
+      (response) => cancelAnswerOf(nativeRunId, response),
       () => false,
     );
     if (unendedRunId === nativeRunId) unendedRunId = undefined;

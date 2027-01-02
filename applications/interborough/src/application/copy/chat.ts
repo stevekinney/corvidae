@@ -306,9 +306,9 @@ export const CHAT_COPY = {
     /** The heading over `stopFailed`, which carries the chat's Reconnect. */
     stopFailedTitle: 'Stop didn’t work',
     /**
-     * Said when Stop, pressed while the page was not reading the run, could not cancel it: the run may still be going, and Reconnect shows what it is doing.
+     * Said when Stop, pressed while the page was not reading the run, stopped nothing: that run could not be cancelled, or was over while a newer message's goes on. Reconnect shows what is going.
      */
-    stopFailed: 'The run could not be stopped, and it may still be going. Reconnect to check.',
+    stopFailed: 'Nothing was stopped, and a run may still be going. Reconnect to check.',
   },
   /** Actions on a terminal stopped turn (COR-2437). */
   discardTurn: {
@@ -326,7 +326,13 @@ export const CHAT_COPY = {
     action: 'Regenerate',
     running: 'Regenerating…',
     failed: 'Regeneration failed. Try again.',
-    readbackFailed: 'The regenerated answer was not available after the operation completed.',
+    /** While the page reads the answer the Bureau has written, once that is slow. */
+    reading: 'Loading the new answer…',
+    /** The same read, asked for with `readAgain`. */
+    readingAgain: 'Trying again to load the new answer…',
+    /** Said when that read failed: the answer is kept, and `readAgain` only reads it. */
+    unread: 'The new answer is saved, but it couldn’t be loaded.',
+    readAgain: 'Load it again',
   },
   /** The chat's header and its strip of runs. */
   strip: {

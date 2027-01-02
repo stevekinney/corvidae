@@ -5,7 +5,7 @@ import { newThreadId, runToEnd } from './chat-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_BARRIER_URL, E2E_BASE_URL } from './e2e-constants.ts';
 import { expandToolCalls } from './expand-tool-calls.ts';
-import { expect, test } from './fixtures.ts';
+import { expect, loggedFailedResponse, test } from './fixtures.ts';
 import {
   EXPIRING_APPROVAL_AGENT,
   EXPIRING_APPROVAL_TOOL,
@@ -31,6 +31,35 @@ function recordRequests(page: Page) {
     if (request.url().includes('/bureau/ag-ui/agents/')) starts.push(request.postDataJSON());
   });
   return { regeneration, starts };
+}
+
+/**
+ * How far the button of `alert` is from the alert's own corner, at each width the alert is asked to
+ * hold (COR-3742). It is on a line of its own, under the words.
+ */
+async function placeUnderWords(
+  page: Page,
+  alert: Locator,
+  viewport: { readonly width: number; readonly height: number },
+) {
+  const widths = viewport.width < 500 ? [viewport.width] : [768, 1280, 1920];
+  const places: Array<Record<string, number>> = [];
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: viewport.height });
+    const place = await alert.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      const button = element.querySelector('button')!.getBoundingClientRect();
+      const words = element.querySelector('p')!.getBoundingClientRect();
+      return {
+        fromStart: Math.round(button.left - box.left),
+        underWords: Math.round(button.top - words.bottom),
+      };
+    });
+    expect(place.underWords, `the button's line at ${width}`).toBeGreaterThan(0);
+    places.push({ width, ...place });
+  }
+  await page.setViewportSize({ width: viewport.width, height: viewport.height });
+  return places;
 }
 
 function approvalCard(page: Page, rawCallId: string) {
@@ -362,6 +391,82 @@ for (const viewport of VIEWPORTS) {
       );
       await expect(conversationRegion.locator('.chat-message-line').nth(3)).toBeVisible();
       expect(await textUnderLineActions(page)).toEqual([]);
+    });
+
+    test(`a new answer the page cannot read is said to be saved, and is loaded with no second request at ${viewport.label}`, async ({
+      page,
+      request,
+      checkA11y,
+      pageErrors,
+    }) => {
+      const original = 'The verified answer is retained after the real tool step.';
+      const regenerated = 'The regenerated answer is distinct after the real tool step.';
+      const threadId = newThreadId('regeneration-unread');
+      await runToEnd(request, REGENERATION_PROOF_AGENT, threadId, 'Verify the proof record');
+      await page.goto(`/chats/${threadId}`);
+      const conversationRegion = page.getByRole('region', {
+        name: 'Chat conversation',
+        exact: true,
+      });
+      const answer = conversationRegion.getByText(original, { exact: true });
+      await expect(answer).toBeVisible();
+      const requests = recordRequests(page);
+      // The Bureau writes the answer, and the page's first read of it is never answered. The second
+      // fails, and later ones wait for the press: the page also reads when it gets the focus back.
+      let reads = 0;
+      const pressed = Promise.withResolvers<void>();
+      await page.route('**/ag-ui/threads/*/messages', async (route) => {
+        reads += 1;
+        if (reads === 1) return;
+        if (reads === 2) return route.fulfill({ status: 500, body: '' });
+        await pressed.promise;
+        return route.fallback();
+      });
+      pageErrors.expect({
+        pattern: loggedFailedResponse(500, /\/messages/),
+        reason: 'the test fails the second read of the thread',
+      });
+      await answer.hover();
+      const regenerate = page.getByRole('button', { name: 'Regenerate', exact: true });
+      await regenerate.click();
+      // Said once the read is slow; until then the line stays as it was.
+      await expect(conversationRegion).toContainText('Regenerating…');
+      const slow = page.getByRole('alert').filter({ hasText: 'Loading the new answer…' });
+      await expect(slow).toBeVisible();
+      await expect(conversationRegion).not.toContainText('Regenerating…');
+      await expect(answer).toBeVisible();
+      const places = [await placeUnderWords(page, slow, viewport)];
+      await captureForDesignReview(page, {
+        route: '/chats/:chat',
+        state: `a regenerated answer being read at ${viewport.label}`,
+        source: 'chat-regeneration-expiry.spec.ts',
+      });
+
+      // The sentence offers to read it again, and that read fails.
+      await conversationRegion.getByRole('button', { name: 'Load it again', exact: true }).click();
+      const unread = page
+        .getByRole('alert')
+        .filter({ hasText: 'The new answer is saved, but it couldn’t be loaded.' });
+      await expect(unread).toBeVisible();
+      await expect(answer).toBeVisible();
+      // `Load it again` is where it was, whatever the sentence says and however wide the page is.
+      places.push(await placeUnderWords(page, unread, viewport));
+      expect(places[1]).toEqual(places[0]);
+      await checkA11y(`a regenerated answer not read at ${viewport.label}`);
+      await assertNoOverflow(page);
+      await captureForDesignReview(page, {
+        route: '/chats/:chat',
+        state: `a regenerated answer not read at ${viewport.label}`,
+        source: 'chat-regeneration-expiry.spec.ts',
+      });
+
+      await unread.getByRole('button', { name: 'Load it again', exact: true }).click();
+      pressed.resolve();
+      await expect(conversationRegion).toContainText(regenerated);
+      await expect(unread).toHaveCount(0);
+      await expect(answer).toHaveCount(0);
+      await expect(regenerate).toBeFocused();
+      expect(requests.regeneration).toHaveLength(1);
     });
 
     test(`regenerates the latest ended answer through the real Bureau RPC at ${viewport.label}`, async ({

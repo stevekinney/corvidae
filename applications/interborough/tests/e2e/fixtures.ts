@@ -186,6 +186,30 @@ export function loggedFailedResponse(status: number, urlPattern: RegExp): RegExp
   );
 }
 
+/** An address no page asks for, so the route on it never answers anything. */
+const NEVER_REQUESTED = 'http://kept-interception.invalid/';
+
+/**
+ * Keeps request interception on, in every page of `context`, from a test's first `page.route` to its
+ * end, whatever `page.unroute` the test makes. Removing a page's last route has Playwright turn
+ * interception off in the browser (`Fetch.disable`), and Chromium then holds for ever a request the
+ * page sends in that moment: it never reaches the server and never fails, so the page waits on it
+ * with no way out. Any request can be the one, also one no route of the test matched. Seen with
+ * Playwright 1.63.0 in Chromium, and not in WebKit (COR-3742).
+ */
+function keepInterception(context: BrowserContext): void {
+  let kept: Promise<unknown> | undefined;
+  const keep = (page: Page): void => {
+    const route = page.route.bind(page);
+    page.route = async (...input) => {
+      await (kept ??= context.route(NEVER_REQUESTED, (never) => never.fallback()));
+      return route(...input);
+    };
+  };
+  for (const page of context.pages()) keep(page);
+  context.on('page', keep);
+}
+
 /**
  * Leaves the Bureau's event feed unanswered for the rest of the test. Once the page has loaded, the
  * feed's catch-up (`feed.resync`) asks every Bureau-driven list again, and every view probe still on
@@ -374,8 +398,10 @@ export const test = base.extend<{
   // page made on its own (a refetch, a lookup) is still being fetched. Playwright then throws "Test
   // ended" from that handler into whichever test runs next in the worker, which fails a test that
   // never routed anything. Every handler still running when its test ends is dropped instead.
+  // Until then no request is lost to a route the test removes (`keepInterception`).
   settledRoutes: [
     async ({ context }, use) => {
+      keepInterception(context);
       await use();
       await Promise.all(
         context.pages().map((page) => page.unrouteAll({ behavior: 'ignoreErrors' })),

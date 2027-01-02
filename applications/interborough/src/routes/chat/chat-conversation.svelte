@@ -1686,9 +1686,74 @@
   );
   const retryCommands = createPendingCommandKey();
 
-  /** Replaces the latest completed answer through the host-owned Bureau operation. */
-  function regenerateAnswer(messageId: string): Promise<void> {
-    return session.regenerateAnswer(messageId);
+  /** How long the read of a new answer may take before the page says so and offers to read again. */
+  const SLOW_READ_MILLISECONDS = 1_000;
+  /** The command whose new answer is slow to load. */
+  let slowRead = $state<string | undefined>();
+  const readingCommand = $derived(
+    session.regeneration?.status === 'reading' ? session.regeneration.commandId : undefined,
+  );
+  $effect(() => {
+    const command = readingCommand;
+    if (command === undefined) return;
+    // poll-reason: timer
+    const timer = setTimeout(() => (slowRead = command), SLOW_READ_MILLISECONDS);
+    return () => clearTimeout(timer);
+  });
+  /** What is said of the answer being written again. An ordinary read of it is part of the writing. */
+  const regenerationSays = $derived.by(() => {
+    const regeneration = session.regeneration;
+    if (regeneration?.status !== 'reading') return regeneration?.status;
+    if (regeneration.again === true) return 'readingAgain';
+    return slowRead === regeneration.commandId ? 'reading' : 'running';
+  });
+
+  /**
+   * Replaces the latest completed answer through the host-owned Bureau operation. While the page
+   * says that the answer is being written, a press is the same request.
+   */
+  async function regenerateAnswer(messageId: string): Promise<void> {
+    if (readingCommand !== undefined && regenerationSays === 'running') return;
+    await session.regenerateAnswer(messageId);
+  }
+
+  /** The button last pressed in an alert that may go, and where the focus on it goes then. */
+  let pressed: { readonly button: HTMLElement; readonly leave: () => void } | undefined;
+  function leadFocus(event: MouseEvent, leave: () => void): void {
+    const button = event.currentTarget;
+    if (button instanceof HTMLElement && document.activeElement === button) {
+      pressed = { button, leave };
+    }
+  }
+  $effect(() => {
+    // What an alert that holds such a button is drawn from.
+    void [session.regeneration, session.failure, session.disconnected, connection.unreachable];
+    if (pressed === undefined || pressed.button.isConnected) return;
+    const { leave } = pressed;
+    pressed = undefined;
+    // Lost to the page, or caught by Chat's timeline; anywhere else the person has moved it.
+    const active = document.activeElement;
+    if (active === document.body || active?.getAttribute('role') === 'log') leave();
+  });
+  /**
+   * Leaves the focus where a press of Regenerate on the answer's own row does. Only the latest
+   * answer's row has one; an answer a newer message has come after leaves it in the message field.
+   */
+  function focusRegenerate(): void {
+    const button = route?.querySelector<HTMLElement>('.chat-message-regenerate-button');
+    if (button) button.focus({ preventScroll: true });
+    else chat?.focusInput();
+  }
+  /**
+   * Leaves the focus on the Reconnect of the alert that took the first one's place, and in the
+   * message field once the chat is back: until then the field is off.
+   */
+  function focusAfterReconnect(): void {
+    const button = route?.querySelector<HTMLElement>('[data-reconnect]');
+    if (button) {
+      button.focus({ preventScroll: true });
+      pressed = { button, leave: focusAfterReconnect };
+    } else void tick().then(() => chat?.focusInput());
   }
 
   /** Where an approval decided in Reviews can be read: its review, in the Done tab. */
@@ -3424,14 +3489,16 @@
           <p class="weft-chat-approval__message">{session.approvalNotice}</p>
         </Alert>
       {:else if session.failure !== undefined && !failureShownInTranscript && !choosing}
-        <Alert variant="danger" dismissible onDismiss={() => session.dismissFailure()}>
+        <Alert
+          variant="danger"
+          dismissible
+          onDismiss={() => session.dismissFailure()}
+          {...stopFailureReconnects ? { actions: reconnectButton } : {}}
+        >
           <p class="weft-chat-approval__title">
             {session.failureHeading ?? CHAT_COPY.failureTitle}
           </p>
           <p class="weft-chat-approval__message">{session.failure}</p>
-          {#if stopFailureReconnects}
-            {@render reconnectButton()}
-          {/if}
         </Alert>
       {/if}
 
@@ -3465,10 +3532,14 @@
     </VisuallyHidden>
     {#snippet reconnectButton()}
       <Button
+        data-reconnect
         size="sm"
         variant="secondary"
         label={CHAT_COPY.disconnected.reconnect}
-        onclick={() => void session.reconnect()}
+        onclick={(event: MouseEvent) => {
+          leadFocus(event, focusAfterReconnect);
+          void session.reconnect();
+        }}
       />
     {/snippet}
     {#snippet stoppedCodexTurn()}
@@ -3492,25 +3563,45 @@
       {#if codexAgent && message.role === 'user' && !session.openedTurns.has(message.id) && message.metadata['_deliveryStatus'] !== 'failed' && (message.metadata[FOLLOW_UP_METADATA_KEY] === true || typeof message.metadata['sessionInputId'] === 'string')}
         <span class="weft-chat-live-follow-up">Sent while {agentShown} was working</span>
       {/if}
-      {#if session.regeneration?.messageId === message.id}
-        <Alert variant={session.regeneration.status === 'failed' ? 'danger' : 'info'}>
-          <p class="weft-chat-approval__title">
-            {session.regeneration.status === 'running'
-              ? CHAT_COPY.regeneration.running
-              : CHAT_COPY.regeneration.failed}
-          </p>
-          {#if session.regeneration.status === 'failed'}
+      {#if session.regeneration?.messageId === message.id && regenerationSays !== undefined}
+        {#snippet again()}
+          <div class="weft-chat-regeneration__again">
+            {#if regenerationSays === 'failed'}
+              <Button
+                size="sm"
+                variant="secondary"
+                label={CHAT_COPY.regeneration.action}
+                onclick={(event: MouseEvent) => {
+                  leadFocus(event, focusRegenerate);
+                  void regenerateAnswer(message.id);
+                }}
+              />
+            {:else}
+              <Button
+                size="sm"
+                variant="secondary"
+                label={CHAT_COPY.regeneration.readAgain}
+                onclick={(event: MouseEvent) => {
+                  leadFocus(event, focusRegenerate);
+                  session.readAnswerAgain(message.id);
+                }}
+              />
+            {/if}
+          </div>
+        {/snippet}
+        <Alert
+          variant={regenerationSays === 'failed' || regenerationSays === 'unread'
+            ? 'danger'
+            : 'info'}
+          {...regenerationSays === 'running' || (regenerationSays === 'failed' && !mayRegenerate)
+            ? {}
+            : { actions: again }}
+        >
+          <p class="weft-chat-approval__title">{CHAT_COPY.regeneration[regenerationSays]}</p>
+          {#if regenerationSays === 'failed'}
             <p class="weft-chat-approval__message">
               {session.regeneration.error ?? CHAT_COPY.regeneration.failed}
             </p>
-          {/if}
-          {#if session.regeneration.status === 'failed' && mayRegenerate}
-            <Button
-              size="sm"
-              variant="secondary"
-              label={CHAT_COPY.regeneration.action}
-              onclick={() => void regenerateAnswer(message.id)}
-            />
           {/if}
         </Alert>
       {/if}

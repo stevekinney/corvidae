@@ -471,6 +471,94 @@ describe('Retry on a turn whose run failed', () => {
     expect(session.retryUnread).toBe(false);
   });
 
+  // The mount answers the cancel of a run that is over as it does any other, so only what is read
+  // after it says that another tab's newer message has a run going (COR-3742).
+  describe.each([
+    ['whose run was never read', 'goes'],
+    ['whose stream dropped', 'drops'],
+  ] as const)('Stop on a Retry %s, and is over', (_how, script) => {
+    async function stopsAnEndedRun(newer: boolean) {
+      const { state, open } = bureau([QUESTION], script);
+      const session = await open();
+      if (script === 'goes') {
+        state.after = () => {
+          state.unreadable = true;
+        };
+        await session.retryTurn();
+      } else {
+        await session.retryTurn();
+        await waitUntil(() => session.streaming, { message: 'the page to watch its run' });
+        state.unreadable = true;
+        state.failing.resolve();
+      }
+      await waitUntil(() => session.reconnectAttempt > 0, { message: 'the page to reconnect' });
+      const own = state.runs.at(-1);
+      if (own?.id !== 'run-2') throw new Error('The Retry started no run.');
+      own.status = 'completed';
+      state.thread.push({ id: 'run-2:step:0', role: 'assistant', content: 'Refunded.' });
+      if (newer) {
+        state.thread.push({ id: 'u2', role: 'user', content: 'And 4472' });
+        state.runs.push({ id: 'run-3', status: 'running' });
+      }
+      state.cancels = true;
+      return { state, session };
+    }
+
+    test('says that the run of a newer message goes on, which Reconnect joins', async () => {
+      const { state, session } = await stopsAnEndedRun(true);
+      state.unreadable = false;
+
+      await session.adapter.stopGenerating!('row');
+
+      expect(state.cancelled).toEqual(['run-2']);
+      expect(session.failure).toBe(CHAT_COPY.stopLine.stopFailed);
+      expect(session.failureOfStop).toBe(true);
+      expect(session.failureHeading).toBe(CHAT_COPY.stopLine.stopFailedTitle);
+      expect(session.disconnected).toBe(true);
+      // Another press has no run of its own to name, and says the same.
+      await session.adapter.stopGenerating!('row');
+      expect(state.cancelled).toEqual(['run-2']);
+      expect(session.failure).toBe(CHAT_COPY.stopLine.stopFailed);
+
+      await session.reconnect();
+      expect(session.failure).toBeUndefined();
+      expect(session.disconnected).toBe(false);
+      expect(await shown(session)).toEqual([ASKED, ANSWERED, 'user:And 4472', ANSWERED]);
+    });
+
+    test('says so too when the chat cannot be read after it', async () => {
+      const { state, session } = await stopsAnEndedRun(true);
+
+      await session.adapter.stopGenerating!('row');
+
+      expect(state.cancelled).toEqual(['run-2']);
+      expect(session.failure).toBe(CHAT_COPY.stopLine.stopFailed);
+      expect(session.disconnected).toBe(true);
+    });
+
+    test('says so too when the chat is read and its runs cannot be', async () => {
+      const { state, session } = await stopsAnEndedRun(true);
+      state.unreadable = false;
+      state.tasksUnreadable = true;
+
+      await session.adapter.stopGenerating!('row');
+
+      expect(session.failure).toBe(CHAT_COPY.stopLine.stopFailed);
+      expect(session.disconnected).toBe(true);
+    });
+
+    test('says nothing when no other run goes on', async () => {
+      const { state, session } = await stopsAnEndedRun(false);
+      state.unreadable = false;
+
+      await session.adapter.stopGenerating!('row');
+
+      expect(state.cancelled).toEqual(['run-2']);
+      expect(session.failure).toBeUndefined();
+      expect(await shown(session)).toEqual([ASKED, ANSWERED]);
+    });
+  });
+
   test('reads the chat once for a run that failed, though the stream gives that run back', async () => {
     const { state, open } = bureau([QUESTION], 'breaks');
     const session = await open();
